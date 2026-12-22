@@ -1,0 +1,123 @@
+{
+  "common": {
+    "defaultYear": 2026,
+    "minParticipantMessages": 20,
+    "sessionGapHours": 3,
+    "latencyCapHours": 24
+  },
+  "deck": {
+    "segments": 10,
+    "segmentSeconds": 30,
+    "maxUserTracks": 9,
+    "mobileTopN": 3,
+    "desktopTopN": 5,
+    "maxParticipantsInPayload": 50
+  },
+  "text": {
+    "stemmingLanguages": ["ru", "en"],
+    "typoRareMaxCount": 2,
+    "typoMinLength": 6,
+    "typoFrequentMinCount": 10,
+    "typoMaxLetterDistance": 1,
+    "workerTimeLimitMs": 2000
+  },
+  "chapters": {
+    "minDataMonths": 6,
+    "boundaryWindowWeeks": 6,
+    "minBoundaryDistanceWeeks": 8,
+    "minEdgeDistanceWeeks": 6,
+    "minWordCount": 20,
+    "minWordAuthors": 2,
+    "maxTitleStems": 2
+  },
+  "spikeDay": {
+    "windowDays": 28,
+    "minRatioToMedian": 3,
+    "minMessages": 50,
+    "secondSpikeMinDistanceDays": 30
+  },
+  "wordLifecycle": {
+    "bornSkipInitialMonths": 2,
+    "minCount": 15,
+    "minAuthors": 2,
+    "diedFirstHalfMinCount": 15,
+    "diedLastMonths": 3,
+    "diedLastMonthsMaxCount": 1
+  },
+  "thenNow": {
+    "windowMonths": 2,
+    "minMessagesPerWindow": 100
+  },
+  "typoOfYear": {
+    "minLength": 6,
+    "minRepeat": 5,
+    "minAuthors": 2
+  },
+  "riddles": {
+    "minOptions": 3,
+    "maxOptions": 4,
+    "revealSeconds": 15,
+    "crownWord": {
+      "minCount": 20,
+      "minAuthors": 3,
+      "minAuthorsDm": 2,
+      "minDaysFromStart": 14
+    },
+    "night": {
+      "startHour": 0,
+      "endHour": 5,
+      "minMessages": 50
+    },
+    "reviver": {
+      "minSilenceHours": 24,
+      "replyWithinHours": 1,
+      "minCount": 5
+    },
+    "replyFromPast": {
+      "minDays": 30
+    },
+    "fingerprint": {
+      "emojiCount": 3
+    }
+  },
+  "mirror": {
+    "maxParticipantsInPayload": 50,
+    "topWordsLimit": 100,
+    "minRepliesForFastest": 10,
+    "becameWindowMonths": 2,
+    "becameMinMessagesPerWindow": 50,
+    "minMessagesForCard": 20
+  },
+  "chatTilt": {
+    "minScore": 4,
+    "minLead": 2
+  },
+  "yoy": {
+    "minWindowDays": 60,
+    "minMsgsWindow": 300,
+    "minActiveDays": 30,
+    "minBaseForPercent": 100,
+    "personMinMsgs": 50,
+    "minWordCount": 5,
+    "minPersistentShare": 0.7,
+    "noiseBand": 0.05,
+    "anomalyRatio": 3,
+    "topWordsLimit": 50,
+    "multiplierFromPercent": 200
+  },
+  "limits": {
+    "searchPerMinutePerIp": 30,
+    "deezerRequestsPer5Seconds": 40,
+    "searchQueryMaxChars": 100,
+    "toneMaxItems": 100,
+    "toneMaxBytes": 65536,
+    "toneConcurrency": 1,
+    "linkMaxBytes": 204800,
+    "linkCreatesPerHourPerIp": 10,
+    "linkTtlDays": 7,
+    "restoreTtlDays": 7,
+    "toneSampleMin": 500,
+    "toneSampleMax": 1000,
+    "toneBatchSize": 100
+  }
+}

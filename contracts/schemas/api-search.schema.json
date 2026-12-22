@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/api-search.schema.json",
+  "title": "ApiSearchResponse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "artist", "preview"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9]+$" },
+          "title": { "type": "string", "maxLength": 256 },
+          "artist": { "type": "string", "maxLength": 256 },
+          "preview": { "type": "string", "maxLength": 2048 }
+        }
+      }
+    }
+  }
+}

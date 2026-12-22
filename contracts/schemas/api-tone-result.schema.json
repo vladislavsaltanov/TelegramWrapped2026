@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/api-tone-result.schema.json",
+  "title": "ApiToneResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["i", "scores"],
+  "properties": {
+    "i": { "type": "integer", "minimum": 0 },
+    "scores": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+    }
+  }
+}

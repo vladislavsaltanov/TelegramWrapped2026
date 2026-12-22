@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/api-link-create.schema.json",
+  "title": "ApiCreateLinkResponse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "deleteToken", "expiresAt"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "deleteToken": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32,128}$" },
+    "expiresAt": { "type": "string", "format": "date-time" }
+  }
+}

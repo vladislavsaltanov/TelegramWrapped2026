@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import flagsExample from "../../flags.example.json" with { type: "json" };
+import aggregatesSchema from "../schemas/aggregates.schema.json" with {
+  type: "json",
+};
+import apiConfigSchema from "../schemas/api-config.schema.json" with {
+  type: "json",
+};
+import linkPayloadSchema from "../schemas/link-payload.schema.json" with {
+  type: "json",
+};
+import { type Aggregates, type LinkPayload, thresholds } from "../src/index.ts";
+
+const DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema";
+
+describe("contracts", () => {
+  it("keeps threshold values from the specs", () => {
+    expect(thresholds.common.minParticipantMessages).toBe(20);
+    expect(thresholds.common.sessionGapHours).toBe(3);
+    expect(thresholds.deck.segments).toBe(10);
+    expect(thresholds.deck.segmentSeconds).toBe(30);
+    expect(thresholds.chapters.boundaryWindowWeeks).toBe(6);
+    expect(thresholds.spikeDay.minMessages).toBe(50);
+    expect(thresholds.riddles.revealSeconds).toBe(15);
+    expect(thresholds.mirror.maxParticipantsInPayload).toBe(50);
+    expect(thresholds.yoy.minWindowDays).toBe(60);
+    expect(thresholds.yoy.minMsgsWindow).toBe(300);
+    expect(thresholds.yoy.anomalyRatio).toBe(3);
+    expect(thresholds.limits.searchPerMinutePerIp).toBe(30);
+    expect(thresholds.limits.toneMaxItems).toBe(100);
+    expect(thresholds.limits.linkMaxBytes).toBe(204800);
+    expect(thresholds.limits.linkTtlDays).toBe(7);
+  });
+
+  it("pins JSON schemas to draft 2020-12", () => {
+    for (const schema of [
+      aggregatesSchema,
+      apiConfigSchema,
+      linkPayloadSchema,
+    ]) {
+      expect(schema.$schema).toBe(DRAFT_2020_12);
+    }
+  });
+
+  it("matches flags example to the flags contract", () => {
+    expect(Object.keys(flagsExample).sort()).toEqual(
+      Object.keys(apiConfigSchema.properties).sort(),
+    );
+    for (const value of Object.values(flagsExample)) {
+      expect(typeof value).toBe("boolean");
+    }
+  });
+
+  it("has sample aggregates by year", () => {
+    const sample: Aggregates = {
+      meta: {
+        tz: "Europe/Moscow",
+        firstMessageDay: "2026-01-01",
+        lastMessageDay: "2026-12-31",
+        chatKind: "group",
+      },
+      years: {
+        "2026": {
+          msgCount: 1,
+          activeDays: 1,
+          byDay: { "01-01": 1 },
+          hourHist: Array.from({ length: 24 }, () => 0),
+          weekdayHist: Array.from({ length: 7 }, () => 0),
+          participants: { user1: { msgCount: 1 } },
+          initiators: { user1: 1 },
+          replyLatency: { median: null, p90: null, n: 0 },
+          longestGapDays: 0,
+          maxStreakDays: 1,
+          topWords: [{ w: "привет", c: 1 }],
+          topEmoji: [{ e: "🔥", c: 1 }],
+        },
+      },
+    };
+    expect(sample.years["2026"]?.msgCount).toBe(1);
+  });
+
+  it("has a privacy-shaped link payload sample", () => {
+    const sample: LinkPayload = {
+      version: 1,
+      year: 2026,
+      chatKind: "dm",
+      chatTitle: null,
+      period: { from: "2026-01-01", to: "2026-12-31" },
+      privacy: { hideNames: true, hideQuotes: true, hideDates: false },
+      participants: [{ id: "p1", name: null, msgCount: 120 }],
+      slides: [
+        {
+          id: "s01",
+          kind: "prologue",
+          title: "Начало года",
+          data: { msgCount: 120 },
+        },
+      ],
+      tracks: [
+        { id: "3135556", title: "Synthetic Track", artist: "Synthetic Artist" },
+      ],
+    };
+    expect(sample.participants[0]?.name).toBeNull();
+  });
+});

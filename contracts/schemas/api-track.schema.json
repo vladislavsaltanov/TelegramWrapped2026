@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/api-track.schema.json",
+  "title": "ApiTrackResponse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "artist", "preview"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9]+$" },
+    "title": { "type": "string", "maxLength": 256 },
+    "artist": { "type": "string", "maxLength": 256 },
+    "preview": { "type": ["string", "null"], "maxLength": 2048 }
+  }
+}

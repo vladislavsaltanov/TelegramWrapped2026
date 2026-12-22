@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/flags.schema.json",
+  "title": "FeatureFlags",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["soundtrack", "serverNlp", "links"],
+  "properties": {
+    "soundtrack": { "type": "boolean" },
+    "serverNlp": { "type": "boolean" },
+    "links": { "type": "boolean" }
+  }
+}

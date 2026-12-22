@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/aggregates.schema.json",
+  "title": "ChatAggregates",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meta", "years"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tz", "firstMessageDay", "lastMessageDay", "chatKind"],
+      "properties": {
+        "tz": { "type": "string", "minLength": 1 },
+        "firstMessageDay": { "$ref": "#/$defs/localDate" },
+        "lastMessageDay": { "$ref": "#/$defs/localDate" },
+        "chatKind": { "enum": ["dm", "group", "solo", "channel"] }
+      }
+    },
+    "years": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[0-9]{4}$" },
+      "additionalProperties": { "$ref": "#/$defs/yearAggregates" }
+    }
+  },
+  "$defs": {
+    "localDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "monthDay": {
+      "type": "string",
+      "pattern": "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "wordCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["w", "c"],
+      "properties": {
+        "w": { "type": "string", "minLength": 1 },
+        "c": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "emojiCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["e", "c"],
+      "properties": {
+        "e": { "type": "string", "minLength": 1 },
+        "c": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "yearAggregates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "msgCount",
+        "activeDays",
+        "byDay",
+        "hourHist",
+        "weekdayHist",
+        "participants",
+        "initiators",
+        "replyLatency",
+        "longestGapDays",
+        "maxStreakDays",
+        "topWords",
+        "topEmoji"
+      ],
+      "properties": {
+        "msgCount": { "type": "integer", "minimum": 0 },
+        "activeDays": { "type": "integer", "minimum": 0 },
+        "byDay": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/monthDay" },
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "hourHist": {
+          "type": "array",
+          "minItems": 24,
+          "maxItems": 24,
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "weekdayHist": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "participants": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["msgCount"],
+            "properties": {
+              "msgCount": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "initiators": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "replyLatency": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["median", "p90", "n"],
+          "properties": {
+            "median": { "type": ["number", "null"], "minimum": 0 },
+            "p90": { "type": ["number", "null"], "minimum": 0 },
+            "n": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "longestGapDays": { "type": "number", "minimum": 0 },
+        "maxStreakDays": { "type": "integer", "minimum": 0 },
+        "topWords": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/wordCount" }
+        },
+        "topEmoji": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/emojiCount" }
+        }
+      }
+    }
+  }
+}

@@ -66,10 +66,10 @@ let count = 0;
 
 while (bytesWritten < TARGET_BYTES) {
   const words = [];
-  for (let i = 0; i < 60; i += 1) words.push(pick(vocabulary));
+  for (let i = 0; i < 9; i += 1) words.push(pick(vocabulary));
   const text = words.join(" ");
   const author = people[count % people.length] ?? people[0];
-  const { date, date_unixtime } = exportDate(base + count * 600_000);
+  const { date, date_unixtime } = exportDate(base + count * 115_000);
   const message = {
     id: count + 1,
     type: "message",
@@ -92,4 +92,6 @@ await new Promise((resolveEnd, reject) => {
   stream.on("error", reject);
 });
 
-console.log(`wrote ${output}: ${bytesWritten} bytes, ${count} messages`);
+console.log(
+  `wrote ${output}: ${bytesWritten} bytes, ${count} messages, ~${Math.round(bytesWritten / count)} bytes/message`,
+);

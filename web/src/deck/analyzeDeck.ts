@@ -62,10 +62,13 @@ export function buildDeckAnalysis(
   const aggregates = summary.aggregates;
   const year = pickYear(aggregates);
   const { participants, idMap } = mapParticipants(summary.participants, false);
-  const mappedMessages: MessageRecord[] = messages.map((message) => ({
-    ...message,
-    authorId: idMap.get(message.authorId) ?? message.authorId,
-  }));
+  for (const message of messages) {
+    const mapped = idMap.get(message.authorId);
+    if (mapped !== undefined) {
+      (message as { authorId: string }).authorId = mapped;
+    }
+  }
+  const mappedMessages = messages as MessageRecord[];
   const pass1: Pass1Result = {
     meta: {
       chatId: summary.chat.id,

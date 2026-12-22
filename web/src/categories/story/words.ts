@@ -1,6 +1,6 @@
 import { thresholds } from "@tgwrapped/contracts";
 import type { WordCache } from "../../text/cache.ts";
-import { isStopWord } from "../../text/stopwords.ts";
+import { isNormalizedStopWord } from "../../text/stopwords.ts";
 import { tokenizeWords } from "../../text/tokenize.ts";
 
 export interface SurfaceToken {
@@ -25,7 +25,7 @@ export function eligibleSurfaceTokens(
     const info = cache.get(raw);
     if (info.numeric && excludeNumeric) continue;
     if ([...info.norm].length < minLength) continue;
-    if (isStopWord(info.norm)) continue;
+    if (isNormalizedStopWord(info.norm)) continue;
     tokens.push({
       raw,
       norm: info.norm,

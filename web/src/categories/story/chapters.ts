@@ -1,7 +1,6 @@
 import type { ChapterData, WordCount } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
-import { analyzeText } from "../../text/analyze.ts";
 import { WordCache } from "../../text/cache.ts";
 import {
   addDays,
@@ -199,19 +198,16 @@ export function findChapters(
     dayStat.msgCount += 1;
     increment(dayStat.authorCounts, message.authorId);
 
-    // Weekly/chapter stem weights come from the shared analyzeText.
-    for (const stem of analyzeText(message.text, { stem: true })) {
-      let stemStat = dayStat.stems.get(stem);
+    // One pass per message: stems and as-written display forms together.
+    for (const token of eligibleSurfaceTokens(message.text, cache)) {
+      let stemStat = dayStat.stems.get(token.stem);
       if (stemStat === undefined) {
         stemStat = { count: 0, authors: [] };
-        dayStat.stems.set(stem, stemStat);
+        dayStat.stems.set(token.stem, stemStat);
       }
       stemStat.count += 1;
       addStemAuthor(stemStat, message.authorId);
-      increment(totalStemCounts, stem);
-    }
-    // Display forms as written (never stems).
-    for (const token of eligibleSurfaceTokens(message.text, cache)) {
+      increment(totalStemCounts, token.stem);
       let surfaces = surfaceByStem.get(token.stem);
       if (surfaces === undefined) {
         surfaces = new Map();

@@ -64,6 +64,7 @@ export function extractWordText(message: Record<string, unknown>): string {
 }
 
 export function extractEmoji(text: string): string[] {
+  if (!EMBEDDED_PICTOGRAPHIC_RE.test(text)) return [];
   const emoji: string[] = [];
   for (const { segment } of segmenter.segment(text)) {
     if (EMBEDDED_PICTOGRAPHIC_RE.test(segment)) emoji.push(segment);

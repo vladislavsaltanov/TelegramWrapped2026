@@ -162,16 +162,29 @@ export class LocalHourResolver {
   }
 }
 
+const NAME_TOKEN_CACHE = new Map<
+  string,
+  ReadonlyArray<{ norm: string; stem: string }>
+>();
+
 export function addNameTokens(
   text: string | null | undefined,
   norms: Set<string>,
   stems: Set<string>,
 ): void {
   if (text === null || text === undefined || text === "") return;
-  for (const raw of tokenizeWords(text)) {
-    const norm = normalizeWord(raw);
-    norms.add(norm);
-    stems.add(stemWord(norm));
+  let tokens = NAME_TOKEN_CACHE.get(text);
+  if (tokens === undefined) {
+    tokens = tokenizeWords(text).map((raw) => {
+      const norm = normalizeWord(raw);
+      return { norm, stem: stemWord(norm) };
+    });
+    if (NAME_TOKEN_CACHE.size > 1000) NAME_TOKEN_CACHE.clear();
+    NAME_TOKEN_CACHE.set(text, tokens);
+  }
+  for (const token of tokens) {
+    norms.add(token.norm);
+    stems.add(token.stem);
   }
 }
 

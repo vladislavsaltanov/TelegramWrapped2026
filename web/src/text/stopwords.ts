@@ -323,3 +323,8 @@ export function isStopWord(normalized: string): boolean {
   const normalizedAgain = normalizeWord(normalized);
   return normalizedAgain !== normalized && STOP_WORDS.has(normalizedAgain);
 }
+
+/** Fast path for callers that already have normalizeWord output. */
+export function isNormalizedStopWord(normalized: string): boolean {
+  return STOP_WORDS.has(normalized);
+}

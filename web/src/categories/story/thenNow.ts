@@ -5,7 +5,6 @@ import type {
 } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
-import { analyzeText } from "../../text/analyze.ts";
 import { WordCache } from "../../text/cache.ts";
 import { extractEmoji } from "../../text/emoji.ts";
 import {
@@ -76,10 +75,8 @@ function addMessageToWindow(
   for (const emoji of extractEmoji(message.text)) {
     increment(acc.emoji, emoji);
   }
-  for (const stem of analyzeText(message.text, { stem: true })) {
-    increment(acc.words, stem);
-  }
   for (const token of eligibleSurfaceTokens(message.text, cache)) {
+    increment(acc.words, token.stem);
     let surfaces = acc.surfaces.get(token.stem);
     if (surfaces === undefined) {
       surfaces = new Map();
@@ -156,6 +153,20 @@ export function buildThenNow(
   const beforeAcc = createWindowAcc();
   const afterAcc = createWindowAcc();
   const hourResolver = new LocalHourResolver(pass1.meta.tz);
+  const items = Array.isArray(messages) ? messages : Array.from(messages);
+  let beforeCount = 0;
+  let afterCount = 0;
+  for (const message of items) {
+    if (!isInPeriod(message.day, period)) continue;
+    if (isInPeriod(message.day, beforeWindow)) beforeCount += 1;
+    if (isInPeriod(message.day, afterWindow)) afterCount += 1;
+  }
+  if (
+    beforeCount < cfg.minMessagesPerWindow ||
+    afterCount < cfg.minMessagesPerWindow
+  ) {
+    return null;
+  }
   const nameNorms = new Set<string>();
   const nameStems = new Set<string>();
   addNameTokens(pass1.meta.chatName, nameNorms, nameStems);
@@ -163,7 +174,7 @@ export function buildThenNow(
     addNameTokens(name, nameNorms, nameStems);
   }
 
-  for (const message of messages) {
+  for (const message of items) {
     if (!isInPeriod(message.day, period)) continue;
     addNameTokens(message.authorName, nameNorms, nameStems);
     if (isInPeriod(message.day, beforeWindow)) {
@@ -172,13 +183,6 @@ export function buildThenNow(
     if (isInPeriod(message.day, afterWindow)) {
       addMessageToWindow(afterAcc, message, hourResolver, cache);
     }
-  }
-
-  if (
-    beforeAcc.count < cfg.minMessagesPerWindow ||
-    afterAcc.count < cfg.minMessagesPerWindow
-  ) {
-    return null;
   }
 
   return {

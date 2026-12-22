@@ -102,6 +102,9 @@ async function measure(file) {
 
   const started = performance.now();
   await page.locator('input[type="file"]').setInputFiles(file);
+  await page.waitForSelector("#verify-me", { timeout: 600_000 });
+  await page.selectOption("#verify-me", { index: 1 });
+  await page.click(".verify-confirm");
   await page.waitForFunction(
     () => {
       const counter = document.querySelector(".deck-counter");
@@ -123,7 +126,7 @@ async function measure(file) {
       limitMB: memory.jsHeapSizeLimit / 1024 / 1024,
     };
   });
-  const slideText = await page.locator(".sr-only").textContent();
+  const slideText = await page.locator(".stage > p.sr-only").textContent();
 
   await context.close();
   await browser.close();

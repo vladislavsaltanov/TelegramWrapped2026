@@ -1,7 +1,6 @@
 import type { WordCount } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
-import { analyzeText } from "../../text/analyze.ts";
 import { WordCache } from "../../text/cache.ts";
 import {
   addNameTokens,
@@ -121,12 +120,10 @@ export function findSpikeDay(
     }
     dayStat.count += 1;
     increment(dayStat.authors, message.authorId);
-    for (const stem of analyzeText(message.text, { stem: true })) {
-      increment(dayStat.stems, stem);
-      increment(totalStemCounts, stem);
-      totalEligibleWords += 1;
-    }
     for (const token of eligibleSurfaceTokens(message.text, cache)) {
+      increment(dayStat.stems, token.stem);
+      increment(totalStemCounts, token.stem);
+      totalEligibleWords += 1;
       let surfaces = surfaceByStem.get(token.stem);
       if (surfaces === undefined) {
         surfaces = new Map();

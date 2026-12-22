@@ -1,7 +1,6 @@
 import type { WordCount } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
-import { analyzeText } from "../../text/analyze.ts";
 import { WordCache } from "../../text/cache.ts";
 import {
   addMonthsClamped,
@@ -70,9 +69,8 @@ export function findWordLifecycle(
   for (const message of messages) {
     if (!isInPeriod(message.day, period)) continue;
     addNameTokens(message.authorName, nameNorms, nameStems);
-    const stems = analyzeText(message.text, { stem: true });
-    for (const stem of stems) {
-      let stat = stats.get(stem);
+    for (const token of eligibleSurfaceTokens(message.text, cache)) {
+      let stat = stats.get(token.stem);
       if (stat === undefined) {
         stat = {
           count: 0,
@@ -81,15 +79,13 @@ export function findWordLifecycle(
           firstHalfCount: 0,
           lastMonthsCount: 0,
         };
-        stats.set(stem, stat);
+        stats.set(token.stem, stat);
       }
       stat.count += 1;
       stat.authors.add(message.authorId);
       if (message.day < stat.firstDay) stat.firstDay = message.day;
       if (message.day < halfEnd) stat.firstHalfCount += 1;
       if (message.day >= lastMonthsStart) stat.lastMonthsCount += 1;
-    }
-    for (const token of eligibleSurfaceTokens(message.text, cache)) {
       let surfaces = surfaceByStem.get(token.stem);
       if (surfaces === undefined) {
         surfaces = new Map();

@@ -9,6 +9,7 @@ messages*.html
 !/fixtures/synthetic/**
 fixtures/synthetic/million/
 fixtures/synthetic/100mb/
+fixtures/synthetic/bench/
 
 # Секреты и локальная конфигурация
 .env

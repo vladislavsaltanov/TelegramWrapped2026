@@ -1,0 +1,33 @@
+{
+  "model": "Zeolit/lettuce-thymos-26m-v1",
+  "revision": "57219928da2daf26201012d0aafcc3d58dea74d0",
+  "license": "Apache-2.0",
+  "baseUrl": "https://huggingface.co/Zeolit/lettuce-thymos-26m-v1/resolve/57219928da2daf26201012d0aafcc3d58dea74d0/",
+  "files": {
+    "onnx/model_quantized.onnx": {
+      "sha256": "e86cc5838ff60013b0897acb9a51e19300f2b5cb39b437e6ee614a35fd6a9780",
+      "size": 29378734,
+      "target": "model_quantized.onnx"
+    },
+    "tokenizer.json": {
+      "sha256": "acbd420e2269cdc1ef45332d3d5c418be4aef6b8cb5a0b7ccae0893485307153",
+      "size": 17098086,
+      "target": "tokenizer.json"
+    },
+    "labels.json": {
+      "sha256": "4fe11ec8740b233bd5e35925bdbb9f75a0c436aa5d006c3888d43816a9c4052b",
+      "size": 3776,
+      "target": "labels.json"
+    },
+    "config.json": {
+      "sha256": "ae3f33f0d4d71e36c6773188359616cc5417e6902b3f13194fa0e092fb9f5b21",
+      "size": 394,
+      "target": "config.json"
+    },
+    "tokenizer_config.json": {
+      "sha256": "0f078f36a89267073a1e44353823c663117b1e6dfbbda07680cdca9bbe94ba61",
+      "size": 342,
+      "target": "tokenizer_config.json"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+[project]
+name = "tgwrapped-server"
+version = "0.1.0"
+description = "Telegram Wrapped 2026 API: Deezer proxy, links, tone"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.168.3",
+    "httpx>=0.29.0",
+    "onnxruntime>=1.32.0",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+exclude-newer = "2026-12-19T00:00:00Z"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

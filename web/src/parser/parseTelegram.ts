@@ -1,5 +1,12 @@
 import { JSONParser } from "@streamparser/json";
-import type { ChatKind } from "@tgwrapped/contracts";
+import type { Aggregates, ChatKind } from "@tgwrapped/contracts";
+import { MessageAggregator } from "../stats/aggregates.ts";
+import {
+  isRecord,
+  parseUnixSeconds,
+  resolveAuthorId,
+} from "../stats/message.ts";
+import { LocalTimeBucketer } from "../stats/time.ts";
 
 export interface TelegramChatSummary {
   chat: {
@@ -17,6 +24,7 @@ export interface TelegramChatSummary {
   lastMessageDay: string | null;
   participants: Array<{ id: string; name: string | null; msgCount: number }>;
   meId: string | null;
+  aggregates: Aggregates;
 }
 
 export interface TelegramChatInfo {
@@ -58,32 +66,22 @@ interface ValueArg {
   stack: StackEntry[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function resolveTimeZone(tz?: string): string {
   if (tz) return tz;
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-function makeDayFormatter(tz: string): Intl.DateTimeFormat {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-  } catch {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: "UTC",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    });
-  }
-}
+const PATHS = [
+  "$.name",
+  "$.type",
+  "$.id",
+  "$.messages.*",
+  "$.personal_information.user_id",
+  "$.chats.list.*.name",
+  "$.chats.list.*.type",
+  "$.chats.list.*.id",
+  "$.chats.list.*.messages.*",
+];
 
 function deriveChatKind(
   chatType: string | null,
@@ -99,11 +97,11 @@ function deriveChatKind(
 }
 
 export class TelegramStreamParser {
-  private readonly parser: JSONParser;
+  private parser: JSONParser;
   private readonly tz: string;
   private readonly chatIndex: number | undefined;
-  private readonly dayFormatter: Intl.DateTimeFormat;
-  private readonly dayCache = new Map<number, string>();
+  private readonly time: LocalTimeBucketer;
+  private readonly aggregator: MessageAggregator;
   private readonly rootMeta: ChatMeta = { id: null, name: null, type: null };
   private readonly chatsMeta = new Map<number, ChatMeta>();
   private readonly participants = new Map<
@@ -122,28 +120,32 @@ export class TelegramStreamParser {
   constructor(options: ParseOptions = {}) {
     this.tz = resolveTimeZone(options.tz);
     this.chatIndex = options.chatIndex;
-    this.dayFormatter = makeDayFormatter(this.tz);
-    this.parser = new JSONParser({
-      paths: [
-        "$.name",
-        "$.type",
-        "$.id",
-        "$.messages.*",
-        "$.personal_information.user_id",
-        "$.chats.list.*.name",
-        "$.chats.list.*.type",
-        "$.chats.list.*.id",
-        "$.chats.list.*.messages.*",
-      ],
+    this.time = new LocalTimeBucketer(this.tz);
+    this.aggregator = new MessageAggregator(this.tz);
+    this.parser = this.createParser();
+  }
+
+  private createParser(): JSONParser {
+    const parser = new JSONParser({
+      paths: PATHS,
       keepStack: false,
     });
-    this.parser.onValue = (arg) => {
+    parser.onValue = (arg) => {
       this.handleValue(arg as ValueArg);
     };
+    return parser;
   }
 
   write(chunk: string | Uint8Array): void {
     this.parser.write(chunk);
+  }
+
+  /** Starts the next JSON document when parsing split chat files. */
+  nextDocument(): void {
+    if (!this.parser.isEnded) {
+      this.parser.end();
+    }
+    this.parser = this.createParser();
   }
 
   end(): TelegramChatSummary {
@@ -219,15 +221,11 @@ export class TelegramStreamParser {
 
   private addMessage(value: unknown): void {
     if (!isRecord(value) || value.type !== "message") return;
+    this.aggregator.addMessage(value);
     this.msgCount += 1;
 
     const fromName = typeof value.from === "string" ? value.from : null;
-    const authorId =
-      typeof value.from_id === "string"
-        ? value.from_id
-        : fromName !== null
-          ? `name:${fromName}`
-          : "unknown";
+    const authorId = resolveAuthorId(value);
     const participant = this.participants.get(authorId) ?? {
       name: null,
       msgCount: 0,
@@ -236,14 +234,8 @@ export class TelegramStreamParser {
     if (fromName !== null) participant.name = fromName;
     this.participants.set(authorId, participant);
 
-    const rawTime = value.date_unixtime;
-    const seconds =
-      typeof rawTime === "string"
-        ? Number(rawTime)
-        : typeof rawTime === "number"
-          ? rawTime
-          : Number.NaN;
-    if (!Number.isFinite(seconds)) return;
+    const seconds = parseUnixSeconds(value.date_unixtime);
+    if (seconds === null) return;
 
     const day = this.dayKey(seconds);
     this.activeDays.add(day);
@@ -259,22 +251,7 @@ export class TelegramStreamParser {
   }
 
   private dayKey(seconds: number): string {
-    // Timezone conversion is cached per 15-minute interval.
-    const bucket = Math.floor(seconds / 900);
-    const cached = this.dayCache.get(bucket);
-    if (cached !== undefined) return cached;
-    const parts = this.dayFormatter.formatToParts(new Date(seconds * 1000));
-    let year = "";
-    let month = "";
-    let day = "";
-    for (const part of parts) {
-      if (part.type === "year") year = part.value;
-      else if (part.type === "month") month = part.value;
-      else if (part.type === "day") day = part.value;
-    }
-    const key = `${year}-${month}-${day}`;
-    this.dayCache.set(bucket, key);
-    return key;
+    return this.time.get(seconds).dayKey;
   }
 
   private chatList(): TelegramChatInfo[] {
@@ -317,13 +294,14 @@ export class TelegramStreamParser {
     const participants = [...this.participants.entries()]
       .map(([id, info]) => ({ id, name: info.name, msgCount: info.msgCount }))
       .sort((a, b) => b.msgCount - a.msgCount || a.id.localeCompare(b.id));
+    const kind = deriveChatKind(meta.type, participants.length);
 
     return {
       chat: {
         id: meta.id,
         name: meta.name,
         type: meta.type,
-        kind: deriveChatKind(meta.type, participants.length),
+        kind,
       },
       tz: this.tz,
       msgCount: this.msgCount,
@@ -337,15 +315,18 @@ export class TelegramStreamParser {
       lastMessageDay: this.lastDay,
       participants,
       meId: this.meId,
+      aggregates: this.aggregator.finish(kind),
     };
   }
 }
 
-export async function parseTelegramChunks(
-  chunks: Iterable<string | Uint8Array> | AsyncIterable<string | Uint8Array>,
-  options: ParseOptions = {},
-): Promise<TelegramChatSummary> {
-  const parser = new TelegramStreamParser(options);
+type ParserChunk = string | Uint8Array;
+type ParserChunkStream = Iterable<ParserChunk> | AsyncIterable<ParserChunk>;
+
+async function feedChunks(
+  parser: TelegramStreamParser,
+  chunks: ParserChunkStream,
+): Promise<void> {
   if (Symbol.asyncIterator in chunks) {
     for await (const chunk of chunks) {
       parser.write(chunk);
@@ -354,6 +335,33 @@ export async function parseTelegramChunks(
     for (const chunk of chunks) {
       parser.write(chunk);
     }
+  }
+}
+
+export async function parseTelegramChunks(
+  chunks: ParserChunkStream,
+  options: ParseOptions = {},
+): Promise<TelegramChatSummary> {
+  const parser = new TelegramStreamParser(options);
+  await feedChunks(parser, chunks);
+  return parser.end();
+}
+
+export async function parseTelegramSplitChunks(
+  parts: Iterable<ParserChunkStream> | AsyncIterable<ParserChunkStream>,
+  options: ParseOptions = {},
+): Promise<TelegramChatSummary> {
+  const parser = new TelegramStreamParser(options);
+  let partIndex = 0;
+  const feedPart = async (part: ParserChunkStream): Promise<void> => {
+    if (partIndex > 0) parser.nextDocument();
+    partIndex += 1;
+    await feedChunks(parser, part);
+  };
+  if (Symbol.asyncIterator in parts) {
+    for await (const part of parts) await feedPart(part);
+  } else {
+    for (const part of parts) await feedPart(part);
   }
   return parser.end();
 }

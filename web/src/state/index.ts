@@ -11,7 +11,6 @@ export type {
 } from "./store.ts";
 export {
   createRestoreStore,
-  Pass2NotCompletedError,
   RESTORE_SESSION_VERSION,
   RESTORE_TTL_MS,
   RestoreStore,

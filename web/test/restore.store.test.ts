@@ -9,7 +9,6 @@ import {
   type ChatIdentity,
   createIndexedDbRestoreAdapter,
   createRestoreStore,
-  Pass2NotCompletedError,
   RESTORE_TTL_MS,
   type RestoreSession,
   type RestoreStorageAdapter,
@@ -193,7 +192,6 @@ function statsInput(
     identity,
     aggregates: makeAggregates(),
     analysis: makeAnalysis(),
-    pass2Completed: true,
     ...overrides,
   };
 }
@@ -215,29 +213,8 @@ describe("restore stages", () => {
   });
 });
 
-describe("stats checkpoint (pass 2 gate)", () => {
-  it("rejects saving unless pass2Completed is true and writes nothing", async () => {
-    const { adapter, store } = setup();
-
-    await expect(
-      store.saveStatsCheckpoint(statsInput({ pass2Completed: false })),
-    ).rejects.toBeInstanceOf(Pass2NotCompletedError);
-
-    const missing = {
-      identity,
-      aggregates: makeAggregates(),
-      analysis: makeAnalysis(),
-    } as unknown as SaveStatsCheckpointInput;
-    await expect(store.saveStatsCheckpoint(missing)).rejects.toBeInstanceOf(
-      Pass2NotCompletedError,
-    );
-
-    expect(adapter.puts).toBe(0);
-    expect(adapter.entries.size).toBe(0);
-    expect(await store.listUnfinished()).toEqual([]);
-  });
-
-  it("saves aggregates, analysis and identity once pass 2 is confirmed", async () => {
+describe("stats checkpoint (deck built)", () => {
+  it("saves aggregates, analysis and identity without a pass2 flag", async () => {
     const { adapter, store } = setup();
     const aggregates = makeAggregates();
     const analysis = makeAnalysis();

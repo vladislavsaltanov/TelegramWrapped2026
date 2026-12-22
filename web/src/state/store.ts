@@ -55,11 +55,6 @@ export interface SaveStatsCheckpointInput {
   identity: ChatIdentity;
   aggregates: Aggregates;
   analysis: DeckAnalysis;
-  /**
-   * Must be `true`: pass 2 finished and details were collected, so the source
-   * file is no longer needed (DECISIONS.md #23). A pass-1-only save throws.
-   */
-  pass2Completed: boolean;
 }
 
 export interface ToneCheckpointPatch {
@@ -75,13 +70,6 @@ export interface RestoreStoreOptions {
   now?: () => number;
   /** Defaults to RESTORE_TTL_MS (7 days). */
   ttlMs?: number;
-}
-
-export class Pass2NotCompletedError extends Error {
-  constructor() {
-    super("RESTORE_PASS2_NOT_COMPLETED");
-    this.name = "Pass2NotCompletedError";
-  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -163,7 +151,8 @@ function nextBase(
  * IndexedDB-backed restore store (BUILD_SPEC §5 L1 «Восстановление»).
  *
  * - parse and prefetch save nothing (no save methods for them);
- * - stats checkpoint requires `pass2Completed: true`;
+ * - stats checkpoint is saved once the deck is built and the source file is no
+ *   longer read;
  * - verify checkpoint stores the user's confirmed settings;
  * - tone checkpoint stores the anonymized sample and completed batches, and
  *   erases the sample on completion;
@@ -221,15 +210,12 @@ export class RestoreStore {
   }
 
   /**
-   * Saves aggregates + analysis for the "file not needed" checkpoint.
-   * Rejected unless pass 2 is confirmed complete.
+   * Saves aggregates + analysis once the deck is built and the file is no
+   * longer read (the "file not needed" checkpoint).
    */
   async saveStatsCheckpoint(
     input: SaveStatsCheckpointInput,
   ): Promise<RestoreSession> {
-    if (input.pass2Completed !== true) {
-      throw new Pass2NotCompletedError();
-    }
     this.assertIdentity(input.identity);
     if (!isRecord(input.aggregates) || !isRecord(input.analysis)) {
       throw new TypeError("INVALID_STATS_CHECKPOINT");

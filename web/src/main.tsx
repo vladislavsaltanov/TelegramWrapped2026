@@ -2,8 +2,10 @@ import type { DeckSlide } from "@tgwrapped/contracts";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { buildProbeDeck } from "./deck/buildDeck.ts";
+import type { TelegramChatInfo } from "./parser/parseTelegram.ts";
 import type { ParseResponse } from "./parser/protocol.ts";
 import { downloadBlob, slideToPng } from "./render/exportPng.ts";
+import { ensureFontsLoaded } from "./render/fonts.ts";
 import {
   CANONICAL_HEIGHT,
   CANONICAL_WIDTH,
@@ -18,7 +20,7 @@ interface ProgressState {
   totalBytes: number;
 }
 
-type Status = "idle" | "parsing" | "ready" | "error";
+type Status = "idle" | "parsing" | "choosing" | "ready" | "error";
 
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -30,10 +32,14 @@ function App() {
   const [slide, setSlide] = useState<DeckSlide | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
+  const [selectedChat, setSelectedChat] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const workerRef = useRef<Worker | null>(null);
+  const pendingFileRef = useRef<File | null>(null);
 
   useEffect(() => {
+    void ensureFontsLoaded();
     return () => {
       workerRef.current?.terminate();
     };
@@ -41,28 +47,33 @@ function App() {
 
   useEffect(() => {
     if (!slide) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    renderSlide(
-      ctx,
-      slide,
-      { width: CANONICAL_WIDTH, height: CANONICAL_HEIGHT },
-      0,
-    );
+    let cancelled = false;
+    void ensureFontsLoaded().then(() => {
+      if (cancelled) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      renderSlide(
+        ctx,
+        slide,
+        { width: CANONICAL_WIDTH, height: CANONICAL_HEIGHT },
+        0,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [slide]);
 
-  function handleFile(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
+  function startParse(file: File, chatIndex?: number) {
     workerRef.current?.terminate();
     setStatus("parsing");
     setProgress(null);
     setSlide(null);
     setError(null);
+    setChats(null);
+    pendingFileRef.current = file;
 
     const worker = new Worker(
       new URL("./parser/parseWorker.ts", import.meta.url),
@@ -76,6 +87,15 @@ function App() {
       const data = message.data;
       if (data.type === "progress") {
         setProgress({ bytesRead: data.bytesRead, totalBytes: data.totalBytes });
+        return;
+      }
+      if (data.type === "chats") {
+        setChats(data.chats);
+        setSelectedChat(data.chats[0]?.index ?? 0);
+        setStatus("choosing");
+        setProgress(null);
+        worker.terminate();
+        workerRef.current = null;
         return;
       }
       if (data.type === "error") {
@@ -97,7 +117,19 @@ function App() {
       worker.terminate();
       workerRef.current = null;
     };
-    worker.postMessage({ type: "parse", file, tz: browserTimeZone() });
+    worker.postMessage({
+      type: "parse",
+      file,
+      tz: browserTimeZone(),
+      ...(chatIndex === undefined ? {} : { chatIndex }),
+    });
+  }
+
+  function handleFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    startParse(file);
   }
 
   async function handleExport() {
@@ -105,6 +137,7 @@ function App() {
     setExporting(true);
     setError(null);
     try {
+      await ensureFontsLoaded();
       const blob = await slideToPng(slide);
       downloadBlob(blob, "wrapped-01.png");
     } catch {
@@ -153,6 +186,39 @@ function App() {
               value={percent}
               aria-label={texts.a11y.progress}
             />
+          </div>
+        )}
+        {status === "choosing" && chats !== null && (
+          <div class="chat-chooser">
+            <p>{texts.chooseChat}</p>
+            <select
+              value={selectedChat}
+              aria-label={texts.chooseChat}
+              onChange={(event) =>
+                setSelectedChat(
+                  Number((event.currentTarget as HTMLSelectElement).value),
+                )
+              }
+            >
+              {chats.map((chat) => (
+                <option key={chat.index} value={chat.index}>
+                  {chat.name ??
+                    chat.id ??
+                    `${texts.chatFallback} ${chat.index + 1}`}
+                </option>
+              ))}
+            </select>
+            <button
+              class="primary"
+              type="button"
+              onClick={() => {
+                if (pendingFileRef.current) {
+                  startParse(pendingFileRef.current, selectedChat);
+                }
+              }}
+            >
+              {texts.parseSelected}
+            </button>
           </div>
         )}
         {status === "error" && (

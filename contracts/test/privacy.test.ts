@@ -41,16 +41,20 @@ function privatePayload(): LinkPayload {
     chatTitle: null,
     period: { from: "2026-01", to: "2026-12" },
     privacy: { hideNames: true, hideQuotes: true, hideDates: true },
-    participants: [{ id: "p1", name: null, msgCount: 100 }],
+    participants: [
+      { id: "p1", name: null, msgCount: 100 },
+      { id: "p2", name: null, msgCount: 60 },
+      { id: "p3", name: null, msgCount: 40 },
+    ],
     slides: [
       {
         id: "s01",
         kind: "prologue",
         title: "Начало года",
         data: {
-          msgCount: 100,
+          msgCount: 200,
           activeDays: 20,
-          participantCount: 1,
+          participantCount: 3,
           firstMessage: { day: "2026-01", authorId: "p1" },
           balance: null,
         },
@@ -72,19 +76,17 @@ function privatePayload(): LinkPayload {
       },
       {
         id: "s03",
-        kind: "riddle",
-        title: "Загадка",
+        kind: "record",
+        title: "Рекорд вместо загадки",
         data: {
-          riddle: "nightOwl",
-          question: "Кто был здесь в 3 ночи?",
-          options: [
-            { id: "p1", label: "Ты" },
-            { id: "p2", label: "Собеседник" },
+          records: [
+            {
+              code: "nightOwl",
+              label: "Кто был здесь в 3 ночи",
+              value: 3,
+              participantId: "p1",
+            },
           ],
-          correctOptionId: "p1",
-          reveal: "Ты",
-          detail: { nights: 3 },
-          revealAfterSec: 15,
         },
       },
       {
@@ -106,7 +108,11 @@ function privatePayload(): LinkPayload {
         title: "Зеркало",
         data: {
           selectable: false,
-          participants: [{ id: "p1", name: null, msgCount: 100 }],
+          participants: [
+            { id: "p1", name: null, msgCount: 100 },
+            { id: "p2", name: null, msgCount: 60 },
+            { id: "p3", name: null, msgCount: 40 },
+          ],
           cards: [creatorCard()],
           pairRoles: null,
         },
@@ -122,6 +128,21 @@ function privatePayload(): LinkPayload {
   };
 }
 
+function collectParticipantRefs(value: unknown, refs: Set<string>): void {
+  if (typeof value === "string") {
+    if (/^p[0-9]{1,3}$/.test(value)) refs.add(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectParticipantRefs(item, refs);
+    return;
+  }
+  if (value !== null && typeof value === "object") {
+    for (const child of Object.values(value))
+      collectParticipantRefs(child, refs);
+  }
+}
+
 describe("serialized link payload privacy", () => {
   it("contains no participant names when hideNames is true", () => {
     const payload = privatePayload();
@@ -129,6 +150,7 @@ describe("serialized link payload privacy", () => {
     for (const name of NAMES) {
       expect(json).not.toContain(name);
     }
+    expect(payload.participants.length).toBe(3);
     expect(
       payload.participants.every((participant) => participant.name === null),
     ).toBe(true);
@@ -136,7 +158,7 @@ describe("serialized link payload privacy", () => {
     expect(mirror?.kind === "mirror" ? mirror.data.cards.length : -1).toBe(1);
     expect(
       mirror?.kind === "mirror" ? mirror.data.participants.length : -1,
-    ).toBe(1);
+    ).toBe(3);
     expect(
       mirror?.kind === "mirror"
         ? mirror.data.participants.every(
@@ -144,6 +166,21 @@ describe("serialized link payload privacy", () => {
           )
         : false,
     ).toBe(true);
+    expect(payload.slides.some((slide) => slide.kind === "riddle")).toBe(false);
+    expect(payload.slides.some((slide) => slide.kind === "record")).toBe(true);
+  });
+
+  it("every participant referenced by a slide exists in participants", () => {
+    const payload = privatePayload();
+    const refs = new Set<string>();
+    collectParticipantRefs(payload.slides, refs);
+    const ids = new Set(
+      payload.participants.map((participant) => participant.id),
+    );
+    expect(refs.size).toBeGreaterThan(0);
+    for (const ref of refs) {
+      expect(ids.has(ref)).toBe(true);
+    }
   });
 
   it("contains no YYYY-MM-DD dates when hideDates is true", () => {

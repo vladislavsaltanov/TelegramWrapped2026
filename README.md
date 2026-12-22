@@ -37,6 +37,8 @@ pnpm dev
 | `pnpm check` | typecheck, Biome, Vitest, build, гейт initial JS ≤ 150 KB gzip |
 | `pnpm test:e2e` | Playwright (нужны установленные браузеры: `pnpm exec playwright install chromium`) |
 | `pnpm fixtures` | синтетические экспорты в `fixtures/synthetic/` |
+| `pnpm fixture:100mb` | синтетический экспорт ~100 MiB в `fixtures/synthetic/100mb/` (в git не попадает) |
+| `pnpm bench:parse` | замер парсера на 100 MiB (или путь к файлу аргументом) |
 | `pnpm fixtures -- --million` | дополнительно фикстура на 1 млн слов (в git не попадает) |
 | `pnpm audit` | аудит зависимостей |
 | `cd server && uv run pytest` | тесты сервера |
@@ -62,6 +64,10 @@ scripts/    dev, гейт размера, замер 1 млн слов
 ## Лицензия и Deezer
 
 Код проекта не покрывает контент Deezer: условия Deezer ограничивают воспроизведение вне виджета и локальные копии; за деплой и соблюдение условий в своей юрисдикции отвечает тот, кто разворачивает проект. Подробности — `docs/BUILD_SPEC.md` §10 и `docs/FINAL_PLAN.md` §1.4.
+
+## Шрифт
+
+Используется self-host Onest (лицензия OFL 1.1, `web/public/fonts/OFL-Onest.txt`), variable subset woff2 с кириллицей, латиницей и пунктуацией — `web/public/fonts/onest-subset.woff2` (25.4 KB). Перед рендером canvas и экспортом PNG вызывается `ensureFontsLoaded()`.
 
 ## L0: модели и спайки
 

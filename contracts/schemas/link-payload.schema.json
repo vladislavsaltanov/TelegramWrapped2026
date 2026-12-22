@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tgwrapped.local/schemas/link-payload.schema.json",
   "title": "LinkPayload",
-  "description": "Decrypted payload of a shared Wrapped link. Pre-aggregated facts only; never raw chat messages. Slide and participant shapes live in deck.schema.json. With hideDates=true period uses YYYY-MM; slide dates inside data must also be reduced to YYYY-MM by the builder. With hideNames=true the mirror slide carries only the creator's card.",
+  "description": "Decrypted payload of a shared Wrapped link. Pre-aggregated facts only; never raw chat messages. Slide and participant shapes live in deck.schema.json. With hideDates=true period uses YYYY-MM; slide dates inside data must also be reduced to YYYY-MM by the builder. With hideNames=true all participants stay with name=null, mirror.cards holds only the creator's card, and people riddles are replaced by record slides.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -68,6 +68,10 @@
           },
           "slides": {
             "items": {
+              "not": {
+                "properties": { "kind": { "const": "riddle" } },
+                "required": ["kind"]
+              },
               "if": {
                 "properties": { "kind": { "const": "mirror" } },
                 "required": ["kind"]
@@ -77,7 +81,6 @@
                   "data": {
                     "properties": {
                       "selectable": { "const": false },
-                      "participants": { "maxItems": 1 },
                       "cards": { "maxItems": 1 }
                     }
                   }

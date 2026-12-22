@@ -18,6 +18,8 @@
     "test:e2e": "playwright test",
     "fixtures": "node fixtures/src/cli.mjs",
     "bench:words": "node scripts/bench-1m-words.mjs",
+    "fixture:100mb": "node scripts/generate-100mb-fixture.mjs",
+    "bench:parse": "node scripts/bench-parse-100mb.mjs",
     "audit": "pnpm audit"
   },
   "devDependencies": {

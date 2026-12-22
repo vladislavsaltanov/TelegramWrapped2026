@@ -1,6 +1,14 @@
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/onest-subset.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 * {
@@ -73,6 +81,24 @@ body {
   margin: 0;
   color: #fca5a5;
   font-size: 0.9rem;
+}
+
+.chat-chooser {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.chat-chooser p {
+  margin: 0;
+}
+
+.chat-chooser select {
+  width: 100%;
+  padding: 0.6rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #111827;
+  color: inherit;
 }
 
 .stage {

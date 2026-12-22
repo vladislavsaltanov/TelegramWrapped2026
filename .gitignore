@@ -8,6 +8,7 @@ messages*.html
 # синтетика разрешена
 !/fixtures/synthetic/**
 fixtures/synthetic/million/
+fixtures/synthetic/100mb/
 
 # Секреты и локальная конфигурация
 .env

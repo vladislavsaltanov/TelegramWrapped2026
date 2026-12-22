@@ -21,6 +21,14 @@ test("uploads result.json, renders a prologue slide and exports PNG", async ({
   ).toHaveCount(1);
   await expect(page.locator(".sr-only")).toContainText("сообщений");
 
+  const fontLoaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(document.fonts).some(
+      (face) => face.family.includes("Onest") && face.status === "loaded",
+    );
+  });
+  expect(fontLoaded).toBe(true);
+
   const pixels = await canvas.evaluate((element) => {
     const target = element as HTMLCanvasElement;
     const context = target.getContext("2d");
@@ -55,4 +63,22 @@ test("uploads result.json, renders a prologue slide and exports PNG", async ({
   expect(bytes.readUInt32BE(16)).toBe(1080);
   expect(bytes.readUInt32BE(20)).toBe(1920);
   expect(bytes.byteLength).toBeGreaterThan(10_000);
+});
+
+test("asks to choose a chat before parsing a full-account export", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/full/result.json"));
+
+  await expect(
+    page.getByText("Найдено несколько чатов. Выберите один:"),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Разобрать выбранный чат" }).click();
+  await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".sr-only")).toContainText("сообщений");
 });

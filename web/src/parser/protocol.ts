@@ -1,4 +1,4 @@
-import type { TelegramChatSummary } from "./parseTelegram.ts";
+import type { TelegramChatInfo, TelegramChatSummary } from "./parseTelegram.ts";
 
 export interface ParseRequest {
   type: "parse";
@@ -9,5 +9,6 @@ export interface ParseRequest {
 
 export type ParseResponse =
   | { type: "progress"; bytesRead: number; totalBytes: number }
+  | { type: "chats"; chats: TelegramChatInfo[] }
   | { type: "result"; summary: TelegramChatSummary }
   | { type: "error"; message: string };

@@ -1,4 +1,7 @@
-import { TelegramStreamParser } from "./parseTelegram.ts";
+import {
+  ChatSelectionRequiredError,
+  TelegramStreamParser,
+} from "./parseTelegram.ts";
 import type { ParseRequest, ParseResponse } from "./protocol.ts";
 
 interface WorkerScope {
@@ -12,7 +15,9 @@ async function parseFile(request: ParseRequest): Promise<void> {
   try {
     const parser = new TelegramStreamParser({
       tz: request.tz,
-      chatIndex: request.chatIndex ?? 0,
+      ...(request.chatIndex === undefined
+        ? {}
+        : { chatIndex: request.chatIndex }),
     });
     const reader = request.file.stream().getReader();
     let bytesRead = 0;
@@ -29,6 +34,10 @@ async function parseFile(request: ParseRequest): Promise<void> {
     }
     scope.postMessage({ type: "result", summary: parser.end() });
   } catch (error) {
+    if (error instanceof ChatSelectionRequiredError) {
+      scope.postMessage({ type: "chats", chats: error.chats });
+      return;
+    }
     scope.postMessage({
       type: "error",
       message: error instanceof Error ? error.message : "PARSE_FAILED",

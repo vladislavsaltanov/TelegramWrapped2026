@@ -10,6 +10,7 @@ import textArrayFixture from "../../fixtures/synthetic/textArray/result.json" wi
 };
 import { buildProbeDeck } from "../src/deck/buildDeck.ts";
 import {
+  ChatSelectionRequiredError,
   parseTelegramChunks,
   TelegramStreamParser,
 } from "../src/parser/parseTelegram.ts";
@@ -43,7 +44,21 @@ describe("Telegram stream parser", () => {
     expect(summary.participants[0]?.msgCount).toBeGreaterThan(0);
   });
 
-  it("parses a full-account export, picking chatIndex", async () => {
+  it("requires chat selection for a full-account export", async () => {
+    const text = JSON.stringify(fullFixture);
+    try {
+      await parseTelegramChunks(chunkString(text, 4096), { tz: "UTC" });
+      throw new Error("expected ChatSelectionRequiredError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ChatSelectionRequiredError);
+      if (error instanceof ChatSelectionRequiredError) {
+        expect(error.chats.map((chat) => chat.index)).toEqual([0, 1]);
+        expect(error.chats.length).toBe(2);
+      }
+    }
+  });
+
+  it("parses a full-account export after chat selection", async () => {
     const text = JSON.stringify(fullFixture);
     const firstChat = fullFixture.chats.list[0];
     const secondChat = fullFixture.chats.list[1];

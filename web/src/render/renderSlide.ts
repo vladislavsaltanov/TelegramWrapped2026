@@ -1,5 +1,6 @@
 import type { DeckSlide, PrologueData } from "@tgwrapped/contracts";
 import { texts } from "../ui/texts.ts";
+import { FONT_FAMILY } from "./fonts.ts";
 
 export interface RenderAssets {
   width: number;
@@ -13,7 +14,7 @@ export const T_END = 1;
 type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 function setFont(ctx: Canvas2D, size: number, weight = 700): void {
-  ctx.font = `${weight} ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.font = `${weight} ${size}px "${FONT_FAMILY}", system-ui, -apple-system, "Segoe UI", sans-serif`;
 }
 
 function fitFont(

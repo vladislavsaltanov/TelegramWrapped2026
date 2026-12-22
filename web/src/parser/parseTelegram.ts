@@ -19,9 +19,26 @@ export interface TelegramChatSummary {
   meId: string | null;
 }
 
+export interface TelegramChatInfo {
+  index: number;
+  id: string | null;
+  name: string | null;
+  type: string | null;
+}
+
+export class ChatSelectionRequiredError extends Error {
+  readonly chats: TelegramChatInfo[];
+
+  constructor(chats: TelegramChatInfo[]) {
+    super("CHAT_SELECTION_REQUIRED");
+    this.name = "ChatSelectionRequiredError";
+    this.chats = chats;
+  }
+}
+
 export interface ParseOptions {
   tz?: string;
-  /** For full-account exports: index in chats.list. */
+  /** Required for full-account exports: index in chats.list. No default. */
   chatIndex?: number;
 }
 
@@ -84,8 +101,9 @@ function deriveChatKind(
 export class TelegramStreamParser {
   private readonly parser: JSONParser;
   private readonly tz: string;
-  private readonly chatIndex: number;
+  private readonly chatIndex: number | undefined;
   private readonly dayFormatter: Intl.DateTimeFormat;
+  private readonly dayCache = new Map<number, string>();
   private readonly rootMeta: ChatMeta = { id: null, name: null, type: null };
   private readonly chatsMeta = new Map<number, ChatMeta>();
   private readonly participants = new Map<
@@ -103,7 +121,7 @@ export class TelegramStreamParser {
 
   constructor(options: ParseOptions = {}) {
     this.tz = resolveTimeZone(options.tz);
-    this.chatIndex = options.chatIndex ?? 0;
+    this.chatIndex = options.chatIndex;
     this.dayFormatter = makeDayFormatter(this.tz);
     this.parser = new JSONParser({
       paths: [
@@ -154,7 +172,9 @@ export class TelegramStreamParser {
     ) {
       const index = keys[3];
       if (keys[4] === "messages" && typeof key === "number") {
-        if (index === this.chatIndex) this.addMessage(value);
+        if (this.chatIndex !== undefined && index === this.chatIndex) {
+          this.addMessage(value);
+        }
         return;
       }
       if (key === "name" || key === "type" || key === "id") {
@@ -239,6 +259,10 @@ export class TelegramStreamParser {
   }
 
   private dayKey(seconds: number): string {
+    // Timezone conversion is cached per 15-minute interval.
+    const bucket = Math.floor(seconds / 900);
+    const cached = this.dayCache.get(bucket);
+    if (cached !== undefined) return cached;
     const parts = this.dayFormatter.formatToParts(new Date(seconds * 1000));
     let year = "";
     let month = "";
@@ -248,7 +272,20 @@ export class TelegramStreamParser {
       else if (part.type === "month") month = part.value;
       else if (part.type === "day") day = part.value;
     }
-    return `${year}-${month}-${day}`;
+    const key = `${year}-${month}-${day}`;
+    this.dayCache.set(bucket, key);
+    return key;
+  }
+
+  private chatList(): TelegramChatInfo[] {
+    return [...this.chatsMeta.entries()]
+      .map(([index, meta]) => ({
+        index,
+        id: meta.id,
+        name: meta.name,
+        type: meta.type,
+      }))
+      .sort((a, b) => a.index - b.index);
   }
 
   private summary(): TelegramChatSummary {
@@ -256,13 +293,22 @@ export class TelegramStreamParser {
       this.rootMeta.id !== null ||
       this.rootMeta.name !== null ||
       this.rootMeta.type !== null;
-    const meta = hasRootMeta
-      ? this.rootMeta
-      : (this.chatsMeta.get(this.chatIndex) ?? {
-          id: null,
-          name: null,
-          type: null,
-        });
+    let meta: ChatMeta;
+    if (hasRootMeta) {
+      meta = this.rootMeta;
+    } else {
+      if (this.chatsMeta.size === 0) {
+        throw new Error("NO_CHAT_FOUND");
+      }
+      if (this.chatIndex === undefined) {
+        throw new ChatSelectionRequiredError(this.chatList());
+      }
+      const selected = this.chatsMeta.get(this.chatIndex);
+      if (!selected) {
+        throw new Error("NO_CHAT_FOUND");
+      }
+      meta = selected;
+    }
 
     if (meta.id === null && meta.name === null && meta.type === null) {
       throw new Error("NO_CHAT_FOUND");

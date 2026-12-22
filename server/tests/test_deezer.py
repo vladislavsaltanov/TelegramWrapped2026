@@ -222,7 +222,7 @@ def test_cache_free_two_track_calls_hit_transport_twice():
 
 def test_invalid_track_id_rejected_before_any_request():
     client, requests = make_client(lambda request: httpx.Response(200, json={}))
-    for bad in ("12a", "../1", "1/2", "", "١٢٣"):
+    for bad in ("12a", "../1", "1/2", "", "١٢٣", "1" * 21):
         with pytest.raises(ValueError):
             client.get_track(bad)
     assert requests == []

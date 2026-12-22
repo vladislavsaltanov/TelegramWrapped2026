@@ -10,6 +10,7 @@ DEEZER_BASE_URL = "https://api.deezer.com"
 DEEZER_SEARCH_LIMIT = 25
 TEXT_MAX_LENGTH = 256
 PREVIEW_MAX_LENGTH = 2048
+TRACK_ID_MAX_LENGTH = 20
 
 
 class DeezerUpstreamError(Exception):
@@ -165,8 +166,8 @@ class DeezerClient:
         return items
 
     def get_track(self, track_id: str) -> dict[str, str | None]:
-        if not _is_digits(track_id):
-            raise ValueError("track_id must contain digits only")
+        if not _is_digits(track_id) or len(track_id) > TRACK_ID_MAX_LENGTH:
+            raise ValueError("track_id must be 1-20 digits")
         payload = self._get_json(f"/track/{track_id}")
         has_error, code = _has_error(payload)
         if has_error:

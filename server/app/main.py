@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.deezer import (
+    TRACK_ID_MAX_LENGTH,
     DeezerClient,
     DeezerNotFoundError,
     DeezerUpstreamError,
@@ -21,6 +23,9 @@ from app.limits import SearchRateLimiter
 
 DEFAULT_FLAGS_PATH = Path(__file__).resolve().parents[2] / "flags.json"
 QUERY_MAX_LENGTH = 100
+SEARCH_RATE_LIMIT = 30
+TRACK_RATE_LIMIT = 60
+DEFAULT_TRUSTED_PROXIES = "127.0.0.1,::1"
 
 # Access logs would include search queries; the app logs only non-/api route, status and time.
 logging.getLogger("uvicorn.access").disabled = True
@@ -86,7 +91,12 @@ def _valid_query(raw: str | None) -> str | None:
 
 
 def _is_track_id(value: str) -> bool:
-    return bool(value) and value.isascii() and value.isdigit()
+    return (
+        bool(value)
+        and len(value) <= TRACK_ID_MAX_LENGTH
+        and value.isascii()
+        and value.isdigit()
+    )
 
 
 def _soundtrack_enabled() -> bool:
@@ -96,14 +106,83 @@ def _soundtrack_enabled() -> bool:
         return False
 
 
+def _parse_ip(raw: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    candidate = raw.strip()
+    if candidate.startswith("[") and "]" in candidate:
+        candidate = candidate[1 : candidate.index("]")]
+    try:
+        return ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+
+
+def _trusted_networks() -> tuple[
+    ipaddress.IPv4Network | ipaddress.IPv6Network, ...
+]:
+    raw = os.environ.get("TRUSTED_PROXIES")
+    if raw is None:
+        raw = DEFAULT_TRUSTED_PROXIES
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(part, strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
+def _is_trusted(
+    address: ipaddress.IPv4Address | ipaddress.IPv6Address,
+    networks: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...],
+) -> bool:
+    return any(address in network for network in networks)
+
+
+def _client_ip(request: Request) -> str:
+    peer_host = request.client.host if request.client else "unknown"
+    peer = _parse_ip(peer_host)
+    if peer is None:
+        return peer_host
+    networks = _trusted_networks()
+    if not _is_trusted(peer, networks):
+        return str(peer)
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+    for part in reversed(forwarded.split(",")):
+        candidate = _parse_ip(part)
+        if candidate is None or _is_trusted(candidate, networks):
+            continue
+        return str(candidate)
+    return str(peer)
+
+
+def _env_positive_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
 def create_app(
     *,
     deezer: DeezerClient | None = None,
     search_limiter: SearchRateLimiter | None = None,
+    track_limiter: SearchRateLimiter | None = None,
 ) -> FastAPI:
     application = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     application.state.deezer = deezer or DeezerClient()
-    application.state.search_limiter = search_limiter or SearchRateLimiter()
+    application.state.search_limiter = search_limiter or SearchRateLimiter(
+        limit=SEARCH_RATE_LIMIT
+    )
+    application.state.track_limiter = track_limiter or SearchRateLimiter(
+        limit=_env_positive_int("TRACK_RATE_LIMIT", TRACK_RATE_LIMIT)
+    )
 
     @application.middleware("http")
     async def access_and_headers(request: Request, call_next):
@@ -148,8 +227,9 @@ def create_app(
         query = _valid_query(q)
         if query is None:
             return _error_response(422, "invalid_query")
-        client_ip = request.client.host if request.client else "unknown"
-        allowed, retry_after = request.app.state.search_limiter.check(client_ip)
+        allowed, retry_after = request.app.state.search_limiter.check(
+            _client_ip(request)
+        )
         if not allowed:
             return _error_response(
                 429, "rate_limited", headers={"Retry-After": str(retry_after)}
@@ -166,6 +246,13 @@ def create_app(
             return _error_response(503, "soundtrack_disabled")
         if not _is_track_id(track_id):
             return _error_response(422, "invalid_id")
+        allowed, retry_after = request.app.state.track_limiter.check(
+            _client_ip(request)
+        )
+        if not allowed:
+            return _error_response(
+                429, "rate_limited", headers={"Retry-After": str(retry_after)}
+            )
         try:
             track = request.app.state.deezer.get_track(track_id)
         except DeezerNotFoundError:

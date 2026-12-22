@@ -18,7 +18,9 @@ import type {
   WordsData,
 } from "@tgwrapped/contracts";
 import type { TelegramChatSummary } from "../parser/parseTelegram.ts";
+import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
+import { mapParticipants } from "./participants.ts";
 
 export interface ProbeDeck {
   deck: Deck;
@@ -237,10 +239,13 @@ function makeMirrorSlide(
 export function buildDeck(
   summary: TelegramChatSummary,
   privacy: PrivacyToggles = DEFAULT_PRIVACY,
+  analysis: DeckAnalysis | null = null,
 ): BuiltDeck {
-  const year = summary.lastMessageDay
-    ? Number(summary.lastMessageDay.slice(0, 4))
-    : 2026;
+  const year =
+    analysis?.year ??
+    (summary.lastMessageDay
+      ? Number(summary.lastMessageDay.slice(0, 4))
+      : 2026);
   const from = summary.firstMessageDay ?? `${year}-01-01`;
   const to = summary.lastMessageDay ?? `${year}-12-31`;
   const period = {
@@ -248,17 +253,10 @@ export function buildDeck(
     to: privacy.hideDates ? to.slice(0, 7) : to,
   };
 
-  const top = summary.participants.slice(0, 50);
-  const idMap = new Map<string, string>();
-  const participants: DeckParticipant[] = top.map((participant, index) => {
-    const id = `p${index + 1}`;
-    idMap.set(participant.id, id);
-    return {
-      id,
-      name: privacy.hideNames ? null : participant.name,
-      msgCount: participant.msgCount,
-    };
-  });
+  const { participants, idMap } = mapParticipants(
+    summary.participants,
+    privacy.hideNames,
+  );
 
   const firstAuthor = summary.firstMessage?.authorId ?? null;
   const firstDay = summary.firstMessage?.day ?? null;
@@ -376,12 +374,7 @@ export function buildDeck(
         ],
         hasTracks: false,
       };
-      return {
-        id,
-        kind: "finale",
-        title: stubTitle(texts.slides.finaleKicker),
-        data,
-      };
+      return { id, kind: "finale", title: texts.slides.finaleKicker, data };
     }
     return makeRecordSlide(id, texts.slides.recordsKicker, [
       {

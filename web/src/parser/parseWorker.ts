@@ -1,3 +1,5 @@
+import { buildDeckAnalysis } from "../deck/analyzeDeck.ts";
+import type { MessageRecord } from "../shared/pipeline.ts";
 import {
   ChatSelectionRequiredError,
   TelegramStreamParser,
@@ -13,11 +15,15 @@ const scope = self as unknown as WorkerScope;
 
 async function parseFile(request: ParseRequest): Promise<void> {
   try {
+    const messages: MessageRecord[] = [];
     const parser = new TelegramStreamParser({
       tz: request.tz,
       ...(request.chatIndex === undefined
         ? {}
         : { chatIndex: request.chatIndex }),
+      onMessageRecord: (record) => {
+        messages.push(record);
+      },
     });
     const reader = request.file.stream().getReader();
     let bytesRead = 0;
@@ -32,7 +38,9 @@ async function parseFile(request: ParseRequest): Promise<void> {
         totalBytes: request.file.size,
       });
     }
-    scope.postMessage({ type: "result", summary: parser.end() });
+    const summary = parser.end();
+    const analysis = buildDeckAnalysis(summary, messages);
+    scope.postMessage({ type: "result", summary, analysis });
   } catch (error) {
     if (error instanceof ChatSelectionRequiredError) {
       scope.postMessage({ type: "chats", chats: error.chats });

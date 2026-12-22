@@ -123,7 +123,7 @@ function App() {
         workerRef.current = null;
         return;
       }
-      const built = buildDeck(data.summary);
+      const built = buildDeck(data.summary, undefined, data.analysis);
       setDeck(built.deck);
       setSlideIndex(0);
       setStatus("ready");

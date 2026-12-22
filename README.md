@@ -38,7 +38,8 @@ pnpm dev
 | `pnpm test:e2e` | Playwright (нужны установленные браузеры: `pnpm exec playwright install chromium`) |
 | `pnpm fixtures` | синтетические экспорты в `fixtures/synthetic/` |
 | `pnpm fixture:100mb` | синтетический экспорт ~100 MiB в `fixtures/synthetic/100mb/` (в git не попадает) |
-| `pnpm bench:parse` | замер парсера на 100 MiB (или путь к файлу аргументом) |
+| `pnpm bench:parse` | замер парсера на 100 MiB (или путь к файлу аргументом; `--passes` — оба прохода) |
+| `pnpm bench:browser` | замер в Chromium всей цепочки «файл → готовая колода» (20 и 100 MiB) |
 | `pnpm fixtures -- --million` | дополнительно фикстура на 1 млн слов (в git не попадает) |
 | `pnpm audit` | аудит зависимостей |
 | `cd server && uv run pytest` | тесты сервера |

@@ -170,7 +170,17 @@ function makeRiddleOrRecord(
   mode: ChatKind,
   participants: DeckParticipant[],
   hideNames: boolean,
+  analysis: DeckAnalysis | null,
 ): DeckSlide {
+  const real = analysis?.riddles[riddle] ?? null;
+  if (real && !hideNames) {
+    return {
+      id,
+      kind: "riddle",
+      title: texts.slides.riddleKinds[riddle],
+      data: real,
+    };
+  }
   if (participants.length < 2) {
     return makeRecordSlide(id, texts.slides.recordsKicker, [
       { code: `fallback-${id}`, label: texts.slides.recordKicker, value: 0 },
@@ -398,6 +408,7 @@ export function buildDeck(
         summary.chat.kind,
         participants,
         privacy.hideNames,
+        analysis,
       );
     }
     if (slot === "spikeDay") {

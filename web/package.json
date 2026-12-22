@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@streamparser/json": "0.0.26",
     "@tgwrapped/contracts": "workspace:*",
     "preact": "11.3.0"
   },

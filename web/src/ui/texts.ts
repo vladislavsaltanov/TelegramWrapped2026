@@ -1,0 +1,26 @@
+export const texts = {
+  appTitle: "Telegram Wrapped 2026",
+  uploadLabel: "Выберите result.json из Telegram Desktop",
+  uploadHint: "Файл обрабатывается на устройстве и никуда не отправляется.",
+  parsing: "Разбираем файл…",
+  parsingProgress: "Прочитано",
+  errorPrefix: "Не удалось разобрать файл:",
+  downloadPng: "Скачать PNG",
+  downloadStarted: "PNG сохраняется…",
+  downloadFailed: "Не удалось сохранить PNG",
+  noSlide: "Слайд ещё не готов",
+  slides: {
+    prologueTitle: "С чего начался год",
+    prologueKicker: "Пролог",
+    messages: "сообщений",
+    activeDays: "активных дней",
+    participants: "участников",
+    firstMessage: "Первое сообщение",
+    footer: "Telegram Wrapped 2026",
+    genericTitle: "Слайд",
+  },
+  a11y: {
+    slideCanvas: "Слайд колоды",
+    progress: "Прогресс разбора файла",
+  },
+} as const;

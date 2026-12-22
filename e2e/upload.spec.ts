@@ -1,0 +1,58 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+test("uploads result.json, renders a prologue slide and exports PNG", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Telegram Wrapped 2026" }),
+  ).toBeVisible();
+
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+
+  const canvas = page.locator("canvas");
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByText("С чего начался год", { exact: false }),
+  ).toHaveCount(1);
+  await expect(page.locator(".sr-only")).toContainText("сообщений");
+
+  const pixels = await canvas.evaluate((element) => {
+    const target = element as HTMLCanvasElement;
+    const context = target.getContext("2d");
+    if (!context) return null;
+    const data = context.getImageData(0, 0, target.width, target.height).data;
+    const step = 4 * 997;
+    let sampled = 0;
+    let bright = 0;
+    for (let index = 0; index < data.length; index += step) {
+      sampled += 1;
+      if (
+        (data[index] ?? 0) + (data[index + 1] ?? 0) + (data[index + 2] ?? 0) >
+        600
+      ) {
+        bright += 1;
+      }
+    }
+    return { width: target.width, height: target.height, sampled, bright };
+  });
+  expect(pixels?.width).toBe(1080);
+  expect(pixels?.height).toBe(1920);
+  expect(pixels?.bright).toBeGreaterThan(20);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Скачать PNG" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("wrapped-01.png");
+  const filePath = await download.path();
+  expect(filePath).not.toBeNull();
+  const bytes = await readFile(filePath as string);
+  expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  expect(bytes.readUInt32BE(16)).toBe(1080);
+  expect(bytes.readUInt32BE(20)).toBe(1920);
+  expect(bytes.byteLength).toBeGreaterThan(10_000);
+});

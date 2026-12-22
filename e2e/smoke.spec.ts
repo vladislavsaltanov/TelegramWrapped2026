@@ -5,5 +5,7 @@ test("renders the shell", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Telegram Wrapped 2026" }),
   ).toBeVisible();
-  await expect(page.getByText("10 сегментов по 30 секунд")).toBeVisible();
+  await expect(
+    page.getByText("Выберите result.json из Telegram Desktop"),
+  ).toBeVisible();
 });

@@ -24,8 +24,10 @@ export interface YearAggregates {
   hourHist: number[];
   weekdayHist: number[];
   participants: Record<string, { msgCount: number }>;
+  /** Author of the first message of a conversation (session gap > sessionGapHours). */
   initiators: Record<string, number>;
   replyLatency: ReplyLatency;
+  /** Largest gap in days between adjacent messages (any authors). */
   longestGapDays: number;
   maxStreakDays: number;
   topWords: WordCount[];

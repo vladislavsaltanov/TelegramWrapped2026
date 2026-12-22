@@ -1,4 +1,5 @@
 import type { ChatKind } from "./aggregates.ts";
+import type { DeckParticipant, DeckSlide, DeckTrack } from "./deck.ts";
 
 export interface ConfigFlags {
   soundtrack: boolean;
@@ -48,26 +49,9 @@ export interface ApiError {
   error: string;
 }
 
-export interface LinkTrack {
-  id: string;
-  title: string;
-  artist: string;
-}
-
-export interface LinkParticipant {
-  id: string;
-  name: string | null;
-  msgCount: number;
-}
-
-export interface LinkSlide {
-  id: string;
-  kind: string;
-  title: string;
-  subtitle?: string;
-  /** Pre-aggregated slide facts only; never raw messages. */
-  data: Record<string, unknown>;
-}
+export type LinkTrack = DeckTrack;
+export type LinkParticipant = DeckParticipant;
+export type LinkSlide = DeckSlide;
 
 export interface LinkPayload {
   version: 1;
@@ -76,7 +60,7 @@ export interface LinkPayload {
   chatTitle: string | null;
   period: { from: string; to: string };
   privacy: { hideNames: boolean; hideQuotes: boolean; hideDates: boolean };
-  participants: LinkParticipant[];
-  slides: LinkSlide[];
-  tracks: LinkTrack[];
+  participants: DeckParticipant[];
+  slides: DeckSlide[];
+  tracks: DeckTrack[];
 }

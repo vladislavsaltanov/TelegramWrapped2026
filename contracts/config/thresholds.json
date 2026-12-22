@@ -5,20 +5,26 @@
     "sessionGapHours": 3,
     "latencyCapHours": 24
   },
+  "privacy": {
+    "hideDatesPrecision": "month"
+  },
   "deck": {
     "segments": 10,
     "segmentSeconds": 30,
-    "maxUserTracks": 9,
+    "maxUserTracks": 10,
     "mobileTopN": 3,
     "desktopTopN": 5,
     "maxParticipantsInPayload": 50
   },
   "text": {
     "stemmingLanguages": ["ru", "en"],
+    "minTopWordLength": 3,
+    "excludeNumericFromTops": true,
     "typoRareMaxCount": 2,
     "typoMinLength": 6,
     "typoFrequentMinCount": 10,
     "typoMaxLetterDistance": 1,
+    "typoMaxRareWords": 20000,
     "workerTimeLimitMs": 2000
   },
   "chapters": {
@@ -77,7 +83,9 @@
       "minDays": 30
     },
     "fingerprint": {
-      "emojiCount": 3
+      "emojiCount": 3,
+      "minSigma": 1,
+      "minFeatures": 2
     }
   },
   "mirror": {
@@ -86,7 +94,8 @@
     "minRepliesForFastest": 10,
     "becameWindowMonths": 2,
     "becameMinMessagesPerWindow": 50,
-    "minMessagesForCard": 20
+    "minMessagesForCard": 20,
+    "twinMinCosine": 0.6
   },
   "chatTilt": {
     "minScore": 4,

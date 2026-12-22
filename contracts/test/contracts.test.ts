@@ -6,6 +6,7 @@ import aggregatesSchema from "../schemas/aggregates.schema.json" with {
 import apiConfigSchema from "../schemas/api-config.schema.json" with {
   type: "json",
 };
+import deckSchema from "../schemas/deck.schema.json" with { type: "json" };
 import linkPayloadSchema from "../schemas/link-payload.schema.json" with {
   type: "json",
 };
@@ -22,7 +23,17 @@ describe("contracts", () => {
     expect(thresholds.chapters.boundaryWindowWeeks).toBe(6);
     expect(thresholds.spikeDay.minMessages).toBe(50);
     expect(thresholds.riddles.revealSeconds).toBe(15);
+    expect(thresholds.riddles.fingerprint.minSigma).toBe(1);
+    expect(thresholds.riddles.fingerprint.minFeatures).toBe(2);
     expect(thresholds.mirror.maxParticipantsInPayload).toBe(50);
+    expect(thresholds.mirror.twinMinCosine).toBe(0.6);
+    expect(thresholds.deck.maxUserTracks).toBe(10);
+    expect(thresholds.text.minTopWordLength).toBe(3);
+    expect(thresholds.text.excludeNumericFromTops).toBe(true);
+    expect(thresholds.text.typoMaxRareWords).toBe(20000);
+    expect(thresholds.chatTilt.minScore).toBe(4);
+    expect(thresholds.chatTilt.minLead).toBe(2);
+    expect(thresholds.privacy.hideDatesPrecision).toBe("month");
     expect(thresholds.yoy.minWindowDays).toBe(60);
     expect(thresholds.yoy.minMsgsWindow).toBe(300);
     expect(thresholds.yoy.anomalyRatio).toBe(3);
@@ -36,10 +47,13 @@ describe("contracts", () => {
     for (const schema of [
       aggregatesSchema,
       apiConfigSchema,
+      deckSchema,
       linkPayloadSchema,
     ]) {
       expect(schema.$schema).toBe(DRAFT_2020_12);
     }
+    expect(linkPayloadSchema.properties.tracks.maxItems).toBe(10);
+    expect(linkPayloadSchema.properties.participants.maxItems).toBe(50);
   });
 
   it("matches flags example to the flags contract", () => {
@@ -93,7 +107,13 @@ describe("contracts", () => {
           id: "s01",
           kind: "prologue",
           title: "Начало года",
-          data: { msgCount: 120 },
+          data: {
+            msgCount: 120,
+            activeDays: 60,
+            participantCount: 2,
+            firstMessage: { day: "2026-01", authorId: "p1" },
+            balance: null,
+          },
         },
       ],
       tracks: [

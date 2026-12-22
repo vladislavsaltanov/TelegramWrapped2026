@@ -7,6 +7,7 @@
 Приоритет при конфликте сверху вниз: `docs/BUILD_SPEC.md` → `docs/CATEGORIES_SPEC.md` → `docs/YOY_COMPARISON_SPEC.md` → `docs/FINAL_PLAN.md` → `docs/REPORT.md`.
 
 - `AGENTS.md` — правила работы и отчёта.
+- `docs/DECISIONS.md` — решения владельца и рабочие договорённости.
 - `START_PROMPT.md` — пошаговый старт проекта.
 - `docs/spikes/` — отчёт L0-спайков и инструкции владельцу по S1–S3.
 - `TRACEABILITY.md` — ID критерия → проверка → статус.

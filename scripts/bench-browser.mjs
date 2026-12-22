@@ -168,5 +168,14 @@ try {
     console.log(JSON.stringify(result, null, 2));
   }
 } finally {
-  preview.kill();
+  if (process.platform === "win32" && preview.pid) {
+    execFile(
+      "taskkill",
+      ["/PID", String(preview.pid), "/T", "/F"],
+      { windowsHide: true },
+      () => {},
+    );
+  } else {
+    preview.kill();
+  }
 }

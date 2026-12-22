@@ -153,7 +153,8 @@ function makeParticipantLabel(
 function makeRecordSlide(
   id: string,
   title: string,
-  records: Array<{ code: string; label: string; value: number }>,
+  records: Array<{ code: string; label: string; value: number | string }>,
+  stub = true,
 ): DeckSlide {
   const data: RecordData = {
     records: records.map((record) => ({
@@ -161,7 +162,56 @@ function makeRecordSlide(
       participantId: null,
     })),
   };
-  return { id, kind: "record", title: stubTitle(title), data };
+  return {
+    id,
+    kind: "record",
+    title: stub ? stubTitle(title) : title,
+    data,
+  };
+}
+
+function buildRecordPool(
+  summary: TelegramChatSummary,
+  yearAgg: {
+    msgCount: number;
+    activeDays: number;
+    maxStreakDays: number;
+    longestGapDays: number;
+    topWords: Array<{ w: string; c: number }>;
+    topEmoji: Array<{ e: string; c: number }>;
+  } | null,
+): Array<{ code: string; label: string; value: number | string }> {
+  const topWord = yearAgg?.topWords[0]?.w ?? texts.slides.emptyValue;
+  const topEmoji = yearAgg?.topEmoji[0]?.e ?? texts.slides.emptyValue;
+  return [
+    {
+      code: "messages",
+      label: texts.slides.recordMessages,
+      value: yearAgg?.msgCount ?? summary.msgCount,
+    },
+    {
+      code: "activeDays",
+      label: texts.slides.recordActiveDays,
+      value: yearAgg?.activeDays ?? summary.activeDays,
+    },
+    {
+      code: "participants",
+      label: texts.slides.recordParticipants,
+      value: summary.participantCount,
+    },
+    {
+      code: "longestStreak",
+      label: texts.slides.recordLongestStreak,
+      value: yearAgg?.maxStreakDays ?? 0,
+    },
+    {
+      code: "longestGap",
+      label: texts.slides.recordLongestGap,
+      value: Math.round((yearAgg?.longestGapDays ?? 0) * 10) / 10,
+    },
+    { code: "topWord", label: texts.slides.recordTopWord, value: topWord },
+    { code: "topEmoji", label: texts.slides.recordTopEmoji, value: topEmoji },
+  ];
 }
 
 function makeRiddleOrRecord(
@@ -171,6 +221,7 @@ function makeRiddleOrRecord(
   participants: DeckParticipant[],
   hideNames: boolean,
   analysis: DeckAnalysis | null,
+  fallbackSlide: DeckSlide | null = null,
 ): DeckSlide {
   const real = analysis?.riddles[riddle] ?? null;
   if (real && !hideNames) {
@@ -180,6 +231,9 @@ function makeRiddleOrRecord(
       title: texts.slides.riddleKinds[riddle],
       data: real,
     };
+  }
+  if (fallbackSlide !== null) {
+    return fallbackSlide;
   }
   if (participants.length < 2) {
     return makeRecordSlide(id, texts.slides.recordsKicker, [
@@ -336,6 +390,34 @@ export function buildDeck(
     };
   });
 
+  const yearAgg = summary.aggregates?.years[String(year)] ?? null;
+  const recordPool = buildRecordPool(summary, yearAgg);
+  let recordCursor = 0;
+  const takeRecordBatch = (): Array<{
+    code: string;
+    label: string;
+    value: number | string;
+  }> => {
+    const batch: Array<{
+      code: string;
+      label: string;
+      value: number | string;
+    }> = [];
+    while (batch.length < 3 && recordCursor < recordPool.length) {
+      const item = recordPool[recordCursor];
+      if (item) batch.push(item);
+      recordCursor += 1;
+    }
+    if (batch.length === 0) {
+      batch.push({
+        code: "messages",
+        label: texts.slides.recordMessages,
+        value: summary.msgCount,
+      });
+    }
+    return batch;
+  };
+
   const plan = PLANS[summary.chat.kind] ?? PLANS.group;
   let chapterCursor = 0;
   const slides: DeckSlide[] = plan.map((slot, index) => {
@@ -402,6 +484,15 @@ export function buildDeck(
       };
     }
     if (slot === "riddle") {
+      const fallback =
+        analysis === null
+          ? null
+          : makeRecordSlide(
+              id,
+              texts.slides.recordsKicker,
+              takeRecordBatch(),
+              false,
+            );
       return makeRiddleOrRecord(
         id,
         index === 2 ? "crownWord" : "nightOwl",
@@ -409,6 +500,7 @@ export function buildDeck(
         participants,
         privacy.hideNames,
         analysis,
+        fallback,
       );
     }
     if (slot === "spikeDay") {
@@ -438,7 +530,6 @@ export function buildDeck(
       };
     }
     if (slot === "words") {
-      const yearAgg = summary.aggregates?.years[String(year)] ?? null;
       const data: WordsData = {
         topWords: (yearAgg?.topWords ?? []).slice(0, 100),
         born: analysis?.wordLifecycle.born ?? [],
@@ -470,13 +561,20 @@ export function buildDeck(
       };
       return { id, kind: "finale", title: texts.slides.finaleKicker, data };
     }
-    return makeRecordSlide(id, texts.slides.recordsKicker, [
-      {
-        code: `placeholder-${id}`,
-        label: `${texts.slides.recordKicker} ${index + 1}`,
-        value: 0,
-      },
-    ]);
+    return analysis
+      ? makeRecordSlide(
+          id,
+          texts.slides.recordsKicker,
+          takeRecordBatch(),
+          false,
+        )
+      : makeRecordSlide(id, texts.slides.recordsKicker, [
+          {
+            code: `placeholder-${id}`,
+            label: `${texts.slides.recordKicker} ${index + 1}`,
+            value: 0,
+          },
+        ]);
   });
 
   const segments: DeckSegment[] = slides.map((slide, index) => ({

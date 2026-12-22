@@ -114,6 +114,13 @@ export const texts = {
     finaleTracksNote: "Треки звучат фоном всей колоды",
     finaleNoTracks: "Без выбранных треков играет фоновая музыка",
     recordsKicker: "Рекорды",
+    recordMessages: "Сообщений",
+    recordActiveDays: "Активных дней",
+    recordParticipants: "Участников",
+    recordLongestStreak: "Самая длинная серия дней",
+    recordLongestGap: "Самая длинная пауза, дней",
+    recordTopWord: "Слово года",
+    recordTopEmoji: "Эмодзи года",
   },
   a11y: {
     slideCanvas: "Слайд колоды",

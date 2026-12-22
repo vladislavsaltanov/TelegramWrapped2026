@@ -405,18 +405,21 @@ export function buildDeck(
       };
     }
     if (slot === "words") {
+      const yearAgg = summary.aggregates?.years[String(year)] ?? null;
       const data: WordsData = {
-        topWords: [],
-        born: [],
-        died: [],
-        thenNow: null,
-        tilt: null,
+        topWords: (yearAgg?.topWords ?? []).slice(0, 100),
+        born: analysis?.wordLifecycle.born ?? [],
+        died: analysis?.wordLifecycle.died ?? [],
+        thenNow: analysis?.thenNow ?? null,
+        tilt: analysis?.tilt.summary ?? null,
         pairWords: null,
       };
       return {
         id,
         kind: "words",
-        title: stubTitle(texts.slides.wordsKicker),
+        title: analysis
+          ? texts.slides.wordsKicker
+          : stubTitle(texts.slides.wordsKicker),
         data,
       };
     }

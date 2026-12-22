@@ -1,8 +1,31 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-test("uploads result.json, renders a prologue slide and exports PNG", async ({
+async function confirmVerify(
+  page: Page,
+  options: {
+    selectMe?: boolean;
+    chapter0Name?: string;
+    hideNames?: boolean;
+  } = {},
+) {
+  await expect(
+    page.getByRole("heading", { name: "Проверьте данные перед сборкой" }),
+  ).toBeVisible({ timeout: 15_000 });
+  if (options.selectMe === true) {
+    await page.selectOption("#verify-me", { index: 1 });
+  }
+  if (options.chapter0Name !== undefined) {
+    await page.fill("#verify-chapter-0", options.chapter0Name);
+  }
+  if (options.hideNames === true) {
+    await page.getByLabel("Скрыть имена").check();
+  }
+  await page.getByRole("button", { name: "Подтвердить и продолжить" }).click();
+}
+
+test("uploads result.json, passes verification, renders a prologue slide and exports PNG", async ({
   page,
 }) => {
   await page.goto("/");
@@ -13,6 +36,7 @@ test("uploads result.json, renders a prologue slide and exports PNG", async ({
   await page
     .locator('input[type="file"]')
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, { selectMe: true });
 
   const canvas = page.locator("canvas");
   await expect(canvas).toBeVisible({ timeout: 15_000 });
@@ -65,11 +89,39 @@ test("uploads result.json, renders a prologue slide and exports PNG", async ({
   expect(bytes.byteLength).toBeGreaterThan(10_000);
 });
 
+test("verification screen renames a chapter and hides names", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await expect(
+    page.getByRole("heading", { name: "Проверьте данные перед сборкой" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole("button", { name: "Подтвердить и продолжить" }),
+  ).toBeDisabled();
+  await confirmVerify(page, {
+    selectMe: true,
+    chapter0Name: "Моя глава",
+    hideNames: true,
+  });
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await page.getByRole("button", { name: "Следующий слайд" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
+  await expect(page.locator(".sr-only")).toContainText("Моя глава");
+  await expect(page.locator(".sr-only")).not.toContainText("Аня");
+});
+
 test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   await page.goto("/");
   await page
     .locator('input[type="file"]')
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, { selectMe: true });
 
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
@@ -101,6 +153,7 @@ test("asks to choose a chat before parsing a full-account export", async ({
   await expect(page.locator("canvas")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Разобрать выбранный чат" }).click();
+  await confirmVerify(page);
   await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".sr-only")).toContainText("сообщений");
 });

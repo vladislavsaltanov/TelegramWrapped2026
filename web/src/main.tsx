@@ -2,7 +2,10 @@ import type { Deck, DeckSlide } from "@tgwrapped/contracts";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { buildDeck } from "./deck/buildDeck.ts";
-import type { TelegramChatInfo } from "./parser/parseTelegram.ts";
+import type {
+  ParsedChatSummary,
+  TelegramChatInfo,
+} from "./parser/parseTelegram.ts";
 import type { ParseResponse } from "./parser/protocol.ts";
 import { downloadBlob, slideToPng } from "./render/exportPng.ts";
 import { ensureFontsLoaded } from "./render/fonts.ts";
@@ -12,8 +15,15 @@ import {
   renderSlide,
   slideToText,
 } from "./render/renderSlide.ts";
+import type { DeckAnalysis } from "./shared/analysis.ts";
 import { deckViewerTexts } from "./ui/deckViewerTexts.ts";
 import { texts } from "./ui/texts.ts";
+import {
+  createVerifyState,
+  type VerifiedSettings,
+  type VerifyState,
+} from "./ui/verify/logic.ts";
+import { VerifyScreen } from "./ui/verify/VerifyScreen.tsx";
 import "./styles.css";
 
 interface ProgressState {
@@ -21,7 +31,42 @@ interface ProgressState {
   totalBytes: number;
 }
 
-type Status = "idle" | "parsing" | "choosing" | "ready" | "error";
+type Status = "idle" | "parsing" | "choosing" | "verify" | "ready" | "error";
+
+interface PendingParse {
+  summary: ParsedChatSummary;
+  analysis: DeckAnalysis;
+  exportMode: "single" | "full";
+  initialState: VerifyState;
+}
+
+function applyVerifiedSettings(deck: Deck, settings: VerifiedSettings): Deck {
+  const names = new Map(
+    settings.chapters.map((chapter) => [chapter.index, chapter.name]),
+  );
+  return {
+    ...deck,
+    chapters: deck.chapters.map((chapter) => ({
+      ...chapter,
+      name: names.get(chapter.index) ?? chapter.name,
+    })),
+    segments: deck.segments.map((segment) => ({
+      ...segment,
+      slides: segment.slides.map((slide) =>
+        slide.kind === "chapter"
+          ? {
+              ...slide,
+              title: names.get(slide.data.chapterIndex) ?? slide.title,
+              data: {
+                ...slide.data,
+                name: names.get(slide.data.chapterIndex) ?? slide.data.name,
+              },
+            }
+          : slide,
+      ),
+    })),
+  };
+}
 
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -36,9 +81,11 @@ function App() {
   const [exporting, setExporting] = useState(false);
   const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
   const [selectedChat, setSelectedChat] = useState(0);
+  const [pending, setPending] = useState<PendingParse | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const workerRef = useRef<Worker | null>(null);
   const pendingFileRef = useRef<File | null>(null);
+  const exportModeRef = useRef<"single" | "full">("single");
 
   useEffect(() => {
     void ensureFontsLoaded();
@@ -91,6 +138,7 @@ function App() {
     setSlideIndex(0);
     setError(null);
     setChats(null);
+    setPending(null);
     pendingFileRef.current = file;
 
     const worker = new Worker(
@@ -108,6 +156,7 @@ function App() {
         return;
       }
       if (data.type === "chats") {
+        exportModeRef.current = "full";
         setChats(data.chats);
         setSelectedChat(data.chats[0]?.index ?? 0);
         setStatus("choosing");
@@ -123,10 +172,21 @@ function App() {
         workerRef.current = null;
         return;
       }
-      const built = buildDeck(data.summary, undefined, data.analysis);
-      setDeck(built.deck);
-      setSlideIndex(0);
-      setStatus("ready");
+      const exportMode = exportModeRef.current;
+      const initialState = createVerifyState(data.summary, {
+        exportMode,
+        chapters: data.analysis.chapters.chapters.map((chapter) => ({
+          name: chapter.name,
+        })),
+        year: data.analysis.year,
+      });
+      setPending({
+        summary: data.summary,
+        analysis: data.analysis,
+        exportMode,
+        initialState,
+      });
+      setStatus("verify");
       worker.terminate();
       workerRef.current = null;
     };
@@ -148,7 +208,21 @@ function App() {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    exportModeRef.current = "single";
     startParse(file);
+  }
+
+  function handleVerifyConfirm(settings: VerifiedSettings) {
+    if (!pending) return;
+    const built = buildDeck(
+      pending.summary,
+      settings.privacy,
+      pending.analysis,
+    );
+    setDeck(applyVerifiedSettings(built.deck, settings));
+    setSlideIndex(0);
+    setPending(null);
+    setStatus("ready");
   }
 
   async function handleExport() {
@@ -249,6 +323,16 @@ function App() {
           </p>
         )}
       </section>
+
+      {status === "verify" && pending !== null && (
+        <section class="verify-wrap">
+          <VerifyScreen
+            key={`${pending.summary.chat.id ?? "chat"}-${pending.summary.msgCount}`}
+            initialState={pending.initialState}
+            onConfirm={handleVerifyConfirm}
+          />
+        </section>
+      )}
 
       {slide && deck && (
         <section class="stage">

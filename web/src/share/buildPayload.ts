@@ -27,6 +27,8 @@ import { createNameScrubber, type NameScrubber } from "./scrub.ts";
 export interface BuildPayloadOptions {
   /** Creator card to keep when hideNames is true. Defaults to the first card. */
   creatorId?: string;
+  /** Raw participant names when the deck was already built with hideNames=true. */
+  names?: readonly (string | null | undefined)[];
 }
 
 export const LINK_CIPHERTEXT_OVERHEAD = 29;
@@ -238,6 +240,15 @@ function transformMirrorData(
   return next;
 }
 
+function scrubNewWord(
+  value: string | null,
+  scrubber: NameScrubber,
+): string | null {
+  if (value === null) return null;
+  const cleaned = scrubber.scrub(value, "");
+  return cleaned.trim().length === 0 ? null : truncate(cleaned, 64);
+}
+
 function scrubCard(
   card: MirrorCard,
   scrubber: NameScrubber,
@@ -261,6 +272,18 @@ function scrubCard(
       card.fastestReplyToId !== null && validIds.has(card.fastestReplyToId)
         ? card.fastestReplyToId
         : null,
+    became: card.became
+      ? {
+          before: {
+            ...card.became.before,
+            newWord: scrubNewWord(card.became.before.newWord, scrubber),
+          },
+          after: {
+            ...card.became.after,
+            newWord: scrubNewWord(card.became.after.newWord, scrubber),
+          },
+        }
+      : null,
     favoriteWords:
       favoriteWords && favoriteWords.length > 0 ? favoriteWords : null,
     type: {
@@ -680,7 +703,7 @@ function mapStrings(
   return value;
 }
 
-const FULL_DATE_RE = /\b(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}\b/g;
+const FULL_DATE_RE = /(?<!\d)(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}(?!\d)/g;
 
 export function hideDatesInString(text: string): string {
   return text.replace(FULL_DATE_RE, "$1");
@@ -707,9 +730,10 @@ export function buildLinkPayload(
     });
 
   const names = privacy.hideNames
-    ? deck.participants
-        .map((participant) => participant.name)
-        .filter((name): name is string => typeof name === "string")
+    ? [
+        ...deck.participants.map((participant) => participant.name),
+        ...(options.names ?? []),
+      ].filter((name): name is string => typeof name === "string")
     : [];
   const scrubber = createNameScrubber(names);
 
@@ -801,7 +825,7 @@ export function buildLinkPayload(
   return payload;
 }
 
-export const buildPayload = buildLinkPayload;
+export const buildPayload = buildLinkPayloadChecked;
 
 export async function gzipPayload(payload: unknown): Promise<Uint8Array> {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));

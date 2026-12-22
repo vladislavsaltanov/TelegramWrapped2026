@@ -81,7 +81,12 @@
                   "data": {
                     "properties": {
                       "selectable": { "const": false },
-                      "cards": { "maxItems": 1 }
+                      "cards": { "maxItems": 1 },
+                      "participants": {
+                        "items": {
+                          "properties": { "name": { "type": "null" } }
+                        }
+                      }
                     }
                   }
                 }

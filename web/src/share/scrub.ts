@@ -9,6 +9,11 @@ function withYo(escaped: string): string {
   return escaped.replace(/е/g, "[её]");
 }
 
+/** Folds case, ё/е and all repeated-letter runs for tolerant name matching. */
+function foldForMatch(text: string): string {
+  return normalizeWord(text).replace(/(.)\1+/gu, "$1");
+}
+
 function endingPattern(variant: string): string {
   const escapedVariant = withYo(escapeRegex(variant));
   if (variant.endsWith("ая") || variant.endsWith("яя")) {
@@ -23,10 +28,10 @@ function endingPattern(variant: string): string {
   const stem = variant.slice(0, -1);
   const escapedStem = withYo(escapeRegex(stem));
   if (last === "а") {
-    return `${escapedStem}(?:а|ы|е|у|ой|ою|ам|ами|ах)?`;
+    return `${escapedStem}(?:а|ы|е|у|ой|ою|ам|ами|ах|к(?:а|и|е|у|ой)?|ечк(?:а|и|е|у|ой)?|очк(?:а|и|е|у|ой)?)?`;
   }
   if (last === "я") {
-    return `${escapedStem}(?:я|и|е|ю|ей|ею|ую|юю|ям|ями|ях)?`;
+    return `${escapedStem}(?:я|и|е|ю|ей|ею|ую|юю|ям|ями|ях|ьк(?:а|и|е|у|ой)?|ечк(?:а|и|е|у|ой)?|очк(?:а|и|е|у|ой)?)?`;
   }
   if (last === "й") {
     return `${escapedStem}(?:й|я|ю|ем|е|и|ев|ям|ями|ях)?`;
@@ -35,7 +40,7 @@ function endingPattern(variant: string): string {
     return `${escapedStem}(?:ь|я|ю|ем|е|и|ей|ям|ями|ях)?`;
   }
   if (last === "о") {
-    return `${escapedStem}(?:о|а|у|ом|е|ам|ами|ах)?`;
+    return `${escapedStem}(?:о|а|у|ом|е|ам|ами|ах|к(?:а|и|е|у|ой)?)?`;
   }
   if (/[a-z]/i.test(last)) {
     return `${escapedVariant}(?:s|es)?`;
@@ -61,7 +66,7 @@ export function createNameScrubber(
     const parts = trimmed.split(/[^\p{L}\p{N}]+/u);
     for (const part of parts) {
       if (part.length < 2) continue;
-      const normalized = normalizeWord(part);
+      const normalized = foldForMatch(part);
       if (normalized.length >= 2) variants.add(normalized);
     }
   }
@@ -69,7 +74,7 @@ export function createNameScrubber(
   for (const variant of variants) {
     try {
       patterns.push(
-        new RegExp(`(?<![\\p{L}])${endingPattern(variant)}(?![\\p{L}])`, "giu"),
+        new RegExp(`(?<![\\p{L}])${endingPattern(variant)}(?![\\p{L}])`, "iu"),
       );
     } catch {
       // Ignore variants that cannot form a valid Unicode pattern.
@@ -78,9 +83,10 @@ export function createNameScrubber(
   const hasNames = patterns.length > 0;
 
   const matches = (text: string): boolean => {
+    if (!hasNames || text.length === 0) return false;
+    const folded = foldForMatch(text);
     for (const pattern of patterns) {
-      pattern.lastIndex = 0;
-      if (pattern.test(text)) return true;
+      if (pattern.test(folded)) return true;
     }
     return false;
   };
@@ -88,17 +94,16 @@ export function createNameScrubber(
   const scrub = (text: string, fallback: string): string => {
     if (!hasNames || text.length === 0) return text;
     let changed = false;
-    let out = text;
-    for (const pattern of patterns) {
-      pattern.lastIndex = 0;
-      const next = out.replace(pattern, "");
-      if (next !== out) {
-        changed = true;
-        out = next;
-      }
-    }
+    const replaced = text.replace(/[\p{L}\p{N}]+/gu, (token) => {
+      if (!matches(token)) return token;
+      changed = true;
+      return "";
+    });
     if (!changed) return text;
-    out = out.replace(/\s+/g, " ").trim();
+    const out = replaced
+      .replace(/\s+/g, " ")
+      .replace(/\s+([,.!?;:])/g, "$1")
+      .trim();
     const letters = out.match(/\p{L}/gu)?.length ?? 0;
     if (letters < 2) return fallback;
     return out;

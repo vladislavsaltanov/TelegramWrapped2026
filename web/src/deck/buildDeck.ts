@@ -21,6 +21,7 @@ import type { TelegramChatSummary } from "../parser/parseTelegram.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
 import { mapParticipants } from "./participants.ts";
+import { scrubDeckSlidesForHideNames } from "./scrubDeck.ts";
 
 export interface ProbeDeck {
   deck: Deck;
@@ -577,7 +578,13 @@ export function buildDeck(
         ]);
   });
 
-  const segments: DeckSegment[] = slides.map((slide, index) => ({
+  const finalSlides = privacy.hideNames
+    ? scrubDeckSlidesForHideNames(
+        slides,
+        summary.participants.map((participant) => participant.name),
+      )
+    : slides;
+  const segments: DeckSegment[] = finalSlides.map((slide, index) => ({
     id: `s${String(index + 1).padStart(2, "0")}`,
     index,
     durationSec: 30,
@@ -597,7 +604,7 @@ export function buildDeck(
     tracks: [],
   };
 
-  return { deck, slides };
+  return { deck, slides: finalSlides };
 }
 
 /** Minimal single-slide deck kept for the original vertical-slice test. */

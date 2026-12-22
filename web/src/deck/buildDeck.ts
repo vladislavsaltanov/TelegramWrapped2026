@@ -18,6 +18,7 @@ import type {
   WordsData,
 } from "@tgwrapped/contracts";
 import type { TelegramChatSummary } from "../parser/parseTelegram.ts";
+import { createNameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
 import { mapParticipants } from "./participants.ts";
@@ -31,6 +32,15 @@ export interface ProbeDeck {
 export interface BuiltDeck {
   deck: Deck;
   slides: DeckSlide[];
+}
+
+export interface BuildDeckOptions {
+  /** Verified chapter names by chapter index. */
+  chapters?: readonly { index: number; name: string }[];
+  /** Verified calendar period; takes precedence over summary first/last days. */
+  period?: { year?: number; from: string; to: string };
+  /** Raw participant id chosen as "you"; its mirror card goes first. */
+  meId?: string | null;
 }
 
 const DEFAULT_PRIVACY: PrivacyToggles = {
@@ -266,11 +276,24 @@ function makeRiddleOrRecord(
   };
 }
 
+function orderByParticipant<T>(
+  items: readonly T[],
+  getId: (item: T) => string,
+  meId: string | null,
+): T[] {
+  if (meId === null) return [...items];
+  const index = items.findIndex((item) => getId(item) === meId);
+  if (index <= 0) return [...items];
+  const first = items[index] as T;
+  return [first, ...items.slice(0, index), ...items.slice(index + 1)];
+}
+
 function makeMirrorSlide(
   id: string,
   participants: DeckParticipant[],
   privacy: PrivacyToggles,
   analysis: DeckAnalysis | null,
+  meId: string | null,
 ): DeckSlide {
   if (analysis?.mirror) {
     const mirror = analysis.mirror;
@@ -282,8 +305,19 @@ function makeMirrorSlide(
             name: null,
           }))
         : mirror.participants,
-      cards: mirror.cards,
-      pairRoles: mirror.pairRoles,
+      cards: orderByParticipant(
+        mirror.cards,
+        (card) => card.participantId,
+        meId,
+      ),
+      pairRoles:
+        mirror.pairRoles === null
+          ? null
+          : orderByParticipant(
+              mirror.pairRoles,
+              (role) => role.participantId,
+              meId,
+            ),
       ...(mirror.emotions === undefined ? {} : { emotions: mirror.emotions }),
     };
     return {
@@ -293,21 +327,25 @@ function makeMirrorSlide(
       data,
     };
   }
-  const cards: MirrorCard[] = participants.map((participant) => ({
-    participantId: participant.id,
-    superpower: null,
-    fastestReplyToId: null,
-    became: null,
-    favoriteWords: null,
-    fingerprint: emptyFingerprint(),
-    axes: [],
-    type: {
-      code: "companion",
-      label: texts.slides.conditionalType,
-      evidence: [],
-    },
-    twinId: null,
-  }));
+  const cards: MirrorCard[] = orderByParticipant(
+    participants.map((participant) => ({
+      participantId: participant.id,
+      superpower: null,
+      fastestReplyToId: null,
+      became: null,
+      favoriteWords: null,
+      fingerprint: emptyFingerprint(),
+      axes: [],
+      type: {
+        code: "companion" as const,
+        label: texts.slides.conditionalType,
+        evidence: [],
+      },
+      twinId: null,
+    })),
+    (card) => card.participantId,
+    meId,
+  );
   const data: MirrorData = {
     selectable: !privacy.hideNames,
     participants,
@@ -327,23 +365,42 @@ export function buildDeck(
   summary: TelegramChatSummary,
   privacy: PrivacyToggles = DEFAULT_PRIVACY,
   analysis: DeckAnalysis | null = null,
+  options: BuildDeckOptions = {},
 ): BuiltDeck {
   const year =
     analysis?.year ??
+    options.period?.year ??
     (summary.lastMessageDay
       ? Number(summary.lastMessageDay.slice(0, 4))
       : 2026);
-  const from = summary.firstMessageDay ?? `${year}-01-01`;
-  const to = summary.lastMessageDay ?? `${year}-12-31`;
+  const rawFrom =
+    options.period?.from ?? summary.firstMessageDay ?? `${year}-01-01`;
+  const rawTo = options.period?.to ?? summary.lastMessageDay ?? `${year}-12-31`;
   const period = {
-    from: privacy.hideDates ? from.slice(0, 7) : from,
-    to: privacy.hideDates ? to.slice(0, 7) : to,
+    from: privacy.hideDates ? rawFrom.slice(0, 7) : rawFrom,
+    to: privacy.hideDates ? rawTo.slice(0, 7) : rawTo,
   };
 
   const { participants, idMap } = mapParticipants(
     summary.participants,
     privacy.hideNames,
   );
+  const mappedMeId =
+    options.meId === undefined || options.meId === null
+      ? null
+      : (idMap.get(options.meId) ?? null);
+  const chapterNames = new Map(
+    (options.chapters ?? []).map((chapter) => [chapter.index, chapter.name]),
+  );
+  const hiddenNames = [
+    ...summary.participants.map((participant) => participant.name),
+    summary.chat.name,
+  ];
+  const scrubber = privacy.hideNames ? createNameScrubber(hiddenNames) : null;
+  const chapterFallback = (index: number) =>
+    `${texts.slides.chapterKicker} ${texts.slides.roman[index] ?? index + 1}`;
+  const scrubChapterName = (name: string, fallback: string): string =>
+    scrubber ? scrubber.scrub(name, fallback) : name;
 
   const firstAuthor = summary.firstMessage?.authorId ?? null;
   const firstDay = summary.firstMessage?.day ?? null;
@@ -367,9 +424,13 @@ export function buildDeck(
   const chapters: DeckChapter[] = [0, 1, 2].map((index) => {
     const real = hasRealChapters ? realChapters[index] : undefined;
     if (real) {
+      const name = scrubChapterName(
+        chapterNames.get(index) ?? real.name,
+        chapterFallback(index),
+      );
       return {
         index,
-        name: real.name,
+        name,
         period: privacy.hideDates
           ? {
               from: real.period.from.slice(0, 7),
@@ -381,7 +442,11 @@ export function buildDeck(
       };
     }
     const chapterPeriod = periodForChapter(year, index, privacy.hideDates);
-    const name = `${texts.slides.chapterKicker} ${texts.slides.roman[index] ?? index + 1}`;
+    const defaultName = chapterFallback(index);
+    const name = scrubChapterName(
+      chapterNames.get(index) ?? defaultName,
+      defaultName,
+    );
     return {
       index,
       name,
@@ -441,6 +506,7 @@ export function buildDeck(
       const chapterPeriod = privacy.hideDates
         ? { from: rawPeriod.from.slice(0, 7), to: rawPeriod.to.slice(0, 7) }
         : rawPeriod;
+      const chapterName = chapter?.name ?? texts.slides.chapterKicker;
       let spikeMemory: ChapterData["spikeMemory"] = null;
       const secondSpike = analysis?.spikeDay.secondSpike;
       if (
@@ -458,7 +524,7 @@ export function buildDeck(
       const data: ChapterData = real
         ? {
             chapterIndex,
-            name: real.name,
+            name: chapterName,
             period: chapterPeriod,
             msgCount: real.msgCount,
             topParticipantId: real.topParticipantId,
@@ -468,7 +534,7 @@ export function buildDeck(
           }
         : {
             chapterIndex,
-            name: chapter?.name ?? texts.slides.chapterKicker,
+            name: chapterName,
             period:
               chapter?.period ?? periodForChapter(year, 2, privacy.hideDates),
             msgCount: chapter?.msgCount ?? 0,
@@ -480,7 +546,7 @@ export function buildDeck(
       return {
         id,
         kind: "chapter",
-        title: real ? real.name : stubTitle(data.name),
+        title: real ? chapterName : stubTitle(chapterName),
         data,
       };
     }
@@ -549,7 +615,7 @@ export function buildDeck(
       };
     }
     if (slot === "mirror") {
-      return makeMirrorSlide(id, participants, privacy, analysis);
+      return makeMirrorSlide(id, participants, privacy, analysis, mappedMeId);
     }
     if (slot === "finale") {
       const data: FinaleData = {
@@ -579,10 +645,7 @@ export function buildDeck(
   });
 
   const finalSlides = privacy.hideNames
-    ? scrubDeckSlidesForHideNames(
-        slides,
-        summary.participants.map((participant) => participant.name),
-      )
+    ? scrubDeckSlidesForHideNames(slides, hiddenNames)
     : slides;
   const segments: DeckSegment[] = finalSlides.map((slide, index) => ({
     id: `s${String(index + 1).padStart(2, "0")}`,

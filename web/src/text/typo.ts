@@ -1,6 +1,7 @@
 import { thresholds } from "@tgwrapped/contracts";
-import { isStopWord } from "./stopwords.ts";
+import { isNormalizedStopWord } from "./stopwords.ts";
 import { isNumericToken } from "./tokenize.ts";
+import { codePointLength } from "./unicode.ts";
 
 export interface TypoGluerOptions {
   maxRareWords?: number;
@@ -15,16 +16,29 @@ export interface TypoGlueResult {
   skippedForTime: boolean;
 }
 
-function codePointLength(word: string): number {
-  return [...word].length;
-}
-
 function deletionVariants(word: string): string[] {
+  if (word.length <= 1) return [];
+  const variants: string[] = [];
+  let astral = false;
+  for (let index = 0; index < word.length; index += 1) {
+    const code = word.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      astral = true;
+      break;
+    }
+  }
+  if (!astral) {
+    for (let index = 0; index < word.length; index += 1) {
+      variants.push(word.slice(0, index) + word.slice(index + 1));
+    }
+    return variants;
+  }
   const chars = [...word];
   if (chars.length <= 1) return [];
-  const variants: string[] = [];
-  for (let i = 0; i < chars.length; i += 1) {
-    variants.push([...chars.slice(0, i), ...chars.slice(i + 1)].join(""));
+  for (let index = 0; index < chars.length; index += 1) {
+    variants.push(
+      chars.slice(0, index).join("") + chars.slice(index + 1).join(""),
+    );
   }
   return variants;
 }
@@ -32,15 +46,17 @@ function deletionVariants(word: string): string[] {
 /** Deleted-letter index: every word is keyed by itself and its 1-deletion variants. */
 export function createDeletionIndex(
   words: Iterable<string>,
-): Map<string, string[]> {
-  const index = new Map<string, Set<string>>();
+): Map<string, string | string[]> {
+  const index = new Map<string, string | string[]>();
   const add = (key: string, word: string): void => {
-    let bucket = index.get(key);
+    const bucket = index.get(key);
     if (bucket === undefined) {
-      bucket = new Set();
-      index.set(key, bucket);
+      index.set(key, word);
+    } else if (typeof bucket === "string") {
+      if (bucket !== word) index.set(key, [bucket, word]);
+    } else if (!bucket.includes(word)) {
+      bucket.push(word);
     }
-    bucket.add(word);
   };
   for (const word of words) {
     add(word, word);
@@ -48,11 +64,7 @@ export function createDeletionIndex(
       add(variant, word);
     }
   }
-  const result = new Map<string, string[]>();
-  for (const [key, bucket] of index) {
-    result.set(key, [...bucket]);
-  }
-  return result;
+  return index;
 }
 
 /** Exactly one letter substitution, insertion or deletion. */
@@ -93,16 +105,18 @@ export function isOneEditApart(left: string, right: string): boolean {
 /** Finds words at one letter distance from `word` using a deletion index. */
 export function lookupOneEdit(
   word: string,
-  index: ReadonlyMap<string, readonly string[]>,
+  index: ReadonlyMap<string, string | readonly string[]>,
 ): string[] {
   const candidates = new Set<string>();
   const keys = [word, ...deletionVariants(word)];
+  const add = (candidate: string): void => {
+    if (candidate !== word) candidates.add(candidate);
+  };
   for (const key of keys) {
     const bucket = index.get(key);
     if (bucket === undefined) continue;
-    for (const candidate of bucket) {
-      if (candidate !== word) candidates.add(candidate);
-    }
+    if (typeof bucket === "string") add(bucket);
+    else for (const candidate of bucket) add(candidate);
   }
   const matches: string[] = [];
   for (const candidate of candidates) {
@@ -137,7 +151,7 @@ export function buildTypoGluer(
   const frequentWords: string[] = [];
   for (const [word, count] of counts) {
     if (count < frequentMinCount) continue;
-    if (isNumericToken(word) || isStopWord(word)) continue;
+    if (isNumericToken(word) || isNormalizedStopWord(word)) continue;
     frequentWords.push(word);
   }
   if (frequentWords.length === 0) {
@@ -151,7 +165,7 @@ export function buildTypoGluer(
     if (count > rareMaxCount) continue;
     if (count >= frequentMinCount) continue;
     if (codePointLength(word) < minLength) continue;
-    if (isNumericToken(word) || isStopWord(word)) continue;
+    if (isNumericToken(word) || isNormalizedStopWord(word)) continue;
     if (frequentSet.has(word)) continue;
     rareWords.push({ word, count });
   }

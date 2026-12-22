@@ -27,6 +27,8 @@ export class LocalTimeBucketer {
   readonly tz: string;
   private readonly formatter: Intl.DateTimeFormat;
   private readonly cache = new Map<number, LocalTimeParts>();
+  private readonly dayKeys = new Map<string, string>();
+  private readonly monthDays = new Map<string, string>();
 
   constructor(tz: string) {
     this.tz = tz;
@@ -54,10 +56,22 @@ export class LocalTimeBucketer {
       else if (part.type === "hour") hour = Number(part.value);
       else if (part.type === "weekday") weekday = WEEKDAYS[part.value] ?? 0;
     }
+    const rawDayKey = `${year}-${month}-${day}`;
+    const rawMonthDay = `${month}-${day}`;
+    let dayKey = this.dayKeys.get(rawDayKey);
+    if (dayKey === undefined) {
+      dayKey = rawDayKey;
+      this.dayKeys.set(dayKey, dayKey);
+    }
+    let monthDay = this.monthDays.get(rawMonthDay);
+    if (monthDay === undefined) {
+      monthDay = rawMonthDay;
+      this.monthDays.set(monthDay, monthDay);
+    }
     const local: LocalTimeParts = {
       year,
-      dayKey: `${year}-${month}-${day}`,
-      monthDay: `${month}-${day}`,
+      dayKey,
+      monthDay,
       hour,
       weekday,
     };

@@ -3,23 +3,26 @@ import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
 import {
-  addNameTokens,
+  type DayStemChunk,
+  type StoryScan,
+  scanStory,
+  unpackCount,
+} from "./scan.ts";
+import {
   daysBetween,
   dayToOrdinal,
   dominantSurface,
   isExcludedName,
-  isInPeriod,
   median,
   ordinalToDay,
   resolveYear,
-  yearPeriod,
 } from "./util.ts";
-import { eligibleSurfaceTokens } from "./words.ts";
 
 export interface SpikeDayOptions {
   year?: number;
   names?: Iterable<string>;
   cache?: WordCache;
+  scan?: StoryScan;
 }
 
 export interface SpikeInfo {
@@ -38,33 +41,25 @@ export interface SpikeDayResult extends SpikeInfo {
 const UNUSUAL_WORDS_LIMIT = 3;
 const PRIOR_ALPHA = 0.5;
 
-interface DayStat {
-  count: number;
-  authors: Map<string, number>;
-  stems: Map<string, number>;
-}
-
-function increment(map: Map<string, number>, key: string, by = 1): void {
-  map.set(key, (map.get(key) ?? 0) + by);
-}
-
 function unusualWordsForDay(
-  dayStat: DayStat,
-  totalStemCounts: ReadonlyMap<string, number>,
-  totalEligibleWords: number,
-  surfaceByStem: ReadonlyMap<string, ReadonlyMap<string, number>>,
-  nameNorms: ReadonlySet<string>,
-  nameStems: ReadonlySet<string>,
+  dayStems: DayStemChunk,
+  scan: StoryScan,
 ): WordCount[] {
+  const { stems, totalStemCounts, surfaces, nameNorms, nameStems } = scan;
   let dayTotal = 0;
-  for (const count of dayStat.stems.values()) dayTotal += count;
-  const restTotal = totalEligibleWords - dayTotal;
-  const vocabulary = Math.max(1, totalStemCounts.size);
+  for (const packed of dayStems.packed) dayTotal += unpackCount(packed);
+  const restTotal = scan.totalEligibleWords - dayTotal;
+  const vocabulary = Math.max(1, totalStemCounts.length);
   const scored: Array<{ word: string; count: number; score: number }> = [];
-  for (const [stem, dayCount] of dayStat.stems) {
-    const display = dominantSurface(surfaceByStem.get(stem)) || stem;
+  for (let index = 0; index < dayStems.ids.length; index += 1) {
+    const stemId = dayStems.ids[index];
+    const packed = dayStems.packed[index];
+    if (stemId === undefined || packed === undefined) continue;
+    const dayCount = unpackCount(packed);
+    const stem = stems[stemId] ?? "";
+    const display = dominantSurface(surfaces[stemId]) || stem;
     if (isExcludedName(display, stem, nameNorms, nameStems)) continue;
-    const restCount = (totalStemCounts.get(stem) ?? 0) - dayCount;
+    const restCount = (totalStemCounts[stemId] ?? 0) - dayCount;
     const pDay =
       (dayCount + PRIOR_ALPHA) / (dayTotal + PRIOR_ALPHA * vocabulary);
     const pRest =
@@ -90,48 +85,16 @@ export function findSpikeDay(
   options: SpikeDayOptions = {},
 ): SpikeDayResult {
   const year = resolveYear(pass1, options.year);
-  const period = yearPeriod(year);
   const cache = options.cache ?? new WordCache();
   const windowDays = thresholds.spikeDay.windowDays;
   const minRatio = thresholds.spikeDay.minRatioToMedian;
   const minMessages = thresholds.spikeDay.minMessages;
   const secondMinDistance = thresholds.spikeDay.secondSpikeMinDistanceDays;
 
-  const dayStats = new Map<string, DayStat>();
-  const totalStemCounts = new Map<string, number>();
-  const surfaceByStem = new Map<string, Map<string, number>>();
-  const nameNorms = new Set<string>();
-  const nameStems = new Set<string>();
-  addNameTokens(pass1.meta.chatName, nameNorms, nameStems);
-  for (const name of options.names ?? []) {
-    addNameTokens(name, nameNorms, nameStems);
-  }
-  let totalEligibleWords = 0;
-  let totalMessages = 0;
-
-  for (const message of messages) {
-    if (!isInPeriod(message.day, period)) continue;
-    totalMessages += 1;
-    addNameTokens(message.authorName, nameNorms, nameStems);
-    let dayStat = dayStats.get(message.day);
-    if (dayStat === undefined) {
-      dayStat = { count: 0, authors: new Map(), stems: new Map() };
-      dayStats.set(message.day, dayStat);
-    }
-    dayStat.count += 1;
-    increment(dayStat.authors, message.authorId);
-    for (const token of eligibleSurfaceTokens(message.text, cache)) {
-      increment(dayStat.stems, token.stem);
-      increment(totalStemCounts, token.stem);
-      totalEligibleWords += 1;
-      let surfaces = surfaceByStem.get(token.stem);
-      if (surfaces === undefined) {
-        surfaces = new Map();
-        surfaceByStem.set(token.stem, surfaces);
-      }
-      increment(surfaces, token.raw);
-    }
-  }
+  const scan =
+    options.scan ??
+    scanStory(pass1, messages, { year, names: options.names, cache });
+  const { dayStats, totalMessages } = scan;
 
   if (totalMessages === 0) {
     return {
@@ -219,21 +182,13 @@ export function findSpikeDay(
           .map(([authorId]) => authorId),
       );
     }
+    const dayStems = scan.dayStems.get(scored.day);
     return {
       day: scored.day,
       msgCount: scored.count,
       participantIds,
       unusualWords:
-        stat === undefined
-          ? []
-          : unusualWordsForDay(
-              stat,
-              totalStemCounts,
-              totalEligibleWords,
-              surfaceByStem,
-              nameNorms,
-              nameStems,
-            ),
+        dayStems === undefined ? [] : unusualWordsForDay(dayStems, scan),
       ratio: scored.ratio,
       isFallback,
     };

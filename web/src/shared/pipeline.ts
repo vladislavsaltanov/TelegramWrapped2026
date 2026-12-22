@@ -22,15 +22,15 @@ export interface MessageRecord {
   /** Concatenated text from string or entity array; "" if empty. */
   text: string;
   replyToId: number | null;
-  edited: boolean;
-  editedSec: number | null;
+  edited?: boolean;
+  editedSec?: number | null;
   /** photo | sticker | voice_message | video_message | video_file | animation | audio_file | file | null */
   mediaType: string | null;
-  voiceDurationSec: number | null;
+  voiceDurationSec?: number | null;
   /** null when reactions field is absent (unavailable, not zero). */
-  reactions: ReactionRecord[] | null;
-  hasPhoto: boolean;
-  forwardedFromId: string | null;
+  reactions?: ReactionRecord[] | null;
+  hasPhoto?: boolean;
+  forwardedFromId?: string | null;
 }
 
 export interface ChatMeta {

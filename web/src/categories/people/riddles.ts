@@ -7,10 +7,17 @@ import type {
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord } from "../../shared/pipeline.ts";
 import {
+  addWordSurface,
+  createWordSurfaceAccumulator,
+  type WordSurfaceAccumulator,
+} from "../../text/surface.ts";
+import { distinctAuthors } from "../story/scan.ts";
+import {
   compareStrings,
   createHourClock,
   daysBetween,
   extractEmoji,
+  forEachTopWordToken,
   hasPunctuation,
   isNightHour,
   median,
@@ -18,7 +25,6 @@ import {
   round4,
   shareOf,
   sortedMessages,
-  topWordTokens,
   truncate,
 } from "./helpers.ts";
 import { peopleTexts } from "./labels.ts";
@@ -96,13 +102,11 @@ export function buildRiddleOptions(
   return shuffle(options, rng);
 }
 
-interface CrownWordEntry {
-  count: number;
+interface CrownWordEntry extends WordSurfaceAccumulator {
   authors: Set<string>;
   firstTs: number;
   firstDay: string;
   firstAuthorId: string;
-  surfaces: Map<string, number>;
 }
 
 export function buildCrownWordRiddle(
@@ -115,88 +119,113 @@ export function buildCrownWordRiddle(
 
   const cfg = thresholds.riddles.crownWord;
   const minAuthors = meta.chatKind === "dm" ? cfg.minAuthorsDm : cfg.minAuthors;
-  const entries = new Map<string, CrownWordEntry>();
-
-  for (const message of sortedMessages(messages)) {
-    for (const token of topWordTokens(message.text)) {
-      let entry = entries.get(token.norm);
-      if (!entry) {
-        entry = {
-          count: 0,
-          authors: new Set<string>(),
-          firstTs: message.timestampSec,
-          firstDay: message.day,
-          firstAuthorId: message.authorId,
-          surfaces: new Map<string, number>(),
-        };
-        entries.set(token.norm, entry);
-      }
-      entry.count += 1;
-      entry.authors.add(message.authorId);
-      const surface = truncate(token.surface, 64);
-      entry.surfaces.set(surface, (entry.surfaces.get(surface) ?? 0) + 1);
-    }
+  interface CrownCandidate {
+    norm: string;
+    count: number;
+    firstTs: number;
+    firstAuthorId: string;
+    firstDay: string;
+    surface: string;
   }
-
-  let best: { norm: string; entry: CrownWordEntry; surface: string } | null =
-    null;
-  for (const [norm, entry] of entries) {
-    if (entry.count < cfg.minCount) continue;
-    if (entry.authors.size < minAuthors) continue;
-    if (!participantIds.has(entry.firstAuthorId)) continue;
-    const age = daysBetween(period.from, entry.firstDay);
-    if (!Number.isFinite(age) || age < cfg.minDaysFromStart) continue;
-
+  let best: CrownCandidate | null = null;
+  const consider = (candidate: CrownCandidate): void => {
     if (
       best === null ||
-      entry.count > best.entry.count ||
-      (entry.count === best.entry.count &&
-        entry.firstTs < best.entry.firstTs) ||
-      (entry.count === best.entry.count &&
-        entry.firstTs === best.entry.firstTs &&
-        compareStrings(norm, best.norm) < 0)
+      candidate.count > best.count ||
+      (candidate.count === best.count && candidate.firstTs < best.firstTs) ||
+      (candidate.count === best.count &&
+        candidate.firstTs === best.firstTs &&
+        compareStrings(candidate.norm, best.norm) < 0)
     ) {
-      let surface = "";
-      let surfaceCount = -1;
-      for (const [candidate, count] of entry.surfaces) {
-        if (
-          count > surfaceCount ||
-          (count === surfaceCount && compareStrings(candidate, surface) < 0)
-        ) {
-          surface = candidate;
-          surfaceCount = count;
+      best = candidate;
+    }
+  };
+
+  const shared = input.wordStats;
+  if (shared !== undefined) {
+    for (let id = 0; id < shared.norms.length; id += 1) {
+      const norm = shared.norms[id];
+      if (norm === undefined) continue;
+      const count = shared.counts[id] ?? 0;
+      if (count < cfg.minCount) continue;
+      if (distinctAuthors(shared.authorMasks[id] ?? 0) < minAuthors) continue;
+      const firstAuthorId = shared.firstAuthorId[id] ?? "";
+      if (!participantIds.has(firstAuthorId)) continue;
+      const firstDay = shared.firstDay[id] ?? "";
+      const age = daysBetween(period.from, firstDay);
+      if (!Number.isFinite(age) || age < cfg.minDaysFromStart) continue;
+      consider({
+        norm,
+        count,
+        firstTs: shared.firstTs[id] ?? 0,
+        firstAuthorId,
+        firstDay,
+        surface: shared.surfaces[id] ?? norm,
+      });
+    }
+  } else {
+    const entries = new Map<string, CrownWordEntry>();
+    for (const message of sortedMessages(messages)) {
+      forEachTopWordToken(message.text, input.cache, (norm, raw) => {
+        let entry = entries.get(norm);
+        if (!entry) {
+          entry = {
+            ...createWordSurfaceAccumulator(),
+            authors: new Set<string>(),
+            firstTs: message.timestampSec,
+            firstDay: message.day,
+            firstAuthorId: message.authorId,
+          };
+          entries.set(norm, entry);
         }
-      }
-      best = { norm, entry, surface };
+        addWordSurface(entry, truncate(raw, 64));
+        entry.authors.add(message.authorId);
+      });
+    }
+    for (const [norm, entry] of entries) {
+      if (entry.count < cfg.minCount) continue;
+      if (entry.authors.size < minAuthors) continue;
+      if (!participantIds.has(entry.firstAuthorId)) continue;
+      const age = daysBetween(period.from, entry.firstDay);
+      if (!Number.isFinite(age) || age < cfg.minDaysFromStart) continue;
+      consider({
+        norm,
+        count: entry.count,
+        firstTs: entry.firstTs,
+        firstAuthorId: entry.firstAuthorId,
+        firstDay: entry.firstDay,
+        surface: entry.surface,
+      });
     }
   }
-  if (!best) return null;
+  if (best === null) return null;
+  const chosen: CrownCandidate = best;
 
   const options = buildRiddleOptions(
-    best.entry.firstAuthorId,
+    chosen.firstAuthorId,
     participants,
     meta.chatKind,
     input.rng,
   );
   if (!options) return null;
 
-  const word = truncate(best.surface, 64);
-  const name = participantLabel(participants, best.entry.firstAuthorId);
-  const repeats = best.entry.count - 1;
+  const word = truncate(chosen.surface, 64);
+  const name = participantLabel(participants, chosen.firstAuthorId);
+  const repeats = chosen.count - 1;
   return {
     riddle: "crownWord",
     question: truncate(peopleTexts.crownQuestion(word), 500),
     options,
-    correctOptionId: best.entry.firstAuthorId,
+    correctOptionId: chosen.firstAuthorId,
     reveal: truncate(
-      peopleTexts.crownReveal(name, word, best.entry.firstDay, repeats),
+      peopleTexts.crownReveal(name, word, chosen.firstDay, repeats),
       500,
     ),
     detail: {
       word,
-      firstAuthorId: best.entry.firstAuthorId,
-      firstDay: best.entry.firstDay,
-      totalCount: best.entry.count,
+      firstAuthorId: chosen.firstAuthorId,
+      firstDay: chosen.firstDay,
+      totalCount: chosen.count,
       repeatCount: repeats,
       caption: peopleTexts.crownCaption,
     },
@@ -360,8 +389,16 @@ export function buildReplyFromPastRiddle(
 
   const cfg = thresholds.riddles.replyFromPast;
   const sorted = sortedMessages(messages);
+  const replyTargets = new Set<number>();
+  for (const message of sorted) {
+    if (message.replyToId !== null) replyTargets.add(message.replyToId);
+  }
   const byId = new Map<number, MessageRecord>();
-  for (const message of sorted) byId.set(message.id, message);
+  if (replyTargets.size > 0) {
+    for (const message of sorted) {
+      if (replyTargets.has(message.id)) byId.set(message.id, message);
+    }
+  }
 
   let best: {
     reply: MessageRecord;
@@ -593,12 +630,15 @@ export interface PeopleRiddles {
   fingerprint: RiddleData | null;
 }
 
-export function buildPeopleRiddles(input: PeopleAnalysisInput): PeopleRiddles {
+export function buildPeopleRiddles(
+  input: PeopleAnalysisInput,
+  options: { skipUnused?: boolean } = {},
+): PeopleRiddles {
   return {
     crownWord: buildCrownWordRiddle(input),
     nightOwl: buildNightOwlRiddle(input),
-    reviver: buildReviverRiddle(input),
-    replyFromPast: buildReplyFromPastRiddle(input),
-    fingerprint: buildFingerprintRiddle(input),
+    reviver: options.skipUnused ? null : buildReviverRiddle(input),
+    replyFromPast: options.skipUnused ? null : buildReplyFromPastRiddle(input),
+    fingerprint: options.skipUnused ? null : buildFingerprintRiddle(input),
   };
 }

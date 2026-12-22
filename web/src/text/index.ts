@@ -6,4 +6,5 @@ export {
   isStopWord,
   STOP_WORDS,
 } from "./stopwords.ts";
-export { tokenizeWords } from "./tokenize.ts";
+export { forEachWord, tokenizeWords } from "./tokenize.ts";
+export { codePointLength } from "./unicode.ts";

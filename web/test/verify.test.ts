@@ -6,7 +6,6 @@ import {
   chatTypeLabel,
   confirmVerifyState,
   createVerifyState,
-  defaultHiddenFindings,
   defaultPrivacy,
   FALLBACK_TIME_ZONES,
   formatDayMonth,
@@ -16,11 +15,9 @@ import {
   periodForYear,
   renameChapter,
   requiresMeSelection,
-  setFindingHidden,
   setMe,
   setPrivacy,
   setTimezone,
-  toggleFinding,
   togglePrivacy,
   type VerifyChatSource,
   VerifyScreen,
@@ -85,10 +82,6 @@ describe("createVerifyState", () => {
       { index: 1, name: "Весна" },
       { index: 2, name: "Лето" },
     ]);
-    expect(state.hiddenFindings).toEqual({
-      typoOfYear: false,
-      fingerprint: false,
-    });
     expect(state.privacy).toEqual({
       hideNames: false,
       hideQuotes: true,
@@ -326,36 +319,7 @@ describe("chapters", () => {
   });
 });
 
-describe("noisy findings and privacy toggles", () => {
-  it("toggles hidden findings independently", () => {
-    const state = makeState();
-    const hiddenTypo = setFindingHidden(state, "typoOfYear", true);
-    expect(hiddenTypo.hiddenFindings).toEqual({
-      typoOfYear: true,
-      fingerprint: false,
-    });
-    expect(state.hiddenFindings).toEqual(defaultHiddenFindings);
-    expect(setFindingHidden(hiddenTypo, "typoOfYear", true)).toBe(hiddenTypo);
-
-    const both = toggleFinding(hiddenTypo, "fingerprint");
-    expect(both.hiddenFindings).toEqual({
-      typoOfYear: true,
-      fingerprint: true,
-    });
-    expect(toggleFinding(both, "typoOfYear").hiddenFindings.typoOfYear).toBe(
-      false,
-    );
-
-    const confirmed = confirmVerifyState(both);
-    expect(confirmed.ok).toBe(true);
-    if (confirmed.ok) {
-      expect(confirmed.settings.hiddenFindings).toEqual({
-        typoOfYear: true,
-        fingerprint: true,
-      });
-    }
-  });
-
+describe("privacy toggles", () => {
   it("toggles privacy flags with safe defaults", () => {
     const state = makeState();
     expect(state.privacy).toEqual(defaultPrivacy);
@@ -372,7 +336,7 @@ describe("noisy findings and privacy toggles", () => {
     const hiddenDates = setPrivacy(hiddenNames, "hideDates", true);
     expect(hiddenDates.privacy.hideDates).toBe(true);
     expect(setPrivacy(hiddenDates, "hideDates", true)).toBe(hiddenDates);
-    expect(togglePrivacy(hiddenDates, "hideQuotes").privacy.hideQuotes).toBe(
+    expect(togglePrivacy(hiddenDates, "hideNames").privacy.hideNames).toBe(
       false,
     );
 
@@ -415,7 +379,6 @@ describe("confirmVerifyState", () => {
       "Лето",
     ]);
     expect(confirmed.settings.privacy).toEqual(state.privacy);
-    expect(confirmed.settings.hiddenFindings).toEqual(state.hiddenFindings);
   });
 
   it("passes for a fully valid single-chat state", () => {

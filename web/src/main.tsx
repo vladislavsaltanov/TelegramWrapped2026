@@ -6,7 +6,7 @@ import {
   initBackground,
   prefersReducedMotion,
 } from "./background/index.ts";
-import { buildDeck } from "./deck/buildDeck.ts";
+import { type BuildDeckOptions, buildDeck } from "./deck/buildDeck.ts";
 import { buildDemoDeck } from "./demo/index.ts";
 import type {
   ParsedChatSummary,
@@ -23,11 +23,21 @@ import {
 } from "./render/renderSlide.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
 import {
+  createSoundtrackController,
+  type SelectedTrack,
+  type SoundtrackController,
+  type SoundtrackSnapshot,
+} from "./soundtrack/index.ts";
+import {
   type ChatIdentity,
   createRestoreStore,
   type RestoreSession,
   sessionKey,
 } from "./state/index.ts";
+import {
+  scrubStatsCheckpointForHideNames,
+  scrubVerifySettingsForHideNames,
+} from "./state/scrub.ts";
 import {
   DemoLanding,
   ExportSteps,
@@ -42,9 +52,11 @@ import {
   useDeckNavigation,
 } from "./ui/navigation/index.ts";
 import { RestorePrompt } from "./ui/restore/index.ts";
+import { NowPlayingChip, TrackPicker } from "./ui/soundtrack/index.ts";
 import { texts } from "./ui/texts.ts";
 import {
   createVerifyState,
+  periodForYear,
   type VerifiedSettings,
   type VerifyState,
 } from "./ui/verify/logic.ts";
@@ -63,37 +75,18 @@ interface PendingParse {
   analysis: DeckAnalysis;
   exportMode: "single" | "full";
   initialState: VerifyState;
+  chatIndex?: number;
 }
 
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-function applyVerifiedSettings(deck: Deck, settings: VerifiedSettings): Deck {
-  const names = new Map(
-    settings.chapters.map((chapter) => [chapter.index, chapter.name]),
-  );
+function deckOptionsFromSettings(settings: VerifiedSettings): BuildDeckOptions {
   return {
-    ...deck,
-    chapters: deck.chapters.map((chapter) => ({
-      ...chapter,
-      name: names.get(chapter.index) ?? chapter.name,
-    })),
-    segments: deck.segments.map((segment) => ({
-      ...segment,
-      slides: segment.slides.map((slide) =>
-        slide.kind === "chapter"
-          ? {
-              ...slide,
-              title: names.get(slide.data.chapterIndex) ?? slide.title,
-              data: {
-                ...slide.data,
-                name: names.get(slide.data.chapterIndex) ?? slide.data.name,
-              },
-            }
-          : slide,
-      ),
-    })),
+    chapters: settings.chapters,
+    period: settings.period,
+    meId: settings.meId,
   };
 }
 
@@ -146,7 +139,15 @@ function summaryFromRestore(session: RestoreSession): ParsedChatSummary | null {
   };
 }
 
-function DeckPlayer({ deck }: { deck: Deck }) {
+function DeckPlayer({
+  deck,
+  controller,
+  soundtrack,
+}: {
+  deck: Deck;
+  controller: SoundtrackController | null;
+  soundtrack: SoundtrackSnapshot;
+}) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -210,6 +211,16 @@ function DeckPlayer({ deck }: { deck: Deck }) {
     if (nav.frozen) renderer.pause();
     else renderer.resume();
   }, [nav.frozen]);
+
+  useEffect(() => {
+    controller?.setSegment(index);
+  }, [controller, index]);
+
+  useEffect(() => {
+    if (!controller) return;
+    if (nav.frozen) controller.pause();
+    else controller.resume();
+  }, [controller, nav.frozen]);
 
   useEffect(() => {
     if (!slide) return;
@@ -278,7 +289,13 @@ function DeckPlayer({ deck }: { deck: Deck }) {
           class="deck-pause"
           type="button"
           aria-label={pauseButtonLabel(nav.state)}
-          onClick={nav.togglePause}
+          onClick={() => {
+            const willPause = !nav.frozen;
+            nav.togglePause();
+            if (!controller) return;
+            if (willPause) controller.pause();
+            else controller.resume();
+          }}
         >
           {nav.state.paused ? "▶" : "⏸"}
         </button>
@@ -303,6 +320,27 @@ function DeckPlayer({ deck }: { deck: Deck }) {
         </div>
       </div>
       <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
+      {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
+        <NowPlayingChip
+          snapshot={soundtrack}
+          onTogglePause={() => {
+            if (!controller) return;
+            const snapshot = controller.getSnapshot();
+            if (snapshot.state === "paused") {
+              controller.resume();
+              nav.setPaused(false);
+            } else {
+              controller.pause();
+              nav.setPaused(true);
+            }
+          }}
+          onNext={() => {
+            controller?.next();
+            nav.next();
+          }}
+          onToggleMute={() => controller?.toggleMute()}
+        />
+      )}
       {exportError !== null && (
         <p class="error" role="alert">
           {exportError}
@@ -347,6 +385,15 @@ function App() {
   const pendingFileRef = useRef<File | null>(null);
   const exportModeRef = useRef<"single" | "full">("single");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const soundtrackRef = useRef<SoundtrackController | null>(null);
+  if (soundtrackRef.current === null) {
+    soundtrackRef.current = createSoundtrackController();
+  }
+  const initialController = soundtrackRef.current;
+  const [soundtrack, setSoundtrack] = useState<SoundtrackSnapshot>(() =>
+    initialController.getSnapshot(),
+  );
+  const [selectedTracks, setSelectedTracks] = useState<SelectedTrack[]>([]);
 
   useEffect(() => {
     void ensureFontsLoaded();
@@ -363,7 +410,89 @@ function App() {
     };
   }, []);
 
-  function startParse(file: File, chatIndex?: number) {
+  useEffect(() => {
+    const controller = soundtrackRef.current;
+    if (!controller) return;
+    const unsubscribe = controller.subscribe((snapshot) => {
+      setSoundtrack(snapshot);
+      if (!snapshot.soundtrackEnabled) setSelectedTracks([]);
+    });
+    void controller.refreshConfig();
+    return () => {
+      unsubscribe();
+      controller.dispose();
+    };
+  }, []);
+
+  function startSoundtrack(tracks: SelectedTrack[]) {
+    const controller = soundtrackRef.current;
+    if (!controller) return;
+    controller.setTracks(tracks);
+    void controller.prepare();
+    controller.play();
+  }
+
+  function handleTracksChange(next: SelectedTrack[]) {
+    setSelectedTracks(next);
+    const controller = soundtrackRef.current;
+    if (!controller) return;
+    controller.setTracks(next);
+    void controller.prepare();
+  }
+
+  async function finishDeckBuild(
+    summary: ParsedChatSummary,
+    analysis: DeckAnalysis,
+    settings: VerifiedSettings,
+    file: File | null,
+  ) {
+    const store = restoreStoreRef.current;
+    if (store) {
+      const identity: ChatIdentity = {
+        chatId: summary.chat.id,
+        fileSize: file?.size ?? 0,
+        messageCount: summary.msgCount,
+      };
+      const hiddenNames = [
+        ...summary.participants.map((participant) => participant.name),
+        summary.chat.name,
+      ];
+      const stats = settings.privacy.hideNames
+        ? scrubStatsCheckpointForHideNames(
+            summary.aggregates,
+            analysis,
+            hiddenNames,
+          )
+        : { aggregates: summary.aggregates, analysis };
+      const savedSettings = settings.privacy.hideNames
+        ? scrubVerifySettingsForHideNames(settings, hiddenNames)
+        : settings;
+      await store.saveStatsCheckpoint({
+        identity,
+        aggregates: stats.aggregates,
+        analysis: stats.analysis,
+      });
+      await store.saveVerifyCheckpoint(identity, savedSettings);
+    }
+    const built = buildDeck(
+      summary,
+      settings.privacy,
+      analysis,
+      deckOptionsFromSettings(settings),
+    );
+    setDeck(built.deck);
+    setPending(null);
+    setStatus("ready");
+  }
+
+  function startParse(
+    file: File,
+    options: {
+      chatIndex?: number;
+      tz?: string;
+      verified?: VerifiedSettings;
+    } = {},
+  ) {
     workerRef.current?.terminate();
     setStatus("parsing");
     setProgress(null);
@@ -404,6 +533,22 @@ function App() {
         workerRef.current = null;
         return;
       }
+      worker.terminate();
+      workerRef.current = null;
+      if (options.verified) {
+        const verified = options.verified;
+        const period = periodForYear(
+          verified.period.year,
+          data.summary.lastMessageDay,
+        );
+        void finishDeckBuild(
+          data.summary,
+          data.analysis,
+          { ...verified, period },
+          file,
+        );
+        return;
+      }
       const exportMode = exportModeRef.current;
       const initialState = createVerifyState(data.summary, {
         exportMode,
@@ -417,10 +562,11 @@ function App() {
         analysis: data.analysis,
         exportMode,
         initialState,
+        ...(options.chatIndex === undefined
+          ? {}
+          : { chatIndex: options.chatIndex }),
       });
       setStatus("verify");
-      worker.terminate();
-      workerRef.current = null;
     };
     worker.onerror = () => {
       setStatus("error");
@@ -431,8 +577,10 @@ function App() {
     worker.postMessage({
       type: "parse",
       file,
-      tz: browserTimeZone(),
-      ...(chatIndex === undefined ? {} : { chatIndex }),
+      tz: options.tz ?? browserTimeZone(),
+      ...(options.chatIndex === undefined
+        ? {}
+        : { chatIndex: options.chatIndex }),
     });
   }
 
@@ -444,33 +592,25 @@ function App() {
     startParse(file);
   }
 
-  async function handleVerifyConfirm(settings: VerifiedSettings) {
+  function handleVerifyConfirm(settings: VerifiedSettings) {
     if (!pending) return;
-    const built = buildDeck(
-      pending.summary,
-      settings.privacy,
-      pending.analysis,
-    );
-    const identity: ChatIdentity = {
-      chatId: pending.summary.chat.id,
-      fileSize: pendingFileRef.current?.size ?? 0,
-      messageCount: pending.summary.msgCount,
-    };
-    const store = restoreStoreRef.current;
-    if (store) {
-      await store.saveStatsCheckpoint({
-        identity,
-        aggregates: pending.summary.aggregates,
-        analysis: pending.analysis,
+    startSoundtrack(selectedTracks);
+    const file = pendingFileRef.current;
+    if (file && settings.tz !== pending.summary.tz) {
+      startParse(file, {
+        tz: settings.tz,
+        verified: settings,
+        ...(pending.chatIndex === undefined
+          ? {}
+          : { chatIndex: pending.chatIndex }),
       });
-      await store.saveVerifyCheckpoint(identity, settings);
+      return;
     }
-    setDeck(applyVerifiedSettings(built.deck, settings));
-    setPending(null);
-    setStatus("ready");
+    void finishDeckBuild(pending.summary, pending.analysis, settings, file);
   }
 
   function handleRestoreContinue(session: RestoreSession) {
+    startSoundtrack([]);
     const summary = summaryFromRestore(session);
     if (!summary) {
       void restoreStoreRef.current?.deleteSession(session.identity);
@@ -483,32 +623,37 @@ function App() {
     }
     const stats = session.stats;
     if (!stats) return;
-    const privacy = session.verify?.privacy ?? {
+    const settings = session.verify;
+    const privacy = settings?.privacy ?? {
       hideNames: false,
       hideQuotes: true,
       hideDates: false,
     };
-    const built = buildDeck(summary, privacy, stats.analysis);
-    setDeck(
-      session.verify
-        ? applyVerifiedSettings(built.deck, session.verify)
-        : built.deck,
+    const built = buildDeck(
+      summary,
+      privacy,
+      stats.analysis,
+      settings ? deckOptionsFromSettings(settings) : {},
     );
+    setDeck(built.deck);
     setPending(null);
     setRestoreSessions([]);
     setStatus("ready");
   }
 
   function handleRestoreDelete(session: RestoreSession) {
-    void restoreStoreRef.current?.deleteSession(session.identity);
-    setRestoreSessions((sessions) =>
-      sessions.filter(
-        (item) => sessionKey(item.identity) !== sessionKey(session.identity),
-      ),
-    );
+    void (async () => {
+      await restoreStoreRef.current?.deleteSession(session.identity);
+      setRestoreSessions((sessions) =>
+        sessions.filter(
+          (item) => sessionKey(item.identity) !== sessionKey(session.identity),
+        ),
+      );
+    })();
   }
 
   function handleWatchDemo() {
+    startSoundtrack([]);
     setDeck(buildDemoDeck());
     setPending(null);
     setStatus("ready");
@@ -617,7 +762,9 @@ function App() {
               type="button"
               onClick={() => {
                 if (pendingFileRef.current) {
-                  startParse(pendingFileRef.current, selectedChat);
+                  startParse(pendingFileRef.current, {
+                    chatIndex: selectedChat,
+                  });
                 }
               }}
             >
@@ -639,10 +786,28 @@ function App() {
             initialState={pending.initialState}
             onConfirm={handleVerifyConfirm}
           />
+          <TrackPicker
+            enabled={soundtrack.soundtrackEnabled}
+            selected={selectedTracks}
+            onChange={handleTracksChange}
+            prefetchStatus={
+              soundtrack.state === "loading"
+                ? "loading"
+                : soundtrack.ready && selectedTracks.length > 0
+                  ? "ready"
+                  : "idle"
+            }
+          />
         </section>
       )}
 
-      {status === "ready" && deck !== null && <DeckPlayer deck={deck} />}
+      {status === "ready" && deck !== null && (
+        <DeckPlayer
+          deck={deck}
+          controller={soundtrackRef.current}
+          soundtrack={soundtrack}
+        />
+      )}
     </main>
   );
 }

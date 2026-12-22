@@ -1,6 +1,13 @@
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord } from "../../shared/pipeline.ts";
-import { isStopWord, normalizeWord, tokenizeWords } from "../../text/index.ts";
+import { WordCache } from "../../text/cache.ts";
+import { forEachWord } from "../../text/tokenize.ts";
+
+export {
+  addWordSurface,
+  createWordSurfaceAccumulator,
+  type WordSurfaceAccumulator,
+} from "../../text/surface.ts";
 
 export const DAY_MS = 86_400_000;
 
@@ -123,27 +130,56 @@ export interface WordToken {
   surface: string;
 }
 
+const peopleWordCache = new WordCache();
+
+/** Streams top-word candidates without allocating a token object per word. */
+export function forEachTopWordToken(
+  text: string,
+  cache: WordCache = peopleWordCache,
+  visit: (norm: string, surface: string) => void,
+): void {
+  const minLength = thresholds.text.minTopWordLength;
+  forEachWord(text, (raw) => {
+    const info = cache.get(raw);
+    if (info.length < minLength) return;
+    if (info.numeric) return;
+    if (info.stop) return;
+    visit(info.norm, raw);
+  });
+}
+
 /** Top-word candidates: normalized key + surface form, min length, no numbers/stop words. */
-export function topWordTokens(text: string): WordToken[] {
+export function topWordTokens(
+  text: string,
+  cache: WordCache = peopleWordCache,
+): WordToken[] {
   const result: WordToken[] = [];
-  for (const raw of tokenizeWords(text)) {
-    const norm = normalizeWord(raw);
-    if (norm.length < thresholds.text.minTopWordLength) continue;
-    if (/^\p{N}+$/u.test(norm)) continue;
-    if (isStopWord(norm)) continue;
-    result.push({ norm, surface: raw });
-  }
+  forEachTopWordToken(text, cache, (norm, surface) => {
+    result.push({ norm, surface });
+  });
   return result;
 }
 
 /** Short tokens for keyword dictionaries (may be shorter than top-word minimum). */
-export function rawNormalizedTokens(text: string): string[] {
+export function rawNormalizedTokens(
+  text: string,
+  cache: WordCache = peopleWordCache,
+): string[] {
   const result: string[] = [];
-  for (const raw of tokenizeWords(text)) {
-    const norm = normalizeWord(raw);
-    if (norm.length > 0) result.push(norm);
-  }
+  forEachWord(text, (raw) => {
+    result.push(cache.get(raw).norm);
+  });
   return result;
+}
+
+export function forEachRawNormalizedToken(
+  text: string,
+  cache: WordCache = peopleWordCache,
+  visit: (token: string) => void,
+): void {
+  forEachWord(text, (raw) => {
+    visit(cache.get(raw).norm);
+  });
 }
 
 const EMOJI_RE =
@@ -157,11 +193,22 @@ export function hasPunctuation(text: string): boolean {
   return /\p{P}/u.test(text);
 }
 
+const UPPER_LETTER_RE = /\p{Lu}/u;
+
 export function isCapsMessage(text: string): boolean {
-  const letters = text.match(/\p{L}/gu);
-  if (!letters || letters.length < 2) return false;
-  const upper = text.match(/\p{Lu}/gu);
-  return (upper?.length ?? 0) / letters.length >= 0.5;
+  if (!UPPER_LETTER_RE.test(text)) return false;
+  let letters = 0;
+  let upper = 0;
+  for (const ch of text) {
+    const upperCh = ch.toUpperCase();
+    if (upperCh !== ch.toLowerCase()) {
+      letters += 1;
+      if (ch === upperCh) upper += 1;
+    } else if (/\p{L}/u.test(ch)) {
+      letters += 1;
+    }
+  }
+  return letters >= 2 && upper / letters >= 0.5;
 }
 
 export function median(values: readonly number[]): number | null {
@@ -229,5 +276,14 @@ export function messageSort(a: MessageRecord, b: MessageRecord): number {
 export function sortedMessages(
   messages: readonly MessageRecord[],
 ): MessageRecord[] {
-  return [...messages].sort(messageSort);
+  for (let index = 1; index < messages.length; index += 1) {
+    const previous = messages[index - 1];
+    const current = messages[index];
+    if (previous !== undefined && current !== undefined) {
+      if (messageSort(previous, current) > 0) {
+        return [...messages].sort(messageSort);
+      }
+    }
+  }
+  return messages as MessageRecord[];
 }

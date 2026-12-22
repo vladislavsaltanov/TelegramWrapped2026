@@ -57,6 +57,8 @@ export interface ParseOptions {
   chatIndex?: number;
   /** Optional streaming hook for every emitted msg_ok record. */
   onMessageRecord?: (record: MessageRecord) => void;
+  /** Emit only analysis fields (no edited/reactions/media duration). */
+  minimalRecords?: boolean;
 }
 
 interface ChatMeta {
@@ -112,6 +114,7 @@ export class TelegramStreamParser {
   private readonly onMessageRecord:
     | ((record: MessageRecord) => void)
     | undefined;
+  private readonly minimalRecords: boolean;
   private readonly time: LocalTimeBucketer;
   private readonly aggregator: MessageAggregator;
   private readonly rootMeta: ChatMeta = { id: null, name: null, type: null };
@@ -133,6 +136,7 @@ export class TelegramStreamParser {
     this.tz = resolveTimeZone(options.tz);
     this.chatIndex = options.chatIndex;
     this.onMessageRecord = options.onMessageRecord;
+    this.minimalRecords = options.minimalRecords ?? false;
     this.time = new LocalTimeBucketer(this.tz);
     this.aggregator = new MessageAggregator(this.tz);
     this.parser = this.createParser();
@@ -252,7 +256,7 @@ export class TelegramStreamParser {
     const day = this.dayKey(seconds);
     this.aggregator.addMessage(value);
     if (this.onMessageRecord) {
-      const record = toMessageRecord(value, day);
+      const record = toMessageRecord(value, day, this.minimalRecords);
       if (record) this.onMessageRecord(record);
     }
     this.activeDays.add(day);

@@ -13,20 +13,25 @@ import type {
 } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord } from "../../shared/pipeline.ts";
+import { WordCache } from "../../text/cache.ts";
+import {
+  addWordSurface,
+  createWordSurfaceAccumulator,
+  type WordSurfaceAccumulator,
+} from "../../text/surface.ts";
 import {
   becameWindows,
   clamp01,
   compareStrings,
   createHourClock,
   extractEmoji,
+  forEachTopWordToken,
   isCapsMessage,
   isNightHour,
   median,
   peakHourOf,
   round4,
-  shareOf,
   sortedMessages,
-  topWordTokens,
   truncate,
 } from "./helpers.ts";
 import {
@@ -37,6 +42,8 @@ import {
 } from "./labels.ts";
 import { scoreConversation, splitConversations } from "./tilt.ts";
 import type { PeopleAnalysisInput } from "./types.ts";
+
+const defaultPeopleCache = new WordCache();
 
 interface BaseCard {
   participant: DeckParticipant;
@@ -80,49 +87,48 @@ function buildWindow(
 function computeNewWord(
   before: readonly MessageRecord[],
   after: readonly MessageRecord[],
+  cache?: WordCache,
+  beforeFlags?: readonly number[],
+  wordIds?: ReadonlyMap<string, number>,
 ): string | null {
   const beforeWords = new Set<string>();
-  for (const message of before) {
-    for (const token of topWordTokens(message.text)) {
-      beforeWords.add(token.norm);
+  if (beforeFlags === undefined || wordIds === undefined) {
+    for (const message of before) {
+      forEachTopWordToken(message.text, cache ?? defaultPeopleCache, (norm) => {
+        beforeWords.add(norm);
+      });
     }
   }
-  const counts = new Map<
-    string,
-    { count: number; surfaces: Map<string, number> }
-  >();
+  const counts = new Map<string, WordSurfaceAccumulator>();
   for (const message of after) {
-    for (const token of topWordTokens(message.text)) {
-      if (beforeWords.has(token.norm)) continue;
-      let entry = counts.get(token.norm);
-      if (!entry) {
-        entry = { count: 0, surfaces: new Map<string, number>() };
-        counts.set(token.norm, entry);
-      }
-      entry.count += 1;
-      const surface = truncate(token.surface, 64);
-      entry.surfaces.set(surface, (entry.surfaces.get(surface) ?? 0) + 1);
-    }
+    forEachTopWordToken(
+      message.text,
+      cache ?? defaultPeopleCache,
+      (norm, raw) => {
+        if (beforeFlags !== undefined && wordIds !== undefined) {
+          const id = wordIds.get(norm);
+          if (id !== undefined && beforeFlags[id] === 1) return;
+        } else if (beforeWords.has(norm)) {
+          return;
+        }
+        let entry = counts.get(norm);
+        if (!entry) {
+          entry = createWordSurfaceAccumulator();
+          counts.set(norm, entry);
+        }
+        addWordSurface(entry, truncate(raw, 64));
+      },
+    );
   }
   let best: { surface: string; count: number } | null = null;
   for (const entry of counts.values()) {
-    let surface = "";
-    let surfaceCount = -1;
-    for (const [candidate, count] of entry.surfaces) {
-      if (
-        count > surfaceCount ||
-        (count === surfaceCount && compareStrings(candidate, surface) < 0)
-      ) {
-        surface = candidate;
-        surfaceCount = count;
-      }
-    }
     if (
       best === null ||
       entry.count > best.count ||
-      (entry.count === best.count && compareStrings(surface, best.surface) < 0)
+      (entry.count === best.count &&
+        compareStrings(entry.surface, best.surface) < 0)
     ) {
-      best = { surface, count: entry.count };
+      best = { surface: entry.surface, count: entry.count };
     }
   }
   return best?.surface ?? null;
@@ -130,37 +136,26 @@ function computeNewWord(
 
 function favoriteWordsOf(
   messages: readonly MessageRecord[],
+  cache?: WordCache,
 ): WordCount[] | null {
-  const counts = new Map<
-    string,
-    { count: number; surfaces: Map<string, number> }
-  >();
+  const counts = new Map<string, WordSurfaceAccumulator>();
   for (const message of messages) {
-    for (const token of topWordTokens(message.text)) {
-      let entry = counts.get(token.norm);
-      if (!entry) {
-        entry = { count: 0, surfaces: new Map<string, number>() };
-        counts.set(token.norm, entry);
-      }
-      entry.count += 1;
-      const surface = truncate(token.surface, 64);
-      entry.surfaces.set(surface, (entry.surfaces.get(surface) ?? 0) + 1);
-    }
+    forEachTopWordToken(
+      message.text,
+      cache ?? defaultPeopleCache,
+      (norm, raw) => {
+        let entry = counts.get(norm);
+        if (!entry) {
+          entry = createWordSurfaceAccumulator();
+          counts.set(norm, entry);
+        }
+        addWordSurface(entry, truncate(raw, 64));
+      },
+    );
   }
   const words: WordCount[] = [];
   for (const entry of counts.values()) {
-    let surface = "";
-    let surfaceCount = -1;
-    for (const [candidate, count] of entry.surfaces) {
-      if (
-        count > surfaceCount ||
-        (count === surfaceCount && compareStrings(candidate, surface) < 0)
-      ) {
-        surface = candidate;
-        surfaceCount = count;
-      }
-    }
-    words.push({ w: surface, c: entry.count });
+    words.push({ w: entry.surface, c: entry.count });
   }
   words.sort((a, b) => b.c - a.c || compareStrings(a.w, b.w));
   const top = words.slice(0, 5);
@@ -375,7 +370,15 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
   const hourOf = createHourClock(meta.tz);
   const sorted = sortedMessages(messages);
   const byId = new Map<number, MessageRecord>();
-  for (const message of sorted) byId.set(message.id, message);
+  const replyTargets = new Set<number>();
+  for (const message of sorted) {
+    if (message.replyToId !== null) replyTargets.add(message.replyToId);
+  }
+  if (replyTargets.size > 0) {
+    for (const message of sorted) {
+      if (replyTargets.has(message.id)) byId.set(message.id, message);
+    }
+  }
 
   const byAuthor = new Map<string, MessageRecord[]>();
   for (const message of sorted) {
@@ -413,8 +416,13 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
   const authorTiltCounts = new Map<string, Map<string, number>>();
   if (sorted.length > 0 && sessions.length > 0) {
     const avg = sorted.length / sessions.length;
-    for (const session of sessions) {
-      const tilt = scoreConversation(session, meta.tz, avg).code;
+    const sharedTilts = input.conversationTilts;
+    for (let index = 0; index < sessions.length; index += 1) {
+      const session = sessions[index];
+      if (!session) continue;
+      const tilt =
+        sharedTilts?.[index] ??
+        scoreConversation(session, meta.tz, avg, input.cache, hourOf).code;
       for (const message of session) {
         let counts = authorTiltCounts.get(message.authorId);
         if (!counts) {
@@ -441,10 +449,26 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
       const lengths: number[] = [];
       const hours: number[] = [];
       const replyLatencies: number[] = [];
+      const authorDays = new Set<string>();
+      let parenthesesCount = 0;
+      let capsCount = 0;
+      let questionCount = 0;
+      let voiceCount = 0;
+      let stickerCount = 0;
+      let nightCount = 0;
       for (const message of list) {
-        lengths.push(message.text.length);
-        hours.push(hourOf(message.timestampSec));
-        for (const emoji of extractEmoji(message.text)) {
+        const text = message.text;
+        const hour = hourOf(message.timestampSec);
+        lengths.push(text.length);
+        hours.push(hour);
+        authorDays.add(message.day);
+        if (isNightHour(hour)) nightCount += 1;
+        if (text.includes("(") || text.includes(")")) parenthesesCount += 1;
+        if (text.includes("?")) questionCount += 1;
+        if (message.mediaType === "voice_message") voiceCount += 1;
+        if (message.mediaType === "sticker") stickerCount += 1;
+        if (isCapsMessage(text)) capsCount += 1;
+        for (const emoji of extractEmoji(text)) {
           emojiTotal += 1;
           emojiCounts.set(emoji, (emojiCounts.get(emoji) ?? 0) + 1);
         }
@@ -459,36 +483,21 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
           }
         }
       }
+      const listLength = list.length;
       const topEmoji: EmojiCount[] = [...emojiCounts.entries()]
         .map(([e, c]) => ({ e, c }))
         .sort((a, b) => b.c - a.c || compareStrings(a.e, b.e))
         .slice(0, 20);
       const fingerprint: Fingerprint = {
-        emojiPer100: round4((emojiTotal / list.length) * 100),
+        emojiPer100: round4((emojiTotal / listLength) * 100),
         topEmoji,
         medianLength: round4(median(lengths) ?? 0),
-        parenthesesShare: round4(
-          shareOf(
-            list,
-            (message) =>
-              message.text.includes("(") || message.text.includes(")"),
-          ),
-        ),
-        capsShare: round4(
-          shareOf(list, (message) => isCapsMessage(message.text)),
-        ),
-        questionShare: round4(
-          shareOf(list, (message) => message.text.includes("?")),
-        ),
-        voiceShare: round4(
-          shareOf(list, (message) => message.mediaType === "voice_message"),
-        ),
-        stickerShare: round4(
-          shareOf(list, (message) => message.mediaType === "sticker"),
-        ),
-        nightShare: round4(
-          shareOf(list, (message) => isNightHour(hourOf(message.timestampSec))),
-        ),
+        parenthesesShare: round4(parenthesesCount / listLength),
+        capsShare: round4(capsCount / listLength),
+        questionShare: round4(questionCount / listLength),
+        voiceShare: round4(voiceCount / listLength),
+        stickerShare: round4(stickerCount / listLength),
+        nightShare: round4(nightCount / listLength),
         medianReplySec:
           replyLatencies.length > 0
             ? round4(median(replyLatencies) ?? 0)
@@ -523,13 +532,17 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
               after: buildWindow(
                 lastMsgs,
                 hourOf,
-                computeNewWord(firstMsgs, lastMsgs),
+                computeNewWord(
+                  firstMsgs,
+                  lastMsgs,
+                  input.cache,
+                  input.becameBefore?.get(participant.id),
+                  input.wordStats?.ids,
+                ),
               ),
             }
           : null;
 
-      const authorDays = new Set<string>();
-      for (const message of list) authorDays.add(message.day);
       const tiltCounts = authorTiltCounts.get(participant.id);
       let focus = 0;
       if (tiltCounts) {
@@ -551,7 +564,9 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
         msgCount: list.length,
         messages: list,
         fingerprint,
-        favoriteWords: favoriteWordsOf(list),
+        favoriteWords:
+          input.favoriteWords?.get(participant.id) ??
+          favoriteWordsOf(list, input.cache),
         became,
         axes,
       });

@@ -6,7 +6,8 @@ import {
   type WordCount,
   type YearAggregates,
 } from "@tgwrapped/contracts";
-import { normalizeWord, tokenizeWords } from "../text/index.ts";
+import { WordCache } from "../text/cache.ts";
+import { forEachWord } from "../text/tokenize.ts";
 import {
   isRecord,
   parseMessageId,
@@ -16,19 +17,15 @@ import {
 import { extractEmoji, extractMessageText, extractWordText } from "./text.ts";
 import { LocalTimeBucketer } from "./time.ts";
 
-const NUMERIC_RE = /^\p{N}+$/u;
+const wordCache = new WordCache();
 
-function topWordTokens(text: string): string[] {
-  const tokens: string[] = [];
-  for (const raw of tokenizeWords(text)) {
-    const word = normalizeWord(raw);
-    if ([...word].length < thresholds.text.minTopWordLength) continue;
-    if (thresholds.text.excludeNumericFromTops && NUMERIC_RE.test(word)) {
-      continue;
-    }
-    tokens.push(word);
-  }
-  return tokens;
+function forEachTopWord(text: string, visit: (token: string) => void): void {
+  forEachWord(text, (raw) => {
+    const info = wordCache.get(raw);
+    if (info.length < thresholds.text.minTopWordLength) return;
+    if (thresholds.text.excludeNumericFromTops && info.numeric) return;
+    visit(info.norm);
+  });
 }
 
 interface YearAccumulator {
@@ -166,9 +163,9 @@ export class MessageAggregator {
     for (const emoji of extractEmoji(extractMessageText(value))) {
       increment(year.topEmoji, emoji);
     }
-    for (const token of topWordTokens(extractWordText(value))) {
+    forEachTopWord(extractWordText(value), (token) => {
       increment(year.topWords, token);
-    }
+    });
 
     const replyTo = parseMessageId(value.reply_to_message_id);
     if (replyTo !== null) {

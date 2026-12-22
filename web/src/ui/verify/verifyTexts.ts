@@ -54,16 +54,9 @@ export const verifyTexts = {
     label: "Глава",
     romans: ["I", "II", "III"],
   },
-  findings: {
-    title: "Шумные находки",
-    hint: "Отметьте, что скрыть: скрытое не попадёт в колоду.",
-    typoOfYear: "Скрыть опечатку года",
-    fingerprint: "Скрыть загадку «Угадай по отпечатку»",
-  },
   privacy: {
     title: "Приватность",
     hideNames: "Скрыть имена",
-    hideQuotes: "Скрыть цитаты",
     hideDates: "Скрыть точные даты",
     datesHint: "Если скрыть точные даты, останется только месяц.",
   },

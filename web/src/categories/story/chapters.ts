@@ -3,23 +3,29 @@ import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
 import {
+  type DayStemChunk,
+  distinctAuthors,
+  type StoryScan,
+  scanStory,
+  unpackCount,
+  unpackMask,
+} from "./scan.ts";
+import {
   addDays,
-  addNameTokens,
   daysBetween,
   dominantSurface,
   isExcludedName,
-  isInPeriod,
   monthsInclusive,
   resolveYear,
   yearPeriod,
 } from "./util.ts";
-import { eligibleSurfaceTokens } from "./words.ts";
 
 export interface ChaptersOptions {
   year?: number;
   /** Extra names to exclude from chapter titles (participant names are automatic). */
   names?: Iterable<string>;
   cache?: WordCache;
+  scan?: StoryScan;
 }
 
 export interface ChapterBoundary {
@@ -47,52 +53,32 @@ const TITLE_PRIOR_ALPHA = 0.5;
 
 const NEUTRAL_NAMES = ["Глава I", "Глава II", "Глава III"];
 
-interface DayStemStat {
-  count: number;
-  authors: string[];
-}
-
-interface DayStat {
-  msgCount: number;
-  authorCounts: Map<string, number>;
-  stems: Map<string, DayStemStat>;
-}
-
-interface WeekStat {
-  msgCount: number;
-  stems: Map<string, number>;
-}
-
 interface BoundaryCandidate extends ChapterBoundary {
   weekIndex: number;
   qualified: boolean;
 }
 
-interface ChapterStemStat {
-  count: number;
-  authors: Set<string>;
-}
-
-function increment(map: Map<string, number>, key: string, by = 1): void {
+function increment<K>(map: Map<K, number>, key: K, by = 1): void {
   map.set(key, (map.get(key) ?? 0) + by);
 }
 
 function gTest(
-  before: ReadonlyMap<string, number>,
-  after: ReadonlyMap<string, number>,
+  before: Float64Array,
+  after: Float64Array,
 ): { g: number; df: number } {
   let beforeTotal = 0;
   let afterTotal = 0;
-  for (const count of before.values()) beforeTotal += count;
-  for (const count of after.values()) afterTotal += count;
+  for (let index = 0; index < before.length; index += 1) {
+    beforeTotal += before[index] ?? 0;
+    afterTotal += after[index] ?? 0;
+  }
   const total = beforeTotal + afterTotal;
   if (beforeTotal === 0 || afterTotal === 0) return { g: 0, df: 0 };
-  const keys = new Set<string>([...before.keys(), ...after.keys()]);
   let g = 0;
   let usedKeys = 0;
-  for (const key of keys) {
-    const cb = before.get(key) ?? 0;
-    const ca = after.get(key) ?? 0;
+  for (let index = 0; index < before.length; index += 1) {
+    const cb = before[index] ?? 0;
+    const ca = after[index] ?? 0;
     if (cb + ca === 0) continue;
     usedKeys += 1;
     const expectedBefore = ((cb + ca) * beforeTotal) / total;
@@ -119,30 +105,21 @@ function chiSquareCritical(df: number): number {
   return df * factor * factor * factor;
 }
 
-function createDayStat(): DayStat {
-  return { msgCount: 0, authorCounts: new Map(), stems: new Map() };
-}
-
-function addStemAuthor(stat: DayStemStat, authorId: string): void {
-  if (!stat.authors.includes(authorId)) stat.authors.push(authorId);
-}
-
-function tvDistance(
-  before: ReadonlyMap<string, number>,
-  after: ReadonlyMap<string, number>,
-): number {
+function tvDistance(before: Float64Array, after: Float64Array): number {
   let beforeTotal = 0;
   let afterTotal = 0;
-  for (const count of before.values()) beforeTotal += count;
-  for (const count of after.values()) afterTotal += count;
+  for (let index = 0; index < before.length; index += 1) {
+    beforeTotal += before[index] ?? 0;
+    afterTotal += after[index] ?? 0;
+  }
   if (beforeTotal === 0 && afterTotal === 0) return 0;
   if (beforeTotal === 0 || afterTotal === 0) return 1;
-  const keys = new Set<string>([...before.keys(), ...after.keys()]);
   let sum = 0;
-  for (const key of keys) {
-    const p = (before.get(key) ?? 0) / beforeTotal;
-    const q = (after.get(key) ?? 0) / afterTotal;
-    sum += Math.abs(p - q);
+  for (let index = 0; index < before.length; index += 1) {
+    const b = before[index] ?? 0;
+    const a = after[index] ?? 0;
+    if (b === 0 && a === 0) continue;
+    sum += Math.abs(b / beforeTotal - a / afterTotal);
   }
   return sum / 2;
 }
@@ -172,65 +149,33 @@ export function findChapters(
   const minDataMonths = thresholds.chapters.minDataMonths;
   const topLimit = thresholds.deck.desktopTopN;
 
-  const dayStats = new Map<string, DayStat>();
-  const surfaceByStem = new Map<string, Map<string, number>>();
-  const totalStemCounts = new Map<string, number>();
-  const nameNorms = new Set<string>();
-  const nameStems = new Set<string>();
-  addNameTokens(pass1.meta.chatName, nameNorms, nameStems);
-  for (const name of options.names ?? []) {
-    addNameTokens(name, nameNorms, nameStems);
-  }
-  let minDay: string | null = null;
-  let maxDay: string | null = null;
-
-  for (const message of messages) {
-    if (!isInPeriod(message.day, period)) continue;
-    addNameTokens(message.authorName, nameNorms, nameStems);
-    if (minDay === null || message.day < minDay) minDay = message.day;
-    if (maxDay === null || message.day > maxDay) maxDay = message.day;
-
-    let dayStat = dayStats.get(message.day);
-    if (dayStat === undefined) {
-      dayStat = createDayStat();
-      dayStats.set(message.day, dayStat);
-    }
-    dayStat.msgCount += 1;
-    increment(dayStat.authorCounts, message.authorId);
-
-    // One pass per message: stems and as-written display forms together.
-    for (const token of eligibleSurfaceTokens(message.text, cache)) {
-      let stemStat = dayStat.stems.get(token.stem);
-      if (stemStat === undefined) {
-        stemStat = { count: 0, authors: [] };
-        dayStat.stems.set(token.stem, stemStat);
-      }
-      stemStat.count += 1;
-      addStemAuthor(stemStat, message.authorId);
-      increment(totalStemCounts, token.stem);
-      let surfaces = surfaceByStem.get(token.stem);
-      if (surfaces === undefined) {
-        surfaces = new Map();
-        surfaceByStem.set(token.stem, surfaces);
-      }
-      increment(surfaces, token.raw);
-    }
-  }
+  const scan =
+    options.scan ??
+    scanStory(pass1, messages, { year, names: options.names, cache });
+  const {
+    dayStems,
+    dayStats,
+    stems,
+    totalStemCounts,
+    surfaces,
+    nameNorms,
+    nameStems,
+    minDay,
+    maxDay,
+  } = scan;
 
   const totalDays = daysBetween(period.from, period.to) + 1;
   const totalWeeks = Math.ceil(totalDays / 7);
-  const weeks: WeekStat[] = Array.from({ length: totalWeeks }, () => ({
-    msgCount: 0,
-    stems: new Map<string, number>(),
-  }));
-  for (const [day, dayStat] of dayStats) {
-    const weekIndex = Math.floor(daysBetween(period.from, day) / 7);
-    const week = weeks[weekIndex];
-    if (week === undefined) continue;
-    week.msgCount += dayStat.msgCount;
-    for (const [stem, stat] of dayStat.stems) {
-      increment(week.stems, stem, stat.count);
-    }
+  const vocabularySize = totalStemCounts.length;
+  const chunkByOffset: Array<DayStemChunk | undefined> = new Array(totalDays);
+  const dayMsgByOffset = new Array<number>(totalDays).fill(0);
+  for (const [day, stat] of dayStats) {
+    const offset = daysBetween(period.from, day);
+    if (offset >= 0 && offset < totalDays) dayMsgByOffset[offset] = stat.count;
+  }
+  for (const [day, chunk] of dayStems) {
+    const offset = daysBetween(period.from, day);
+    if (offset >= 0 && offset < totalDays) chunkByOffset[offset] = chunk;
   }
 
   const spanOk =
@@ -240,33 +185,44 @@ export function findChapters(
 
   const candidates: BoundaryCandidate[] = [];
   if (spanOk) {
+    const beforeCounts = new Float64Array(vocabularySize);
+    const afterCounts = new Float64Array(vocabularySize);
+    let beforeVolume = 0;
+    let afterVolume = 0;
+    const windowDays = windowWeeks * 7;
+    const applyDays = (
+      from: number,
+      to: number,
+      target: Float64Array,
+      sign: 1 | -1,
+      isBefore: boolean,
+    ): void => {
+      for (let offset = from; offset <= to; offset += 1) {
+        if (offset < 0 || offset >= totalDays) continue;
+        const chunk = chunkByOffset[offset];
+        if (chunk !== undefined) {
+          for (let index = 0; index < chunk.ids.length; index += 1) {
+            const stemId = chunk.ids[index];
+            const packed = chunk.packed[index];
+            if (stemId === undefined || packed === undefined) continue;
+            target[stemId] = (target[stemId] ?? 0) + sign * unpackCount(packed);
+          }
+        }
+        const msgCount = dayMsgByOffset[offset] ?? 0;
+        if (isBefore) beforeVolume += sign * msgCount;
+        else afterVolume += sign * msgCount;
+      }
+    };
+    const initialCut = minEdge * 7;
+    applyDays(initialCut - windowDays, initialCut - 1, beforeCounts, 1, true);
+    applyDays(initialCut, initialCut + windowDays - 1, afterCounts, 1, false);
     for (let k = minEdge; k <= totalWeeks - minEdge; k += 1) {
-      const beforeStems = new Map<string, number>();
-      const afterStems = new Map<string, number>();
-      let beforeVolume = 0;
-      let afterVolume = 0;
-      for (let w = k - windowWeeks; w < k; w += 1) {
-        const week = weeks[w];
-        if (week === undefined) continue;
-        beforeVolume += week.msgCount;
-        for (const [stem, count] of week.stems) {
-          increment(beforeStems, stem, count);
-        }
-      }
-      for (let w = k; w < k + windowWeeks; w += 1) {
-        const week = weeks[w];
-        if (week === undefined) continue;
-        afterVolume += week.msgCount;
-        for (const [stem, count] of week.stems) {
-          increment(afterStems, stem, count);
-        }
-      }
-      const wordShift = tvDistance(beforeStems, afterStems);
+      const wordShift = tvDistance(beforeCounts, afterCounts);
       const maxVolume = Math.max(beforeVolume, afterVolume);
       const activityShift =
         maxVolume === 0 ? 0 : Math.abs(beforeVolume - afterVolume) / maxVolume;
       const score = wordShift + 0.5 * activityShift;
-      const wordTest = gTest(beforeStems, afterStems);
+      const wordTest = gTest(beforeCounts, afterCounts);
       const volumeTest = gTestVolumes(beforeVolume, afterVolume);
       const wordBreak =
         wordShift >= MIN_WORD_SHIFT &&
@@ -282,6 +238,12 @@ export function findChapters(
         activityShift,
         qualified: wordBreak || volumeBreak,
       });
+
+      const cut = k * 7;
+      applyDays(cut - windowDays, cut - windowDays + 6, beforeCounts, -1, true);
+      applyDays(cut, cut + 6, beforeCounts, 1, true);
+      applyDays(cut, cut + 6, afterCounts, -1, false);
+      applyDays(cut + windowDays, cut + windowDays + 6, afterCounts, 1, false);
     }
   }
 
@@ -332,32 +294,50 @@ export function findChapters(
     { from: addDays(period.from, cut2), to: period.to },
   ];
 
-  const totalEligibleWords = [...totalStemCounts.values()].reduce(
-    (sum, count) => sum + count,
-    0,
+  const totalEligibleWords = scan.totalEligibleWords;
+  const chapterCountsList: Float64Array[] = ranges.map(
+    () => new Float64Array(vocabularySize),
   );
-  const vocabularySize = totalStemCounts.size;
+  const chapterMasksList: Uint32Array[] = ranges.map(
+    () => new Uint32Array(vocabularySize),
+  );
+  const authorCountsList: Array<Map<string, number>> = ranges.map(
+    () => new Map(),
+  );
+  const msgCounts = ranges.map(() => 0);
+  const rangeIndexForDay = (day: string): number =>
+    ranges.findIndex((range) => day >= range.from && day <= range.to);
+
+  for (const [day, dayStat] of dayStats) {
+    const chapterIndex = rangeIndexForDay(day);
+    if (chapterIndex < 0) continue;
+    msgCounts[chapterIndex] = (msgCounts[chapterIndex] ?? 0) + dayStat.count;
+    const authorCounts = authorCountsList[chapterIndex];
+    if (authorCounts === undefined) continue;
+    for (const [authorId, count] of dayStat.authors) {
+      increment(authorCounts, authorId, count);
+    }
+  }
+  for (const [day, chunk] of dayStems) {
+    const chapterIndex = rangeIndexForDay(day);
+    if (chapterIndex < 0) continue;
+    const counts = chapterCountsList[chapterIndex];
+    const masks = chapterMasksList[chapterIndex];
+    if (counts === undefined || masks === undefined) continue;
+    for (let index = 0; index < chunk.ids.length; index += 1) {
+      const stemId = chunk.ids[index];
+      const value = chunk.packed[index];
+      if (stemId === undefined || value === undefined) continue;
+      counts[stemId] = (counts[stemId] ?? 0) + unpackCount(value);
+      masks[stemId] = (masks[stemId] ?? 0) | unpackMask(value);
+    }
+  }
 
   const chapters: ChapterData[] = ranges.map((range, index) => {
-    const chapterStems = new Map<string, ChapterStemStat>();
-    const authorCounts = new Map<string, number>();
-    let msgCount = 0;
-    for (const [day, dayStat] of dayStats) {
-      if (day < range.from || day > range.to) continue;
-      msgCount += dayStat.msgCount;
-      for (const [authorId, count] of dayStat.authorCounts) {
-        increment(authorCounts, authorId, count);
-      }
-      for (const [stem, stat] of dayStat.stems) {
-        let chapterStat = chapterStems.get(stem);
-        if (chapterStat === undefined) {
-          chapterStat = { count: 0, authors: new Set() };
-          chapterStems.set(stem, chapterStat);
-        }
-        chapterStat.count += stat.count;
-        for (const author of stat.authors) chapterStat.authors.add(author);
-      }
-    }
+    const counts = chapterCountsList[index] ?? new Float64Array(0);
+    const masks = chapterMasksList[index] ?? new Uint32Array(0);
+    const authorCounts = authorCountsList[index] ?? new Map();
+    const msgCount = msgCounts[index] ?? 0;
 
     let topParticipantId: string | null = null;
     let topCount = -1;
@@ -375,10 +355,13 @@ export function findChapters(
 
     const wordEntries: WordCount[] = [];
     let chapterWordTotal = 0;
-    for (const [stem, stat] of chapterStems) {
-      chapterWordTotal += stat.count;
-      const display = dominantSurface(surfaceByStem.get(stem)) || stem;
-      wordEntries.push({ w: display, c: stat.count });
+    for (let stemId = 0; stemId < vocabularySize; stemId += 1) {
+      const count = counts[stemId] ?? 0;
+      if (count === 0) continue;
+      chapterWordTotal += count;
+      const stem = stems[stemId] ?? "";
+      const display = dominantSurface(surfaces[stemId]) || stem;
+      wordEntries.push({ w: display, c: count });
     }
     wordEntries.sort(compareWordCounts);
 
@@ -386,14 +369,16 @@ export function findChapters(
     if (!isFallback) {
       const restWordTotal = totalEligibleWords - chapterWordTotal;
       const scored: Array<{ word: string; score: number }> = [];
-      for (const [stem, stat] of chapterStems) {
-        if (stat.count < minWordCount) continue;
-        if (stat.authors.size < minWordAuthors) continue;
-        const display = dominantSurface(surfaceByStem.get(stem)) || stem;
+      for (let stemId = 0; stemId < vocabularySize; stemId += 1) {
+        const count = counts[stemId] ?? 0;
+        if (count < minWordCount) continue;
+        if (distinctAuthors(masks[stemId] ?? 0) < minWordAuthors) continue;
+        const stem = stems[stemId] ?? "";
+        const display = dominantSurface(surfaces[stemId]) || stem;
         if (isExcludedName(display, stem, nameNorms, nameStems)) continue;
-        const restCount = (totalStemCounts.get(stem) ?? 0) - stat.count;
+        const restCount = (totalStemCounts[stemId] ?? 0) - count;
         const pChapter =
-          (stat.count + TITLE_PRIOR_ALPHA) /
+          (count + TITLE_PRIOR_ALPHA) /
           (chapterWordTotal + TITLE_PRIOR_ALPHA * Math.max(1, vocabularySize));
         const pRest =
           (restCount + TITLE_PRIOR_ALPHA) /

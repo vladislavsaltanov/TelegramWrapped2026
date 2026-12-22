@@ -20,7 +20,7 @@ function scrubOptionalWord(
   return cleaned.trim().length === 0 ? null : cleaned;
 }
 
-function scrubRecordFact(
+export function scrubRecordFact(
   scrubber: NameScrubber,
   record: RecordFact,
 ): RecordFact {
@@ -34,7 +34,7 @@ function scrubRecordFact(
   };
 }
 
-function scrubWindow(
+export function scrubWindow(
   scrubber: NameScrubber,
   window: WindowSnapshot,
 ): WindowSnapshot {
@@ -51,7 +51,10 @@ function scrubMirrorWindow(
   };
 }
 
-function scrubMirrorCard(scrubber: NameScrubber, card: MirrorCard): MirrorCard {
+export function scrubMirrorCard(
+  scrubber: NameScrubber,
+  card: MirrorCard,
+): MirrorCard {
   return {
     ...card,
     superpower: card.superpower
@@ -74,10 +77,13 @@ function scrubMirrorCard(scrubber: NameScrubber, card: MirrorCard): MirrorCard {
       ...card.type,
       label: scrubber.scrub(card.type.label, "Условный тип"),
     },
+    ...(card.emotions === undefined
+      ? {}
+      : { emotions: scrubEmotions(scrubber, card.emotions) }),
   };
 }
 
-function scrubEmotions(
+export function scrubEmotions(
   scrubber: NameScrubber,
   emotions: EmotionsData,
 ): EmotionsData {

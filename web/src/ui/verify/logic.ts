@@ -5,8 +5,6 @@ import { verifyTexts } from "./verifyTexts.ts";
 /** "single" = single-chat export, "full" = full-account export with a chosen chat. */
 export type VerifyExportMode = "single" | "full";
 
-export type NoisyFindingId = "typoOfYear" | "fingerprint";
-
 export interface VerifyParticipant {
   id: string;
   name: string | null;
@@ -41,8 +39,6 @@ export interface CreateVerifyOptions {
   year?: number;
 }
 
-export type HiddenFindings = Record<NoisyFindingId, boolean>;
-
 export interface VerifyState {
   chat: VerifyChatInfo;
   exportMode: VerifyExportMode;
@@ -53,7 +49,6 @@ export interface VerifyState {
   meId: string | null;
   participants: VerifyParticipant[];
   chapters: VerifyChapter[];
-  hiddenFindings: HiddenFindings;
   privacy: PrivacyToggles;
 }
 
@@ -81,7 +76,6 @@ export interface VerifiedSettings {
   meId: string | null;
   participants: VerifyParticipant[];
   chapters: VerifyChapter[];
-  hiddenFindings: HiddenFindings;
   privacy: PrivacyToggles;
 }
 
@@ -90,16 +84,6 @@ export type VerifyConfirmResult =
   | { ok: false; validation: VerifyValidation };
 
 export type PrivacyKey = keyof PrivacyToggles;
-
-export const NOISY_FINDING_IDS: readonly NoisyFindingId[] = [
-  "typoOfYear",
-  "fingerprint",
-];
-
-export const defaultHiddenFindings: HiddenFindings = {
-  typoOfYear: false,
-  fingerprint: false,
-};
 
 /** Quotes are hidden by default (CATEGORIES_SPEC §11, buildDeck defaults). */
 export const defaultPrivacy: PrivacyToggles = {
@@ -322,7 +306,6 @@ export function createVerifyState(
       index,
       name: chapter.name,
     })),
-    hiddenFindings: { ...defaultHiddenFindings },
     privacy: { ...defaultPrivacy },
   };
 }
@@ -354,25 +337,6 @@ export function renameChapter(
       chapter.index === index ? { ...chapter, name } : chapter,
     ),
   };
-}
-
-export function setFindingHidden(
-  state: VerifyState,
-  finding: NoisyFindingId,
-  hidden: boolean,
-): VerifyState {
-  if (state.hiddenFindings[finding] === hidden) return state;
-  return {
-    ...state,
-    hiddenFindings: { ...state.hiddenFindings, [finding]: hidden },
-  };
-}
-
-export function toggleFinding(
-  state: VerifyState,
-  finding: NoisyFindingId,
-): VerifyState {
-  return setFindingHidden(state, finding, !state.hiddenFindings[finding]);
 }
 
 export function setPrivacy(
@@ -450,7 +414,6 @@ export function confirmVerifyState(state: VerifyState): VerifyConfirmResult {
         index: chapter.index,
         name: normalizeChapterName(chapter.name),
       })),
-      hiddenFindings: { ...state.hiddenFindings },
       privacy: { ...state.privacy },
     },
   };

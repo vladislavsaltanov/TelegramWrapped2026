@@ -1,5 +1,11 @@
-import type { DeckParticipant } from "@tgwrapped/contracts";
+import type {
+  DeckParticipant,
+  TiltCode,
+  WordCount,
+} from "@tgwrapped/contracts";
 import type { ChatMeta, MessageRecord } from "../../shared/pipeline.ts";
+import type { WordCache } from "../../text/cache.ts";
+import type { WordStats } from "../story/scan.ts";
 
 export interface PeoplePeriod {
   from: string;
@@ -12,6 +18,17 @@ export interface PeopleAnalysisInput {
   meta: Pick<ChatMeta, "chatKind" | "tz">;
   period: PeoplePeriod;
   rng?: () => number;
+  cache?: WordCache;
+  /** Conversation codes already computed by analyzeChatTilt (same session order). */
+  conversationTilts?: readonly TiltCode[];
+  /** Shared normalized word stats from the story scan (crown word riddle). */
+  wordStats?: WordStats;
+  /** Top-5 favorite words per author computed by the story scan. */
+  favoriteWords?: ReadonlyMap<string, WordCount[]>;
+  /** Per-author before-window word-id flags computed by the story scan. */
+  becameBefore?: ReadonlyMap<string, number[]>;
+  /** Chat-tilt keyword masks per message aligned with messages array order. */
+  tiltMasks?: Uint32Array;
 }
 
 export interface TiltChapterInput {

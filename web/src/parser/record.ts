@@ -90,6 +90,7 @@ function resolveForwardedFromId(
 export function toMessageRecord(
   message: Record<string, unknown>,
   day: string,
+  minimal = false,
 ): MessageRecord | null {
   const timestampSec = parseUnixSeconds(message.date_unixtime);
   if (timestampSec === null) return null;
@@ -97,6 +98,21 @@ export function toMessageRecord(
   const id = parseFiniteNumber(message.id) ?? 0;
   const replyToId = parseFiniteNumber(message.reply_to_message_id);
   const mediaType = resolveMediaType(message);
+  const authorId = resolveAuthorId(message);
+  const authorName = typeof message.from === "string" ? message.from : null;
+  const text = extractMessageText(message);
+  if (minimal) {
+    return {
+      id,
+      timestampSec,
+      day,
+      authorId,
+      authorName,
+      text,
+      replyToId,
+      mediaType,
+    };
+  }
   const duration = parseFiniteNumber(message.duration_seconds);
   const { edited, editedSec } = resolveEdited(message);
   const photo = message.photo;
@@ -109,9 +125,9 @@ export function toMessageRecord(
     id,
     timestampSec,
     day,
-    authorId: resolveAuthorId(message),
-    authorName: typeof message.from === "string" ? message.from : null,
-    text: extractMessageText(message),
+    authorId,
+    authorName,
+    text,
     replyToId,
     edited,
     editedSec,

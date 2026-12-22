@@ -1,9 +1,16 @@
 import type { TiltCode, TiltSummary } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord } from "../../shared/pipeline.ts";
+import type { WordCache } from "../../text/cache.ts";
+import {
+  TILT_INVITE_BIT,
+  TILT_KEYWORD_ENTRIES,
+  TILT_LAUGH_BIT,
+  tiltTokenBits,
+} from "../../text/tiltKeywords.ts";
 import {
   createHourClock,
-  rawNormalizedTokens,
+  forEachRawNormalizedToken,
   sortedMessages,
   truncate,
   weekdayOfDay,
@@ -35,29 +42,6 @@ export interface ChatTiltResult {
   conversations: TiltConversationResult[];
   byChapter: TiltChapterShares[];
 }
-
-const PAR_FORMS = new Set(["пара", "пары", "паре", "пару", "парой", "парах"]);
-
-const INVITATION_WORDS = new Set([
-  "давай",
-  "давайте",
-  "пошли",
-  "пойдем",
-  "приглашаю",
-  "встретимся",
-  "сходим",
-]);
-
-const LAUGHTER_WORDS = new Set([
-  "лол",
-  "ржу",
-  "ору",
-  "смешно",
-  "ахаха",
-  "ахах",
-  "хаха",
-  "хахаха",
-]);
 
 function emptyScores(): Record<TiltCode, number> {
   return { work: 0, study: 0, friendly: 0, gaming: 0, smalltalk: 0 };
@@ -113,15 +97,118 @@ function classifyScores(scores: Record<TiltCode, number>): TiltCode {
   }
   return "smalltalk";
 }
+interface TiltAccumulator {
+  total: number;
+  firstTs: number | null;
+  lastTs: number | null;
+  weekdayDay: number;
+  eveningWeekend: number;
+  night: number;
+  workKeywords: Set<string>;
+  studyKeywords: Set<string>;
+  gamingKeywords: Set<string>;
+  months: Set<string>;
+  laughter: boolean;
+  parentheses: boolean;
+  stickers: boolean;
+  circles: boolean;
+  invitations: boolean;
+}
 
-export function scoreConversation(
-  messages: readonly MessageRecord[],
-  tz: string,
+function createTiltAccumulator(): TiltAccumulator {
+  return {
+    total: 0,
+    firstTs: null,
+    lastTs: null,
+    weekdayDay: 0,
+    eveningWeekend: 0,
+    night: 0,
+    workKeywords: new Set(),
+    studyKeywords: new Set(),
+    gamingKeywords: new Set(),
+    months: new Set(),
+    laughter: false,
+    parentheses: false,
+    stickers: false,
+    circles: false,
+    invitations: false,
+  };
+}
+
+function addMaskToAccumulators(
+  accs: readonly TiltAccumulator[],
+  mask: number,
+): void {
+  if (mask === 0) return;
+  const hasLaughter = (mask & TILT_LAUGH_BIT) !== 0;
+  const hasInvitation = (mask & TILT_INVITE_BIT) !== 0;
+  for (const entry of TILT_KEYWORD_ENTRIES) {
+    if ((mask & entry.bit) === 0) continue;
+    for (const acc of accs) {
+      if (entry.group === "work") acc.workKeywords.add(entry.canonical);
+      else if (entry.group === "study") acc.studyKeywords.add(entry.canonical);
+      else acc.gamingKeywords.add(entry.canonical);
+    }
+  }
+  if (!hasLaughter && !hasInvitation) return;
+  for (const acc of accs) {
+    if (hasLaughter) acc.laughter = true;
+    if (hasInvitation) acc.invitations = true;
+  }
+}
+
+function addMessageToAccumulators(
+  accs: readonly TiltAccumulator[],
+  message: MessageRecord,
+  hourOf: (timestampSec: number) => number,
+  cache?: WordCache,
+  tiltMask?: number,
+): void {
+  const hour = hourOf(message.timestampSec);
+  const weekday = weekdayOfDay(message.day);
+  const isWeekend = weekday === 0 || weekday === 6;
+  const isWeekdayDay = weekday >= 1 && weekday <= 5 && hour >= 9 && hour < 18;
+  const isEveningWeekend = isWeekend || hour >= 18 || hour < 6;
+  const isNight = hour >= 0 && hour < 5;
+  const month = message.day.slice(5, 7);
+  const isSticker = message.mediaType === "sticker";
+  const isCircle = message.mediaType === "video_message";
+  const hasParentheses =
+    message.text.includes("(") || message.text.includes(")");
+  const hasLaughter =
+    message.text.includes("))") ||
+    (tiltMask !== undefined && (tiltMask & TILT_LAUGH_BIT) !== 0);
+
+  for (const acc of accs) {
+    acc.total += 1;
+    if (acc.firstTs === null) acc.firstTs = message.timestampSec;
+    acc.lastTs = message.timestampSec;
+    if (isWeekdayDay) acc.weekdayDay += 1;
+    if (isEveningWeekend) acc.eveningWeekend += 1;
+    if (isNight) acc.night += 1;
+    acc.months.add(month);
+    if (isSticker) acc.stickers = true;
+    if (isCircle) acc.circles = true;
+    if (hasParentheses) acc.parentheses = true;
+    if (hasLaughter) acc.laughter = true;
+  }
+
+  if (tiltMask !== undefined) {
+    addMaskToAccumulators(accs, tiltMask);
+    return;
+  }
+  forEachRawNormalizedToken(message.text, cache, (token) => {
+    addMaskToAccumulators(accs, tiltTokenBits(token));
+  });
+}
+
+function scoreAccumulator(
+  acc: TiltAccumulator,
   avgConversationMsgs?: number,
 ): TiltScores {
   const scores = emptyScores();
   const signs = emptySigns();
-  if (messages.length === 0) {
+  if (acc.total === 0) {
     return { scores, signs, code: "smalltalk" };
   }
   const add = (code: TiltCode, points: number, sign: string) => {
@@ -129,164 +216,153 @@ export function scoreConversation(
     signs[code].push(sign);
     scores[code] += points;
   };
-
-  const hourOf = createHourClock(tz);
-  let weekdayDay = 0;
-  let eveningWeekend = 0;
-  let night = 0;
-  const workKeywords = new Set<string>();
-  const studyKeywords = new Set<string>();
-  const gamingKeywords = new Set<string>();
-  const months = new Set<string>();
-  let laughter = false;
-  let parentheses = false;
-  let stickers = false;
-  let circles = false;
-  let invitations = false;
-
-  for (const message of messages) {
-    const hour = hourOf(message.timestampSec);
-    const weekday = weekdayOfDay(message.day);
-    const isWeekend = weekday === 0 || weekday === 6;
-    if (weekday >= 1 && weekday <= 5 && hour >= 9 && hour < 18) weekdayDay += 1;
-    if (isWeekend || hour >= 18 || hour < 6) eveningWeekend += 1;
-    if (hour >= 0 && hour < 5) night += 1;
-    months.add(message.day.slice(5, 7));
-    if (message.mediaType === "sticker") stickers = true;
-    if (message.mediaType === "video_message") circles = true;
-    if (message.text.includes("(") || message.text.includes(")")) {
-      parentheses = true;
-    }
-    if (message.text.includes("))")) laughter = true;
-
-    for (const token of rawNormalizedTokens(message.text)) {
-      if (
-        token.startsWith("созвон") ||
-        token.startsWith("задач") ||
-        token.startsWith("дедлайн") ||
-        token.startsWith("документ") ||
-        token === "docs" ||
-        token === "github" ||
-        token === "zoom"
-      ) {
-        let canonical = token;
-        if (token.startsWith("созвон")) canonical = "созвон";
-        else if (token.startsWith("задач")) canonical = "задача";
-        else if (token.startsWith("дедлайн")) canonical = "дедлайн";
-        else if (token.startsWith("документ")) canonical = "документы";
-        else if (token === "docs") canonical = "Docs";
-        else if (token === "github") canonical = "GitHub";
-        else if (token === "zoom") canonical = "Zoom";
-        workKeywords.add(canonical);
-      }
-      if (
-        PAR_FORMS.has(token) ||
-        token.startsWith("лаб") ||
-        token.startsWith("зачет") ||
-        token.startsWith("препод")
-      ) {
-        let canonical = token;
-        if (PAR_FORMS.has(token)) canonical = "пара";
-        else if (token.startsWith("лаб")) canonical = "лаба";
-        else if (token.startsWith("зачет")) canonical = "зачёт";
-        else if (token.startsWith("препод")) canonical = "препод";
-        studyKeywords.add(canonical);
-      }
-      if (
-        token.startsWith("катк") ||
-        token === "го" ||
-        token === "steam" ||
-        token === "discord"
-      ) {
-        let canonical = token;
-        if (token.startsWith("катк")) canonical = "катка";
-        else if (token === "го") canonical = "го";
-        else if (token === "steam") canonical = "Steam";
-        else if (token === "discord") canonical = "Discord";
-        gamingKeywords.add(canonical);
-      }
-      if (LAUGHTER_WORDS.has(token)) laughter = true;
-      if (INVITATION_WORDS.has(token)) invitations = true;
-    }
-  }
-
-  const total = messages.length;
-  if (weekdayDay / total >= 0.5) add("work", 2, "будни днём");
-  for (const keyword of [...workKeywords].sort()) {
+  const total = acc.total;
+  if (acc.weekdayDay / total >= 0.5) add("work", 2, "будни днём");
+  for (const keyword of [...acc.workKeywords].sort()) {
     add("work", 1, `слово «${keyword}»`);
   }
-
-  for (const keyword of [...studyKeywords].sort()) {
+  for (const keyword of [...acc.studyKeywords].sort()) {
     add("study", 1, `слово «${keyword}»`);
   }
   if (avgConversationMsgs !== undefined) {
     const spikeThreshold = Math.max(5, avgConversationMsgs * 2);
     if (total >= spikeThreshold) {
-      if (months.has("01")) add("study", 2, "всплеск в январе");
-      if (months.has("06")) add("study", 2, "всплеск в июне");
+      if (acc.months.has("01")) add("study", 2, "всплеск в январе");
+      if (acc.months.has("06")) add("study", 2, "всплеск в июне");
     }
   }
-
-  if (eveningWeekend / total >= 0.5) {
+  if (acc.eveningWeekend / total >= 0.5) {
     add("friendly", 2, "вечера и выходные");
   }
-  if (laughter) add("friendly", 1, "смех");
-  if (parentheses) add("friendly", 1, "скобочки");
-  if (stickers) add("friendly", 1, "стикеры");
-  if (circles) add("friendly", 1, "кружочки");
-  if (invitations) add("friendly", 1, "приглашения");
-
-  for (const keyword of [...gamingKeywords].sort()) {
+  if (acc.laughter) add("friendly", 1, "смех");
+  if (acc.parentheses) add("friendly", 1, "скобочки");
+  if (acc.stickers) add("friendly", 1, "стикеры");
+  if (acc.circles) add("friendly", 1, "кружочки");
+  if (acc.invitations) add("friendly", 1, "приглашения");
+  for (const keyword of [...acc.gamingKeywords].sort()) {
     add("gaming", 1, `слово «${keyword}»`);
   }
-  if (night / total >= 0.25) add("gaming", 2, "ночная активность");
-
+  if (acc.night / total >= 0.25) add("gaming", 2, "ночная активность");
   return { scores, signs, code: classifyScores(scores) };
+}
+
+export function scoreConversation(
+  messages: readonly MessageRecord[],
+  tz: string,
+  avgConversationMsgs?: number,
+  cache?: WordCache,
+  hourOf: (timestampSec: number) => number = createHourClock(tz),
+): TiltScores {
+  const acc = createTiltAccumulator();
+  for (const message of messages) {
+    addMessageToAccumulators([acc], message, hourOf, cache);
+  }
+  return scoreAccumulator(acc, avgConversationMsgs);
 }
 
 function emptyShares(): Record<TiltCode, number> {
   return { work: 0, study: 0, friendly: 0, gaming: 0, smalltalk: 0 };
 }
 
-function computeConversations(
-  messages: readonly MessageRecord[],
-  tz: string,
-): {
-  shares: Record<TiltCode, number>;
-  conversations: TiltConversationResult[];
-} {
-  const shares = emptyShares();
-  const conversations: TiltConversationResult[] = [];
-  const total = messages.length;
-  if (total === 0) return { shares, conversations };
-  const groups = splitConversations(messages);
-  const avg = total / groups.length;
-  for (let index = 0; index < groups.length; index += 1) {
-    const group = groups[index];
-    if (!group || group.length === 0) continue;
-    const result = scoreConversation(group, tz, avg);
-    const first = group[0];
-    const last = group[group.length - 1];
-    conversations.push({
-      index,
-      fromTs: first?.timestampSec ?? 0,
-      toTs: last?.timestampSec ?? 0,
-      msgCount: group.length,
-      scores: result.scores,
-      signs: result.signs,
-      code: result.code,
-    });
-    shares[result.code] += group.length / total;
-  }
-  return { shares, conversations };
+interface ChapterTiltState {
+  index: number;
+  period: { from: string; to: string };
+  total: number;
+  sessions: TiltAccumulator[];
+  current: TiltAccumulator | null;
+  previousTs: number | null;
 }
 
 export function analyzeChatTilt(input: TiltInput): ChatTiltResult {
   const { messages, meta } = input;
-  const { shares, conversations } = computeConversations(messages, meta.tz);
+  const sorted = sortedMessages(messages);
+  const hourOf = createHourClock(meta.tz);
+  const gapSec = thresholds.common.sessionGapHours * 3600;
+  const mainSessions: TiltAccumulator[] = [];
+  let currentMain: TiltAccumulator | null = null;
+  let previousMainTs: number | null = null;
+  const chapterStates: ChapterTiltState[] = (input.chapters ?? []).map(
+    (chapter) => ({
+      index: chapter.index,
+      period: chapter.period,
+      total: 0,
+      sessions: [],
+      current: null,
+      previousTs: null,
+    }),
+  );
+
+  const masks = input.tiltMasks;
+  const useMasks =
+    masks !== undefined &&
+    sorted === messages &&
+    masks.length === sorted.length;
+  for (let messageIndex = 0; messageIndex < sorted.length; messageIndex += 1) {
+    const message = sorted[messageIndex];
+    if (message === undefined) continue;
+    if (
+      currentMain === null ||
+      (previousMainTs !== null &&
+        message.timestampSec - previousMainTs > gapSec)
+    ) {
+      currentMain = createTiltAccumulator();
+      mainSessions.push(currentMain);
+    }
+    previousMainTs = message.timestampSec;
+
+    const targets: TiltAccumulator[] = [currentMain];
+    for (const chapter of chapterStates) {
+      if (
+        message.day < chapter.period.from ||
+        message.day > chapter.period.to
+      ) {
+        continue;
+      }
+      chapter.total += 1;
+      if (
+        chapter.current === null ||
+        (chapter.previousTs !== null &&
+          message.timestampSec - chapter.previousTs > gapSec)
+      ) {
+        chapter.current = createTiltAccumulator();
+        chapter.sessions.push(chapter.current);
+      }
+      chapter.previousTs = message.timestampSec;
+      targets.push(chapter.current);
+    }
+    addMessageToAccumulators(
+      targets,
+      message,
+      hourOf,
+      input.cache,
+      useMasks ? masks[messageIndex] : undefined,
+    );
+  }
+
+  const total = sorted.length;
+  const shares = emptyShares();
+  const conversations: TiltConversationResult[] = [];
+  if (total > 0 && mainSessions.length > 0) {
+    const avg = total / mainSessions.length;
+    for (let index = 0; index < mainSessions.length; index += 1) {
+      const acc = mainSessions[index];
+      if (!acc) continue;
+      const result = scoreAccumulator(acc, avg);
+      conversations.push({
+        index,
+        fromTs: acc.firstTs ?? 0,
+        toTs: acc.lastTs ?? 0,
+        msgCount: acc.total,
+        scores: result.scores,
+        signs: result.signs,
+        code: result.code,
+      });
+      shares[result.code] += acc.total / total;
+    }
+  }
 
   let summaryCode: TiltCode = "smalltalk";
-  if (messages.length > 0) {
+  if (total > 0) {
     let bestShare = -1;
     for (const code of TILT_CODES) {
       const share = shares[code];
@@ -318,13 +394,16 @@ export function analyzeChatTilt(input: TiltInput): ChatTiltResult {
   };
 
   const byChapter: TiltChapterShares[] = [];
-  for (const chapter of input.chapters ?? []) {
-    const chapterMessages = messages.filter(
-      (message) =>
-        message.day >= chapter.period.from && message.day <= chapter.period.to,
-    );
-    const result = computeConversations(chapterMessages, meta.tz);
-    byChapter.push({ index: chapter.index, shares: result.shares });
+  for (const chapter of chapterStates) {
+    const chapterShares = emptyShares();
+    if (chapter.total > 0 && chapter.sessions.length > 0) {
+      const avg = chapter.total / chapter.sessions.length;
+      for (const acc of chapter.sessions) {
+        const result = scoreAccumulator(acc, avg);
+        chapterShares[result.code] += acc.total / chapter.total;
+      }
+    }
+    byChapter.push({ index: chapter.index, shares: chapterShares });
   }
 
   return { summary, shares, conversations, byChapter };

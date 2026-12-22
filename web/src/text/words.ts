@@ -1,9 +1,8 @@
 import type { WordCount } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
-import { WordCache } from "./cache.ts";
+import { WordCache, type WordInfo } from "./cache.ts";
 import { fixLayoutOrTranslit } from "./layout.ts";
 import { normalizeWord } from "./normalize.ts";
-import { isStopWord } from "./stopwords.ts";
 import { tokenizeWords } from "./tokenize.ts";
 import { buildTypoGluer } from "./typo.ts";
 
@@ -132,8 +131,7 @@ function normalizeExclusions(words: Iterable<string>): {
 }
 
 function isEligible(
-  norm: string,
-  numeric: boolean,
+  info: WordInfo,
   options: {
     excludeStopWords: boolean;
     excludeNumeric: boolean;
@@ -141,10 +139,10 @@ function isEligible(
     excludedNorms: ReadonlySet<string>;
   },
 ): boolean {
-  if (options.excludeNumeric && numeric) return false;
-  if (options.excludeStopWords && isStopWord(norm)) return false;
-  if ([...norm].length < options.minLength) return false;
-  if (options.excludedNorms.has(norm)) return false;
+  if (options.excludeNumeric && info.numeric) return false;
+  if (options.excludeStopWords && info.stop) return false;
+  if (info.length < options.minLength) return false;
+  if (options.excludedNorms.has(info.norm)) return false;
   return true;
 }
 
@@ -177,7 +175,7 @@ export function collectWordStats(
       totalWords += 1;
       const info = cache.get(raw);
       if (
-        !isEligible(info.norm, info.numeric, {
+        !isEligible(info, {
           excludeStopWords,
           excludeNumeric,
           minLength,
@@ -310,7 +308,7 @@ export function extractWordKeys(
   for (const raw of tokenizeWords(text)) {
     const info = cache.get(raw);
     if (
-      !isEligible(info.norm, info.numeric, {
+      !isEligible(info, {
         excludeStopWords,
         excludeNumeric,
         minLength,
@@ -319,7 +317,7 @@ export function extractWordKeys(
     ) {
       continue;
     }
-    keys.push(stem ? cache.stem(info.norm) : info.norm);
+    keys.push(stem ? cache.stemOf(info) : info.norm);
   }
   return keys;
 }

@@ -1,16 +1,21 @@
-import type {
-  EmojiCount,
-  WindowSnapshot,
-  WordCount,
+import {
+  type EmojiCount,
+  thresholds,
+  type WindowSnapshot,
+  type WordCount,
 } from "@tgwrapped/contracts";
-import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
 import { extractEmoji } from "../../text/emoji.ts";
 import {
+  addWordSurface,
+  createWordSurfaceAccumulator,
+  type WordSurfaceAccumulator,
+} from "../../text/surface.ts";
+import { codePointLength } from "../../text/unicode.ts";
+import {
   addDays,
   addNameTokens,
-  dominantSurface,
   firstDayOfMonth,
   isExcludedName,
   isInPeriod,
@@ -20,7 +25,7 @@ import {
   resolveYear,
   yearPeriod,
 } from "./util.ts";
-import { eligibleSurfaceTokens } from "./words.ts";
+import { forEachEligibleSurfaceToken } from "./words.ts";
 
 export interface ThenNowOptions {
   year?: number;
@@ -40,8 +45,7 @@ interface WindowAcc {
   hourHist: number[];
   lengths: number[];
   emoji: Map<string, number>;
-  words: Map<string, number>;
-  surfaces: Map<string, Map<string, number>>;
+  words: Map<string, WordSurfaceAccumulator>;
   authors: Set<string>;
 }
 
@@ -52,7 +56,6 @@ function createWindowAcc(): WindowAcc {
     lengths: [],
     emoji: new Map(),
     words: new Map(),
-    surfaces: new Map(),
     authors: new Set(),
   };
 }
@@ -70,20 +73,19 @@ function addMessageToWindow(
   acc.count += 1;
   const hour = hourResolver.hour(message.timestampSec);
   acc.hourHist[hour] = (acc.hourHist[hour] ?? 0) + 1;
-  acc.lengths.push([...message.text].length);
+  acc.lengths.push(codePointLength(message.text));
   acc.authors.add(message.authorId);
   for (const emoji of extractEmoji(message.text)) {
     increment(acc.emoji, emoji);
   }
-  for (const token of eligibleSurfaceTokens(message.text, cache)) {
-    increment(acc.words, token.stem);
-    let surfaces = acc.surfaces.get(token.stem);
-    if (surfaces === undefined) {
-      surfaces = new Map();
-      acc.surfaces.set(token.stem, surfaces);
+  forEachEligibleSurfaceToken(message.text, cache, (raw, _norm, stem) => {
+    let entry = acc.words.get(stem);
+    if (entry === undefined) {
+      entry = createWordSurfaceAccumulator();
+      acc.words.set(stem, entry);
     }
-    increment(surfaces, token.raw);
-  }
+    addWordSurface(entry, raw);
+  });
 }
 
 function buildSnapshot(
@@ -108,10 +110,10 @@ function buildSnapshot(
     .slice(0, emojiLimit);
 
   const wordCandidates: WordCount[] = [];
-  for (const [stem, count] of acc.words) {
-    const word = dominantSurface(acc.surfaces.get(stem)) || stem;
+  for (const [stem, entry] of acc.words) {
+    const word = entry.surface || stem;
     if (isExcludedName(word, stem, nameNorms, nameStems)) continue;
-    wordCandidates.push({ w: word, c: count });
+    wordCandidates.push({ w: word, c: entry.count });
   }
   wordCandidates.sort(
     (a, b) => b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0),

@@ -1,3 +1,4 @@
+import { sortedMessages } from "../categories/people/helpers.ts";
 import {
   analyzeChatTilt,
   buildMirror,
@@ -10,6 +11,7 @@ import {
   findSpikeDay,
   findTypoOfYear,
   findWordLifecycle,
+  scanStory,
 } from "../categories/story/index.ts";
 import type { ParsedChatSummary } from "../parser/parseTelegram.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
@@ -82,24 +84,59 @@ export function buildDeckAnalysis(
     },
     aggregates,
   };
+  const sorted = sortedMessages(mappedMessages);
   const cache = new WordCache();
-  const chapters = findChapters(pass1, mappedMessages, { year, cache });
-  const spikeDay = findSpikeDay(pass1, mappedMessages, { year, cache });
-  const wordLifecycle = findWordLifecycle(pass1, mappedMessages, {
+  const storyScan = scanStory(pass1, sorted, { year, cache });
+  const chapters = findChapters(pass1, sorted, {
     year,
     cache,
+    scan: storyScan,
   });
-  const thenNow = buildThenNow(pass1, mappedMessages, { year, cache });
-  const typoOfYear = findTypoOfYear(pass1, mappedMessages, { year, cache });
+  const spikeDay = findSpikeDay(pass1, sorted, {
+    year,
+    cache,
+    scan: storyScan,
+  });
+  const wordLifecycle = findWordLifecycle(pass1, sorted, {
+    year,
+    cache,
+    scan: storyScan,
+  });
+  const thenNow = buildThenNow(pass1, sorted, { year, cache });
+  const typoOfYear = findTypoOfYear(pass1, sorted, {
+    year,
+    cache,
+    scan: storyScan,
+  });
+  const wordStats = storyScan.words;
+  const favoriteWords = storyScan.favoriteWords;
+  const becameBefore = storyScan.becameBeforeFlags;
+  const tiltMasks = storyScan.tiltMasks;
+  // Release per-day scan structures before the people stages run.
+  storyScan.dayStems.clear();
+  storyScan.dayStats.clear();
+  storyScan.stems.length = 0;
+  storyScan.totalStemCounts.length = 0;
+  storyScan.surfaces.length = 0;
+  storyScan.lifecycleCounts.length = 0;
+  storyScan.lifecycleAuthorMasks.length = 0;
+  storyScan.lifecycleFirstDay.length = 0;
+  storyScan.lifecycleFirstHalf.length = 0;
+  storyScan.lifecycleLastMonths.length = 0;
   const period = { from: `${year}-01-01`, to: `${year}-12-31` };
   const peopleInput: PeopleAnalysisInput = {
-    messages: mappedMessages,
+    messages: sorted,
     participants,
     meta: { chatKind: summary.chat.kind, tz: summary.tz },
     period,
     rng: createRng(seedFrom(`${summary.chat.id ?? ""}|${year}`)),
+    cache,
+    wordStats,
+    favoriteWords,
+    becameBefore,
+    tiltMasks,
   };
-  const riddles = buildPeopleRiddles(peopleInput);
+  const riddles = buildPeopleRiddles(peopleInput, { skipUnused: true });
   const tilt = analyzeChatTilt({
     ...peopleInput,
     chapters: chapters.chapters.map((chapter) => ({
@@ -107,7 +144,12 @@ export function buildDeckAnalysis(
       period: chapter.period,
     })),
   });
-  const mirror = buildMirror(peopleInput);
+  const mirror = buildMirror({
+    ...peopleInput,
+    conversationTilts: tilt.conversations.map(
+      (conversation) => conversation.code,
+    ),
+  });
   return {
     year,
     chapters,

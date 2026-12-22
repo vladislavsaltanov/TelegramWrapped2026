@@ -6,7 +6,6 @@ import {
   listTimeZones,
   renameChapter,
   requiresMeSelection,
-  setFindingHidden,
   setMe,
   setPrivacy,
   setTimezone,
@@ -186,48 +185,10 @@ export function VerifyScreen({
       </fieldset>
 
       <fieldset class="verify-card verify-group">
-        <legend>{verifyTexts.findings.title}</legend>
-        <p class="verify-hint">{verifyTexts.findings.hint}</p>
-        <label class="verify-check">
-          <input
-            type="checkbox"
-            checked={state.hiddenFindings.typoOfYear}
-            onChange={(event) =>
-              update(
-                setFindingHidden(
-                  state,
-                  "typoOfYear",
-                  (event.currentTarget as HTMLInputElement).checked,
-                ),
-              )
-            }
-          />
-          <span>{verifyTexts.findings.typoOfYear}</span>
-        </label>
-        <label class="verify-check">
-          <input
-            type="checkbox"
-            checked={state.hiddenFindings.fingerprint}
-            onChange={(event) =>
-              update(
-                setFindingHidden(
-                  state,
-                  "fingerprint",
-                  (event.currentTarget as HTMLInputElement).checked,
-                ),
-              )
-            }
-          />
-          <span>{verifyTexts.findings.fingerprint}</span>
-        </label>
-      </fieldset>
-
-      <fieldset class="verify-card verify-group">
         <legend>{verifyTexts.privacy.title}</legend>
         {(
           [
             ["hideNames", verifyTexts.privacy.hideNames],
-            ["hideQuotes", verifyTexts.privacy.hideQuotes],
             ["hideDates", verifyTexts.privacy.hideDates],
           ] as ReadonlyArray<[keyof PrivacyToggles, string]>
         ).map(([key, label]) => (

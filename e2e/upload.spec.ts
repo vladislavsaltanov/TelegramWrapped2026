@@ -116,6 +116,90 @@ test("verification screen renames a chapter and hides names", async ({
   await expect(page.locator(".stage > p.sr-only")).not.toContainText("Аня");
 });
 
+test("timezone change reparses the export and changes deck stats", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await expect(
+    page.getByRole("heading", { name: "Проверьте данные перед сборкой" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.selectOption("#verify-me", { index: 1 });
+  await page.selectOption("#verify-tz", "Pacific/Kiritimati");
+  await page.getByRole("button", { name: "Подтвердить и продолжить" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await expect(page.locator(".stage > p.sr-only")).toContainText("358");
+});
+
+test("hideNames keeps names and message text out of DOM, ARIA and restore checkpoint after reload", async ({
+  page,
+}) => {
+  const forbidden = ["Вера", "Аня", "Борис", "Гоша", "Синтетическая группа"];
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, {
+    selectMe: true,
+    chapter0Name: "Вера и Борис",
+    hideNames: true,
+  });
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+
+  const html = await page.evaluate(() => document.documentElement.outerHTML);
+  for (const value of forbidden) expect(html).not.toContain(value);
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Скачать PNG" }).click();
+  const download = await downloadPromise;
+  const png = await readFile((await download.path()) as string);
+  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+
+  const readRestore = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("tgwrapped-restore", 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const values = await new Promise<unknown[]>((resolve, reject) => {
+        const tx = db.transaction("sessions", "readonly");
+        const request = tx.objectStore("sessions").getAll();
+        request.onsuccess = () => resolve(request.result as unknown[]);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      return JSON.stringify(values);
+    });
+
+  const stored = await readRestore();
+  for (const value of forbidden) expect(stored).not.toContain(value);
+  expect(stored).not.toContain("хорошо как дела хорошо план");
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Есть незаконченный обзор: продолжить или удалить",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  const afterReload = await page.evaluate(
+    () => document.documentElement.outerHTML,
+  );
+  for (const value of forbidden) expect(afterReload).not.toContain(value);
+  const storedAfter = await readRestore();
+  for (const value of forbidden) expect(storedAfter).not.toContain(value);
+});
+
 test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   await page.goto("/");
   await page
@@ -206,6 +290,99 @@ test("background canvas is mounted behind the deck", async ({ page }) => {
   expect(info.width).toBeGreaterThan(0);
   expect(info.height).toBeGreaterThan(0);
   expect(info.cssBackground.length).toBeGreaterThan(0);
+});
+
+test("soundtrack chip uses default music and pauses with the deck", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, { selectMe: true });
+  const chip = page.locator(".soundtrack-chip");
+  await expect(chip).toBeVisible({ timeout: 15_000 });
+  await expect(chip).toContainText("Фоновая музыка");
+  const chipPause = chip.locator(".soundtrack-chip-button").first();
+  await expect(chipPause).toHaveAttribute("aria-label", "Пауза");
+  await chipPause.click();
+  await expect(chipPause).toHaveAttribute("aria-label", "Продолжить");
+  await expect(page.locator(".deck-pause")).toHaveAttribute(
+    "aria-label",
+    "Продолжить",
+  );
+  await chipPause.click();
+  await expect(chipPause).toHaveAttribute("aria-label", "Пауза");
+});
+
+test("soundtrack search, track prefetch and playback work through the API", async ({
+  page,
+}) => {
+  const wav = await readFile(path.resolve("web/public/audio/default-loop.wav"));
+  await page.route("**/api/config", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        soundtrack: true,
+        serverNlp: false,
+        links: false,
+      }),
+    }),
+  );
+  await page.route("**/api/search**", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          {
+            id: "1",
+            title: "Синтетический трек",
+            artist: "Тестовый артист",
+            preview: "https://cdn.example/preview.wav",
+          },
+        ],
+      }),
+    }),
+  );
+  await page.route("**/api/track/1", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: "1",
+        title: "Синтетический трек",
+        artist: "Тестовый артист",
+        preview: "https://cdn.example/preview.wav",
+      }),
+    }),
+  );
+  await page.route("https://cdn.example/preview.wav", (route) =>
+    route.fulfill({ contentType: "audio/wav", body: wav }),
+  );
+
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await expect(
+    page.getByRole("heading", { name: "Проверьте данные перед сборкой" }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole("heading", { name: "Любимые треки" }),
+  ).toBeVisible();
+  await page.locator(".soundtrack-search-input").fill("синтетический трек");
+  await page.getByRole("button", { name: /Выбрать: Тестовый артист/ }).click();
+  await expect(page.locator(".soundtrack-picker-ready")).toContainText(
+    "Готово",
+  );
+  await confirmVerify(page, { selectMe: true });
+  const chip = page.locator(".soundtrack-chip");
+  await expect(chip).toBeVisible({ timeout: 15_000 });
+  await expect(chip).toContainText("Тестовый артист — Синтетический трек");
+  await chip.locator(".soundtrack-chip-button").first().click();
+  await expect(chip.locator(".soundtrack-chip-button").first()).toHaveAttribute(
+    "aria-label",
+    "Продолжить",
+  );
 });
 
 test("demo landing shows instructions and opens the synthetic demo deck", async ({

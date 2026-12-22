@@ -1,7 +1,7 @@
-import type { DeckSlide } from "@tgwrapped/contracts";
+import type { Deck, DeckSlide } from "@tgwrapped/contracts";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { buildProbeDeck } from "./deck/buildDeck.ts";
+import { buildDeck } from "./deck/buildDeck.ts";
 import type { TelegramChatInfo } from "./parser/parseTelegram.ts";
 import type { ParseResponse } from "./parser/protocol.ts";
 import { downloadBlob, slideToPng } from "./render/exportPng.ts";
@@ -12,6 +12,7 @@ import {
   renderSlide,
   slideToText,
 } from "./render/renderSlide.ts";
+import { deckViewerTexts } from "./ui/deckViewerTexts.ts";
 import { texts } from "./ui/texts.ts";
 import "./styles.css";
 
@@ -29,7 +30,8 @@ function browserTimeZone(): string {
 function App() {
   const [status, setStatus] = useState<Status>("idle");
   const [progress, setProgress] = useState<ProgressState | null>(null);
-  const [slide, setSlide] = useState<DeckSlide | null>(null);
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
@@ -44,6 +46,8 @@ function App() {
       workerRef.current?.terminate();
     };
   }, []);
+
+  const slide: DeckSlide | null = deck?.segments[slideIndex]?.slides[0] ?? null;
 
   useEffect(() => {
     if (!slide) return;
@@ -66,11 +70,25 @@ function App() {
     };
   }, [slide]);
 
+  useEffect(() => {
+    if (!deck) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft") {
+        setSlideIndex((index) => Math.max(0, index - 1));
+      } else if (event.key === "ArrowRight") {
+        setSlideIndex((index) => Math.min(deck.segments.length - 1, index + 1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deck]);
+
   function startParse(file: File, chatIndex?: number) {
     workerRef.current?.terminate();
     setStatus("parsing");
     setProgress(null);
-    setSlide(null);
+    setDeck(null);
+    setSlideIndex(0);
     setError(null);
     setChats(null);
     pendingFileRef.current = file;
@@ -105,8 +123,9 @@ function App() {
         workerRef.current = null;
         return;
       }
-      const built = buildProbeDeck(data.summary);
-      setSlide(built.slide);
+      const built = buildDeck(data.summary);
+      setDeck(built.deck);
+      setSlideIndex(0);
       setStatus("ready");
       worker.terminate();
       workerRef.current = null;
@@ -139,7 +158,10 @@ function App() {
     try {
       await ensureFontsLoaded();
       const blob = await slideToPng(slide);
-      downloadBlob(blob, "wrapped-01.png");
+      downloadBlob(
+        blob,
+        `wrapped-${String(slideIndex + 1).padStart(2, "0")}.png`,
+      );
     } catch {
       setError(texts.downloadFailed);
     } finally {
@@ -228,8 +250,33 @@ function App() {
         )}
       </section>
 
-      {slide && (
+      {slide && deck && (
         <section class="stage">
+          <div class="deck-nav">
+            <button
+              type="button"
+              aria-label={deckViewerTexts.previous}
+              disabled={slideIndex === 0}
+              onClick={() => setSlideIndex((index) => Math.max(0, index - 1))}
+            >
+              ←
+            </button>
+            <span class="deck-counter">
+              {slideIndex + 1} / {deck.segments.length}
+            </span>
+            <button
+              type="button"
+              aria-label={deckViewerTexts.next}
+              disabled={slideIndex >= deck.segments.length - 1}
+              onClick={() =>
+                setSlideIndex((index) =>
+                  Math.min(deck.segments.length - 1, index + 1),
+                )
+              }
+            >
+              →
+            </button>
+          </div>
           <div class="canvas-frame">
             <canvas
               ref={canvasRef}

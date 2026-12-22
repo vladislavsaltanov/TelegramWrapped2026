@@ -107,6 +107,37 @@ body {
   gap: 1rem;
 }
 
+.deck-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  width: min(92vw, 380px);
+}
+
+.deck-nav button {
+  width: 3rem;
+  height: 3rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+
+.deck-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.deck-counter {
+  min-width: 4.5rem;
+  text-align: center;
+  color: #d4d4d8;
+  font-variant-numeric: tabular-nums;
+}
+
 .canvas-frame {
   width: min(92vw, 380px);
   aspect-ratio: 9 / 16;

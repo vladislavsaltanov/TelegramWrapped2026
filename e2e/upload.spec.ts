@@ -65,6 +65,28 @@ test("uploads result.json, renders a prologue slide and exports PNG", async ({
   expect(bytes.byteLength).toBeGreaterThan(10_000);
 });
 
+test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await expect(page.locator("canvas")).toBeVisible();
+
+  for (let index = 2; index <= 10; index += 1) {
+    await page.getByRole("button", { name: "Следующий слайд" }).click();
+    await expect(page.locator(".deck-counter")).toHaveText(`${index} / 10`);
+  }
+  await expect(
+    page.getByRole("button", { name: "Следующий слайд" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Предыдущий слайд" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("9 / 10");
+});
+
 test("asks to choose a chat before parsing a full-account export", async ({
   page,
 }) => {

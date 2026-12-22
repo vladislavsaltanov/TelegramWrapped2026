@@ -1,9 +1,21 @@
 import type {
+  ChapterData,
+  ChatKind,
   Deck,
+  DeckChapter,
   DeckParticipant,
+  DeckSegment,
   DeckSlide,
+  FinaleData,
+  Fingerprint,
+  MirrorCard,
+  MirrorData,
   PrivacyToggles,
   PrologueData,
+  RecordData,
+  RiddleData,
+  SpikeDayData,
+  WordsData,
 } from "@tgwrapped/contracts";
 import type { TelegramChatSummary } from "../parser/parseTelegram.ts";
 import { texts } from "../ui/texts.ts";
@@ -13,13 +25,397 @@ export interface ProbeDeck {
   slide: DeckSlide;
 }
 
+export interface BuiltDeck {
+  deck: Deck;
+  slides: DeckSlide[];
+}
+
 const DEFAULT_PRIVACY: PrivacyToggles = {
   hideNames: false,
   hideQuotes: true,
   hideDates: false,
 };
 
-/** Minimal single-slide deck for the L1 vertical slice. */
+const STUB_MARK = "заглушка";
+
+function stubTitle(title: string): string {
+  return `${title} — ${STUB_MARK}`;
+}
+
+type SlotKind =
+  | "prologue"
+  | "chapter"
+  | "riddle"
+  | "spikeDay"
+  | "words"
+  | "mirror"
+  | "finale"
+  | "record";
+
+const PLANS: Record<ChatKind, SlotKind[]> = {
+  group: [
+    "prologue",
+    "chapter",
+    "riddle",
+    "chapter",
+    "spikeDay",
+    "riddle",
+    "chapter",
+    "words",
+    "mirror",
+    "finale",
+  ],
+  dm: [
+    "prologue",
+    "chapter",
+    "riddle",
+    "chapter",
+    "spikeDay",
+    "riddle",
+    "chapter",
+    "words",
+    "mirror",
+    "finale",
+  ],
+  solo: [
+    "prologue",
+    "chapter",
+    "record",
+    "chapter",
+    "spikeDay",
+    "record",
+    "chapter",
+    "words",
+    "mirror",
+    "finale",
+  ],
+  channel: [
+    "prologue",
+    "chapter",
+    "record",
+    "chapter",
+    "spikeDay",
+    "record",
+    "chapter",
+    "words",
+    "record",
+    "finale",
+  ],
+};
+
+function periodForChapter(
+  year: number,
+  index: number,
+  hideDates: boolean,
+): { from: string; to: string } {
+  const ranges = [
+    ["01-01", "04-30"],
+    ["05-01", "08-31"],
+    ["09-01", "12-31"],
+  ] as const;
+  const range = ranges[index] ?? ranges[2];
+  const from = `${year}-${range[0]}`;
+  const to = `${year}-${range[1]}`;
+  return hideDates
+    ? { from: from.slice(0, 7), to: to.slice(0, 7) }
+    : { from, to };
+}
+
+function emptyFingerprint(): Fingerprint {
+  return {
+    emojiPer100: 0,
+    topEmoji: [],
+    medianLength: 0,
+    parenthesesShare: 0,
+    capsShare: 0,
+    questionShare: 0,
+    voiceShare: 0,
+    stickerShare: 0,
+    nightShare: 0,
+    medianReplySec: null,
+    initiatedShare: 0,
+  };
+}
+
+function makeParticipantLabel(
+  participant: DeckParticipant,
+  index: number,
+  hideNames: boolean,
+): string {
+  if (hideNames || participant.name === null) {
+    return `${texts.slides.person} ${index + 1}`;
+  }
+  return participant.name;
+}
+
+function makeRecordSlide(
+  id: string,
+  title: string,
+  records: Array<{ code: string; label: string; value: number }>,
+): DeckSlide {
+  const data: RecordData = {
+    records: records.map((record) => ({
+      ...record,
+      participantId: null,
+    })),
+  };
+  return { id, kind: "record", title: stubTitle(title), data };
+}
+
+function makeRiddleOrRecord(
+  id: string,
+  riddle: "crownWord" | "nightOwl",
+  mode: ChatKind,
+  participants: DeckParticipant[],
+  hideNames: boolean,
+): DeckSlide {
+  if (participants.length < 2) {
+    return makeRecordSlide(id, texts.slides.recordsKicker, [
+      { code: `fallback-${id}`, label: texts.slides.recordKicker, value: 0 },
+    ]);
+  }
+  const count = mode === "dm" ? 2 : Math.min(4, participants.length);
+  const options = participants.slice(0, count).map((participant, index) => ({
+    id: participant.id,
+    label: makeParticipantLabel(participant, index, hideNames),
+  }));
+  const correct = options[0];
+  const correctLabel = correct?.label ?? texts.slides.unknownPerson;
+  const correctId = correct?.id ?? participants[0]?.id ?? "p1";
+  const data: RiddleData = {
+    riddle,
+    question: texts.slides.riddleKinds[riddle],
+    options,
+    correctOptionId: correctId,
+    reveal: `${texts.slides.riddleAnswer}: ${correctLabel}`,
+    detail: { placeholder: true },
+    revealAfterSec: 15,
+  };
+  return {
+    id,
+    kind: "riddle",
+    title: stubTitle(texts.slides.riddleKinds[riddle]),
+    data,
+  };
+}
+
+function makeMirrorSlide(
+  id: string,
+  participants: DeckParticipant[],
+  privacy: PrivacyToggles,
+): DeckSlide {
+  const cards: MirrorCard[] = participants.map((participant) => ({
+    participantId: participant.id,
+    superpower: null,
+    fastestReplyToId: null,
+    became: null,
+    favoriteWords: null,
+    fingerprint: emptyFingerprint(),
+    axes: [],
+    type: {
+      code: "companion",
+      label: texts.slides.conditionalType,
+      evidence: [],
+    },
+    twinId: null,
+  }));
+  const data: MirrorData = {
+    selectable: !privacy.hideNames,
+    participants,
+    cards,
+    pairRoles: null,
+  };
+  return {
+    id,
+    kind: "mirror",
+    title: stubTitle(texts.slides.mirrorKicker),
+    data,
+  };
+}
+
+/** Skeleton 10-segment deck with placeholder data; filled by later streams. */
+export function buildDeck(
+  summary: TelegramChatSummary,
+  privacy: PrivacyToggles = DEFAULT_PRIVACY,
+): BuiltDeck {
+  const year = summary.lastMessageDay
+    ? Number(summary.lastMessageDay.slice(0, 4))
+    : 2026;
+  const from = summary.firstMessageDay ?? `${year}-01-01`;
+  const to = summary.lastMessageDay ?? `${year}-12-31`;
+  const period = {
+    from: privacy.hideDates ? from.slice(0, 7) : from,
+    to: privacy.hideDates ? to.slice(0, 7) : to,
+  };
+
+  const top = summary.participants.slice(0, 50);
+  const idMap = new Map<string, string>();
+  const participants: DeckParticipant[] = top.map((participant, index) => {
+    const id = `p${index + 1}`;
+    idMap.set(participant.id, id);
+    return {
+      id,
+      name: privacy.hideNames ? null : participant.name,
+      msgCount: participant.msgCount,
+    };
+  });
+
+  const firstAuthor = summary.firstMessage?.authorId ?? null;
+  const firstDay = summary.firstMessage?.day ?? null;
+  const prologueData: PrologueData = {
+    msgCount: summary.msgCount,
+    activeDays: summary.activeDays,
+    participantCount: summary.participantCount,
+    firstMessage:
+      firstDay === null
+        ? null
+        : {
+            day: privacy.hideDates ? firstDay.slice(0, 7) : firstDay,
+            authorId:
+              firstAuthor === null ? null : (idMap.get(firstAuthor) ?? null),
+          },
+    balance: null,
+  };
+
+  const chapters: DeckChapter[] = [0, 1, 2].map((index) => {
+    const chapterPeriod = periodForChapter(year, index, privacy.hideDates);
+    const name = `${texts.slides.chapterKicker} ${texts.slides.roman[index] ?? index + 1}`;
+    return {
+      index,
+      name,
+      period: chapterPeriod,
+      msgCount: Math.floor(summary.msgCount / 3),
+      segmentId: `s0${[2, 4, 7][index] ?? 2}`,
+    };
+  });
+
+  const plan = PLANS[summary.chat.kind] ?? PLANS.group;
+  let chapterCursor = 0;
+  const slides: DeckSlide[] = plan.map((slot, index) => {
+    const id = `s${String(index + 1).padStart(2, "0")}`;
+    if (slot === "prologue") {
+      return {
+        id,
+        kind: "prologue",
+        title: texts.slides.prologueTitle,
+        subtitle: String(year),
+        data: prologueData,
+      };
+    }
+    if (slot === "chapter") {
+      const chapterIndex = chapterCursor;
+      chapterCursor += 1;
+      const chapter = chapters[chapterIndex] ?? chapters[2];
+      const data: ChapterData = {
+        chapterIndex,
+        name: chapter?.name ?? texts.slides.chapterKicker,
+        period: chapter?.period ?? periodForChapter(year, 2, privacy.hideDates),
+        msgCount: chapter?.msgCount ?? 0,
+        topParticipantId: participants[0]?.id ?? null,
+        topWords: [],
+        record: null,
+        spikeMemory: null,
+      };
+      return {
+        id,
+        kind: "chapter",
+        title: stubTitle(data.name),
+        data,
+      };
+    }
+    if (slot === "riddle") {
+      return makeRiddleOrRecord(
+        id,
+        index === 2 ? "crownWord" : "nightOwl",
+        summary.chat.kind,
+        participants,
+        privacy.hideNames,
+      );
+    }
+    if (slot === "spikeDay") {
+      const rawDay = summary.lastMessageDay ?? `${year}-12-31`;
+      const data: SpikeDayData = {
+        day: privacy.hideDates ? rawDay.slice(0, 7) : rawDay,
+        msgCount: Math.max(0, Math.round(summary.msgCount * 0.1)),
+        participantIds: participants.slice(0, 3).map((p) => p.id),
+        unusualWords: [],
+        isFallback: true,
+      };
+      return {
+        id,
+        kind: "spikeDay",
+        title: stubTitle(texts.slides.spikeFallbackKicker),
+        data,
+      };
+    }
+    if (slot === "words") {
+      const data: WordsData = {
+        topWords: [],
+        born: [],
+        died: [],
+        thenNow: null,
+        tilt: null,
+        pairWords: null,
+      };
+      return {
+        id,
+        kind: "words",
+        title: stubTitle(texts.slides.wordsKicker),
+        data,
+      };
+    }
+    if (slot === "mirror") {
+      return makeMirrorSlide(id, participants, privacy);
+    }
+    if (slot === "finale") {
+      const data: FinaleData = {
+        summary: [
+          { label: texts.slides.messages, value: summary.msgCount },
+          { label: texts.slides.activeDays, value: summary.activeDays },
+          { label: texts.slides.participants, value: summary.participantCount },
+        ],
+        hasTracks: false,
+      };
+      return {
+        id,
+        kind: "finale",
+        title: stubTitle(texts.slides.finaleKicker),
+        data,
+      };
+    }
+    return makeRecordSlide(id, texts.slides.recordsKicker, [
+      {
+        code: `placeholder-${id}`,
+        label: `${texts.slides.recordKicker} ${index + 1}`,
+        value: 0,
+      },
+    ]);
+  });
+
+  const segments: DeckSegment[] = slides.map((slide, index) => ({
+    id: `s${String(index + 1).padStart(2, "0")}`,
+    index,
+    durationSec: 30,
+    slides: [slide],
+  }));
+
+  const deck: Deck = {
+    version: 1,
+    mode: summary.chat.kind,
+    year,
+    chatTitle: privacy.hideNames ? null : summary.chat.name,
+    period,
+    privacy,
+    participants,
+    chapters,
+    segments,
+    tracks: [],
+  };
+
+  return { deck, slides };
+}
+
+/** Minimal single-slide deck kept for the original vertical-slice test. */
 export function buildProbeDeck(
   summary: TelegramChatSummary,
   privacy: PrivacyToggles = DEFAULT_PRIVACY,

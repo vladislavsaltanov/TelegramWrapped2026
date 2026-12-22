@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Telegram Wrapped 2026 — S1 device spike</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: #101014;
+        color: #f5f5f7;
+      }
+      button {
+        display: block;
+        width: 100%;
+        margin: 10px 0;
+        padding: 14px;
+        font-size: 16px;
+        border-radius: 12px;
+        border: 0;
+        background: #3b82f6;
+        color: #fff;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: #1b1b22;
+        padding: 12px;
+        border-radius: 12px;
+        font-size: 13px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        max-width: 360px;
+        margin: 12px auto;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>S1: устройства</h1>
+    <p>Проверка автоплея, Blob-аудио, сохранения PNG и Web Share.</p>
+    <button id="play" type="button">1. Играть Blob-аудио (жест)</button>
+    <button id="save" type="button">2. Сохранить PNG</button>
+    <button id="share" type="button">3. Поделиться PNG (Web Share)</button>
+    <pre id="log"></pre>
+    <img id="preview" alt="PNG для долгого тапа" hidden />
+    <script>
+      const logEl = document.getElementById("log");
+      const lines = [];
+      function log(message) {
+        lines.push(message);
+        logEl.textContent = lines.join("\n");
+      }
+      log("ua: " + navigator.userAgent);
+      log("secureContext: " + window.isSecureContext);
+      log("download attr: " + ("download" in document.createElement("a")));
+      log("share files: " + Boolean(navigator.canShare));
+
+      function makeWavUrl() {
+        const sampleRate = 22050;
+        const seconds = 1.5;
+        const samples = Math.floor(sampleRate * seconds);
+        const buffer = new ArrayBuffer(44 + samples * 2);
+        const view = new DataView(buffer);
+        const writeStr = (offset, text) => {
+          for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+        };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + samples * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, samples * 2, true);
+        for (let i = 0; i < samples; i += 1) {
+          const sample = Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 0.3;
+          view.setInt16(44 + i * 2, sample * 32767, true);
+        }
+        return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
+      }
+
+      const audio = new Audio();
+      audio.addEventListener("ended", () => log("blob audio: ended"));
+      audio.addEventListener("error", () => log("blob audio: error event"));
+      document.getElementById("play").addEventListener("click", async () => {
+        try {
+          audio.src = makeWavUrl();
+          await audio.play();
+          log("blob audio: play() resolved");
+        } catch (error) {
+          log("blob audio: play() rejected: " + error);
+        }
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext("2d");
+      const gradient = ctx.createLinearGradient(0, 0, 1080, 1920);
+      gradient.addColorStop(0, "#1d4ed8");
+      gradient.addColorStop(1, "#be185d");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 1080, 1920);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 96px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("S1 PNG", 540, 900);
+      ctx.font = "48px system-ui, sans-serif";
+      ctx.fillText(new Date().toISOString(), 540, 1020);
+
+      function makePng() {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("null blob"))), "image/png");
+        });
+      }
+
+      const preview = document.getElementById("preview");
+      document.getElementById("save").addEventListener("click", async () => {
+        try {
+          const blob = await makePng();
+          log("png: " + blob.type + " " + blob.size + " bytes");
+          const url = URL.createObjectURL(blob);
+          preview.src = url;
+          preview.hidden = false;
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "wrapped-s1.png";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          log("save: link.click() done; if no file, long-press the image below");
+        } catch (error) {
+          log("save: failed: " + error);
+        }
+      });
+
+      document.getElementById("share").addEventListener("click", async () => {
+        try {
+          const blob = await makePng();
+          const file = new File([blob], "wrapped-s1.png", { type: "image/png" });
+          if (!navigator.canShare || !navigator.canShare({ files: [file] })) {
+            log("share: files unsupported");
+            return;
+          }
+          await navigator.share({ files: [file], title: "Telegram Wrapped 2026 S1" });
+          log("share: resolved");
+        } catch (error) {
+          log("share: failed: " + error);
+        }
+      });
+
+      // Autoplay without a gesture: expected to be blocked.
+      const autoAudio = new Audio(makeWavUrl());
+      autoAudio
+        .play()
+        .then(() => log("autoplay without gesture: allowed"))
+        .catch((error) => log("autoplay without gesture: blocked (" + error.name + ")"));
+    </script>
+  </body>
+</html>

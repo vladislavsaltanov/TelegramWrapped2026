@@ -30,6 +30,7 @@ export type {
   DeckSegment,
   DeckSlide,
   DeckTrack,
+  EmotionsData,
   FinaleData,
   Fingerprint,
   MirrorAxis,
@@ -56,4 +57,7 @@ export type {
   TiltSummary,
   WindowSnapshot,
   WordsData,
+  YoyCard,
+  YoyData,
+  YoyRow,
 } from "./deck.ts";

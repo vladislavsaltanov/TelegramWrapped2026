@@ -96,13 +96,41 @@ export interface RiddleOption {
 export interface RiddleData {
   riddle: RiddleKind;
   question: string;
-  /** 3–4 options. */
+  /** 2–4 options; exactly 2 in DM. */
   options: RiddleOption[];
   correctOptionId: string;
   /** Text reveal; never raw chat message quotes. */
   reveal: string;
   detail: Record<string, string | number | boolean | null>;
   revealAfterSec: number;
+}
+
+export interface YoyRow {
+  label: string;
+  current: string;
+  previous: string;
+  delta: string;
+}
+
+export interface YoyCard {
+  code: "volume" | "chronotype" | "words" | "initiators" | "records";
+  title: string;
+  rows: YoyRow[];
+}
+
+export interface YoyData {
+  windowLabel: string;
+  footnote: string;
+  anomalyNote?: string;
+  /** At most 3 comparison cards in a row (YOY_COMPARISON_SPEC §4). */
+  cards: YoyCard[];
+}
+
+export interface EmotionsData {
+  /** N: size of the anonymized sample. */
+  sampleSize: number;
+  note: string;
+  labels: Array<{ label: string; value: number }>;
 }
 
 export interface SpikeDayData {
@@ -131,8 +159,13 @@ export interface TiltSummary {
 
 export interface WordsData {
   topWords: WordCount[];
+  /** CATEGORIES_SPEC §6.4: words born and died during the year. */
+  born: WordCount[];
+  died: WordCount[];
   thenNow: { before: WindowSnapshot; after: WindowSnapshot } | null;
   tilt: TiltSummary | null;
+  /** Optional L5 YoY block (segment 8). */
+  yoy?: YoyData;
   /** Only for DM. */
   pairWords: {
     shared: WordCount[];
@@ -159,7 +192,6 @@ export interface Fingerprint {
   nightShare: number;
   medianReplySec: number | null;
   initiatedShare: number;
-  topWords: WordCount[];
 }
 
 export interface MirrorAxis {
@@ -169,13 +201,17 @@ export interface MirrorAxis {
 
 export interface MirrorCard {
   participantId: string;
-  superpower: { code: SuperpowerCode; label: string; evidence: number };
+  superpower: { code: SuperpowerCode; label: string; evidence: number } | null;
   fastestReplyToId: string | null;
   became: { before: MirrorWindow; after: MirrorWindow } | null;
+  /** Calculation input stays local; card shows at most 5 favorite words. */
+  favoriteWords: WordCount[] | null;
   fingerprint: Fingerprint;
   axes: MirrorAxis[];
   type: { code: PsychotypeCode; label: string; evidence: MirrorAxis[] };
   twinId: string | null;
+  /** Optional L4 server tone, "по выборке из N". */
+  emotions?: EmotionsData;
 }
 
 export interface PairRole {
@@ -186,11 +222,13 @@ export interface PairRole {
 
 export interface MirrorData {
   selectable: boolean;
-  /** No more than 50 most active participants. */
+  /** No more than 50 most active participants. With hideNames in payload: only the creator's card. */
   participants: DeckParticipant[];
   cards: MirrorCard[];
   /** Only for DM. */
   pairRoles: PairRole[] | null;
+  /** Optional L4 chat-level server tone, "по выборке из N". */
+  emotions?: EmotionsData;
 }
 
 export interface FinaleData {

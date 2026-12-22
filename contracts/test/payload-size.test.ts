@@ -32,7 +32,7 @@ function makeWords(participantIndex: number, count: number): WordCount[] {
   return words;
 }
 
-function makeFingerprint(participantIndex: number): Fingerprint {
+function makeFingerprint(): Fingerprint {
   return {
     emojiPer100: 12.5,
     topEmoji: [
@@ -48,7 +48,6 @@ function makeFingerprint(participantIndex: number): Fingerprint {
     nightShare: 0.18,
     medianReplySec: 120,
     initiatedShare: 0.4,
-    topWords: makeWords(participantIndex, 100),
   };
 }
 
@@ -76,7 +75,8 @@ function makeCard(participantIndex: number): MirrorCard {
         newWord: "словодругое",
       },
     },
-    fingerprint: makeFingerprint(participantIndex),
+    favoriteWords: makeWords(participantIndex, 5),
+    fingerprint: makeFingerprint(),
     axes: [
       { code: "initiative", value: 0.8 },
       { code: "speed", value: 0.6 },
@@ -196,6 +196,8 @@ function makeWorstCasePayload(): LinkPayload {
       title: repeated("Слова года", 500, 7),
       data: {
         topWords: makeWords(7, 100),
+        born: makeWords(10, 20),
+        died: makeWords(11, 20),
         thenNow: {
           before: {
             peakHour: 21,

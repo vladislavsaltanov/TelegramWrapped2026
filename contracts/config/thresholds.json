@@ -60,8 +60,9 @@
     "minAuthors": 2
   },
   "riddles": {
-    "minOptions": 3,
+    "minOptions": 2,
     "maxOptions": 4,
+    "optionsDm": 2,
     "revealSeconds": 15,
     "crownWord": {
       "minCount": 20,
@@ -122,6 +123,7 @@
     "toneMaxBytes": 65536,
     "toneConcurrency": 1,
     "linkMaxBytes": 204800,
+    "linkMaxDecompressedBytes": 1048576,
     "linkCreatesPerHourPerIp": 10,
     "linkTtlDays": 7,
     "restoreTtlDays": 7,

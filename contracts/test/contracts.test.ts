@@ -23,6 +23,8 @@ describe("contracts", () => {
     expect(thresholds.chapters.boundaryWindowWeeks).toBe(6);
     expect(thresholds.spikeDay.minMessages).toBe(50);
     expect(thresholds.riddles.revealSeconds).toBe(15);
+    expect(thresholds.riddles.minOptions).toBe(2);
+    expect(thresholds.riddles.optionsDm).toBe(2);
     expect(thresholds.riddles.fingerprint.minSigma).toBe(1);
     expect(thresholds.riddles.fingerprint.minFeatures).toBe(2);
     expect(thresholds.mirror.maxParticipantsInPayload).toBe(50);
@@ -40,6 +42,7 @@ describe("contracts", () => {
     expect(thresholds.limits.searchPerMinutePerIp).toBe(30);
     expect(thresholds.limits.toneMaxItems).toBe(100);
     expect(thresholds.limits.linkMaxBytes).toBe(204800);
+    expect(thresholds.limits.linkMaxDecompressedBytes).toBe(1048576);
     expect(thresholds.limits.linkTtlDays).toBe(7);
   });
 

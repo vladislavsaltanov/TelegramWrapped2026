@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tgwrapped.local/schemas/link-payload.schema.json",
   "title": "LinkPayload",
-  "description": "Decrypted payload of a shared Wrapped link. Pre-aggregated facts only; never raw chat messages. Slide and participant shapes live in deck.schema.json. With hideDates=true period uses YYYY-MM; slide dates inside data must also be reduced to YYYY-MM by the builder.",
+  "description": "Decrypted payload of a shared Wrapped link. Pre-aggregated facts only; never raw chat messages. Slide and participant shapes live in deck.schema.json. With hideDates=true period uses YYYY-MM; slide dates inside data must also be reduced to YYYY-MM by the builder. With hideNames=true the mirror slide carries only the creator's card.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -65,6 +65,25 @@
             "items": {
               "properties": { "name": { "type": "null" } }
             }
+          },
+          "slides": {
+            "items": {
+              "if": {
+                "properties": { "kind": { "const": "mirror" } },
+                "required": ["kind"]
+              },
+              "then": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "selectable": { "const": false },
+                      "participants": { "maxItems": 1 },
+                      "cards": { "maxItems": 1 }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -85,6 +104,33 @@
             "properties": {
               "from": { "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
               "to": { "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "chatKind": { "const": "dm" } },
+        "required": ["chatKind"]
+      },
+      "then": {
+        "properties": {
+          "slides": {
+            "items": {
+              "if": {
+                "properties": { "kind": { "const": "riddle" } },
+                "required": ["kind"]
+              },
+              "then": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "options": { "minItems": 2, "maxItems": 2 }
+                    }
+                  }
+                }
+              }
             }
           }
         }

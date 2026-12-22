@@ -275,7 +275,24 @@ export function buildDeck(
     balance: null,
   };
 
+  const realChapters = analysis?.chapters.chapters ?? null;
+  const hasRealChapters = realChapters !== null && realChapters.length === 3;
   const chapters: DeckChapter[] = [0, 1, 2].map((index) => {
+    const real = hasRealChapters ? realChapters[index] : undefined;
+    if (real) {
+      return {
+        index,
+        name: real.name,
+        period: privacy.hideDates
+          ? {
+              from: real.period.from.slice(0, 7),
+              to: real.period.to.slice(0, 7),
+            }
+          : real.period,
+        msgCount: real.msgCount,
+        segmentId: `s0${[2, 4, 7][index] ?? 2}`,
+      };
+    }
     const chapterPeriod = periodForChapter(year, index, privacy.hideDates);
     const name = `${texts.slides.chapterKicker} ${texts.slides.roman[index] ?? index + 1}`;
     return {
@@ -303,21 +320,52 @@ export function buildDeck(
     if (slot === "chapter") {
       const chapterIndex = chapterCursor;
       chapterCursor += 1;
+      const real = hasRealChapters ? realChapters[chapterIndex] : undefined;
       const chapter = chapters[chapterIndex] ?? chapters[2];
-      const data: ChapterData = {
-        chapterIndex,
-        name: chapter?.name ?? texts.slides.chapterKicker,
-        period: chapter?.period ?? periodForChapter(year, 2, privacy.hideDates),
-        msgCount: chapter?.msgCount ?? 0,
-        topParticipantId: participants[0]?.id ?? null,
-        topWords: [],
-        record: null,
-        spikeMemory: null,
-      };
+      const rawPeriod = real?.period ?? periodForChapter(year, 2, false);
+      const chapterPeriod = privacy.hideDates
+        ? { from: rawPeriod.from.slice(0, 7), to: rawPeriod.to.slice(0, 7) }
+        : rawPeriod;
+      let spikeMemory: ChapterData["spikeMemory"] = null;
+      const secondSpike = analysis?.spikeDay.secondSpike;
+      if (
+        secondSpike?.day &&
+        secondSpike.day >= rawPeriod.from &&
+        secondSpike.day <= rawPeriod.to
+      ) {
+        spikeMemory = {
+          day: privacy.hideDates
+            ? secondSpike.day.slice(0, 7)
+            : secondSpike.day,
+          msgCount: secondSpike.msgCount,
+        };
+      }
+      const data: ChapterData = real
+        ? {
+            chapterIndex,
+            name: real.name,
+            period: chapterPeriod,
+            msgCount: real.msgCount,
+            topParticipantId: real.topParticipantId,
+            topWords: real.topWords,
+            record: real.record,
+            spikeMemory,
+          }
+        : {
+            chapterIndex,
+            name: chapter?.name ?? texts.slides.chapterKicker,
+            period:
+              chapter?.period ?? periodForChapter(year, 2, privacy.hideDates),
+            msgCount: chapter?.msgCount ?? 0,
+            topParticipantId: participants[0]?.id ?? null,
+            topWords: [],
+            record: null,
+            spikeMemory: null,
+          };
       return {
         id,
         kind: "chapter",
-        title: stubTitle(data.name),
+        title: real ? real.name : stubTitle(data.name),
         data,
       };
     }

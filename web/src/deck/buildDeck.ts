@@ -379,18 +379,28 @@ export function buildDeck(
       );
     }
     if (slot === "spikeDay") {
-      const rawDay = summary.lastMessageDay ?? `${year}-12-31`;
+      const realSpike = analysis?.spikeDay ?? null;
+      const rawDay =
+        realSpike?.day ?? summary.lastMessageDay ?? `${year}-12-31`;
       const data: SpikeDayData = {
         day: privacy.hideDates ? rawDay.slice(0, 7) : rawDay,
-        msgCount: Math.max(0, Math.round(summary.msgCount * 0.1)),
-        participantIds: participants.slice(0, 3).map((p) => p.id),
-        unusualWords: [],
-        isFallback: true,
+        msgCount:
+          realSpike?.msgCount ??
+          Math.max(0, Math.round(summary.msgCount * 0.1)),
+        participantIds: realSpike
+          ? realSpike.participantIds
+          : participants.slice(0, 3).map((p) => p.id),
+        unusualWords: realSpike?.unusualWords ?? [],
+        isFallback: realSpike?.isFallback ?? true,
       };
       return {
         id,
         kind: "spikeDay",
-        title: stubTitle(texts.slides.spikeFallbackKicker),
+        title: realSpike
+          ? realSpike.isFallback
+            ? texts.slides.spikeFallbackKicker
+            : texts.slides.spikeKicker
+          : stubTitle(texts.slides.spikeFallbackKicker),
         data,
       };
     }

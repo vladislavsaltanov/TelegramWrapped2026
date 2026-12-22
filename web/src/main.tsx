@@ -23,6 +23,12 @@ import {
 } from "./render/renderSlide.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
 import {
+  type ChatIdentity,
+  createRestoreStore,
+  type RestoreSession,
+  sessionKey,
+} from "./state/index.ts";
+import {
   DemoLanding,
   ExportSteps,
   PhoneOpenOnComputer,
@@ -35,6 +41,7 @@ import {
   slideProps,
   useDeckNavigation,
 } from "./ui/navigation/index.ts";
+import { RestorePrompt } from "./ui/restore/index.ts";
 import { texts } from "./ui/texts.ts";
 import {
   createVerifyState,
@@ -87,6 +94,55 @@ function applyVerifiedSettings(deck: Deck, settings: VerifiedSettings): Deck {
           : slide,
       ),
     })),
+  };
+}
+
+function summaryFromRestore(session: RestoreSession): ParsedChatSummary | null {
+  const stats = session.stats;
+  if (!stats) return null;
+  const { aggregates, analysis } = stats;
+  const yearAgg =
+    aggregates.years[String(analysis.year)] ??
+    Object.values(aggregates.years)[0];
+  if (!yearAgg) return null;
+  const names = analysis.mirror.participants;
+  const participants = Object.entries(yearAgg.participants)
+    .sort(
+      ([aId, a], [bId, b]) =>
+        b.msgCount - a.msgCount || (aId < bId ? -1 : aId > bId ? 1 : 0),
+    )
+    .slice(0, 50)
+    .map(([id, info], index) => ({
+      id,
+      name: names[index]?.name ?? null,
+      msgCount: info.msgCount,
+    }));
+  return {
+    chat: {
+      id: session.identity.chatId,
+      name: null,
+      type: null,
+      kind: aggregates.meta.chatKind,
+    },
+    tz: aggregates.meta.tz,
+    msgCount: yearAgg.msgCount,
+    activeDays: yearAgg.activeDays,
+    participantCount: participants.length,
+    firstMessage:
+      aggregates.meta.firstMessageDay.length > 0
+        ? { day: aggregates.meta.firstMessageDay, authorId: null }
+        : null,
+    firstMessageDay:
+      aggregates.meta.firstMessageDay.length > 0
+        ? aggregates.meta.firstMessageDay
+        : null,
+    lastMessageDay:
+      aggregates.meta.lastMessageDay.length > 0
+        ? aggregates.meta.lastMessageDay
+        : null,
+    participants,
+    meId: null,
+    aggregates,
   };
 }
 
@@ -280,6 +336,13 @@ function App() {
   const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
   const [selectedChat, setSelectedChat] = useState(0);
   const [pending, setPending] = useState<PendingParse | null>(null);
+  const [restoreSessions, setRestoreSessions] = useState<RestoreSession[]>([]);
+  const restoreStoreRef = useRef<ReturnType<typeof createRestoreStore> | null>(
+    null,
+  );
+  if (restoreStoreRef.current === null) {
+    restoreStoreRef.current = createRestoreStore();
+  }
   const workerRef = useRef<Worker | null>(null);
   const pendingFileRef = useRef<File | null>(null);
   const exportModeRef = useRef<"single" | "full">("single");
@@ -287,6 +350,14 @@ function App() {
 
   useEffect(() => {
     void ensureFontsLoaded();
+    const store = restoreStoreRef.current;
+    if (store) {
+      void store
+        .open()
+        .then(() => store.listUnfinished())
+        .then((sessions) => setRestoreSessions(sessions))
+        .catch(() => {});
+    }
     return () => {
       workerRef.current?.terminate();
     };
@@ -373,16 +444,68 @@ function App() {
     startParse(file);
   }
 
-  function handleVerifyConfirm(settings: VerifiedSettings) {
+  async function handleVerifyConfirm(settings: VerifiedSettings) {
     if (!pending) return;
     const built = buildDeck(
       pending.summary,
       settings.privacy,
       pending.analysis,
     );
+    const identity: ChatIdentity = {
+      chatId: pending.summary.chat.id,
+      fileSize: pendingFileRef.current?.size ?? 0,
+      messageCount: pending.summary.msgCount,
+    };
+    const store = restoreStoreRef.current;
+    if (store) {
+      await store.saveStatsCheckpoint({
+        identity,
+        aggregates: pending.summary.aggregates,
+        analysis: pending.analysis,
+      });
+      await store.saveVerifyCheckpoint(identity, settings);
+    }
     setDeck(applyVerifiedSettings(built.deck, settings));
     setPending(null);
     setStatus("ready");
+  }
+
+  function handleRestoreContinue(session: RestoreSession) {
+    const summary = summaryFromRestore(session);
+    if (!summary) {
+      void restoreStoreRef.current?.deleteSession(session.identity);
+      setRestoreSessions((sessions) =>
+        sessions.filter(
+          (item) => sessionKey(item.identity) !== sessionKey(session.identity),
+        ),
+      );
+      return;
+    }
+    const stats = session.stats;
+    if (!stats) return;
+    const privacy = session.verify?.privacy ?? {
+      hideNames: false,
+      hideQuotes: true,
+      hideDates: false,
+    };
+    const built = buildDeck(summary, privacy, stats.analysis);
+    setDeck(
+      session.verify
+        ? applyVerifiedSettings(built.deck, session.verify)
+        : built.deck,
+    );
+    setPending(null);
+    setRestoreSessions([]);
+    setStatus("ready");
+  }
+
+  function handleRestoreDelete(session: RestoreSession) {
+    void restoreStoreRef.current?.deleteSession(session.identity);
+    setRestoreSessions((sessions) =>
+      sessions.filter(
+        (item) => sessionKey(item.identity) !== sessionKey(session.identity),
+      ),
+    );
   }
 
   function handleWatchDemo() {
@@ -415,6 +538,13 @@ function App() {
         </header>
       )}
 
+      {status === "idle" && restoreSessions.length > 0 && (
+        <RestorePrompt
+          sessions={restoreSessions}
+          onContinue={handleRestoreContinue}
+          onDelete={handleRestoreDelete}
+        />
+      )}
       {status === "idle" && demoScreen === "landing" && (
         <DemoLanding
           onWatchDemo={handleWatchDemo}

@@ -239,6 +239,53 @@ test("phone view shows the open-on-computer screen", async ({ page }) => {
   await expect(page.locator('input[type="file"]')).toBeVisible();
 });
 
+test("restore prompt continues and deletes an unfinished review", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, { selectMe: true });
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Есть незаконченный обзор: продолжить или удалить",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Продолжить" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await expect(page.locator(".canvas-frame canvas")).toBeVisible();
+
+  await page.reload();
+  await expect(
+    page.getByRole("heading", {
+      name: "Есть незаконченный обзор: продолжить или удалить",
+    }),
+  ).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Удалить" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Есть незаконченный обзор: продолжить или удалить",
+    }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Смотреть демо" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Есть незаконченный обзор: продолжить или удалить",
+    }),
+  ).toHaveCount(0);
+});
+
 test("asks to choose a chat before parsing a full-account export", async ({
   page,
 }) => {

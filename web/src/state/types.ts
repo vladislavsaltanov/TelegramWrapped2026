@@ -22,7 +22,7 @@ export interface ChatIdentity {
   messageCount: number;
 }
 
-/** Saved only after pass 2 finished, so the source file is no longer needed. */
+/** Saved once the deck is built and the source file is no longer read. */
 export interface StatsCheckpoint {
   aggregates: Aggregates;
   analysis: DeckAnalysis;

@@ -38,7 +38,7 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
   await confirmVerify(page, { selectMe: true });
 
-  const canvas = page.locator("canvas");
+  const canvas = page.locator(".canvas-frame canvas");
   await expect(canvas).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".stage > p.sr-only")).toContainText(
     "С чего начался год",
@@ -126,7 +126,9 @@ test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator(".canvas-frame canvas")).toBeVisible({
+    timeout: 15_000,
+  });
 
   for (let index = 2; index <= 10; index += 1) {
     await page.getByRole("button", { name: "Следующий слайд" }).click();
@@ -185,6 +187,27 @@ test("navigation works via keyboard, tap zones, swipe and pause button", async (
   await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
 });
 
+test("background canvas is mounted behind the deck", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, { selectMe: true });
+  const background = page.locator(".background-canvas");
+  await expect(background).toBeVisible({ timeout: 15_000 });
+  const info = await background.evaluate((element) => {
+    const canvas = element as HTMLCanvasElement;
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      cssBackground: canvas.style.background,
+    };
+  });
+  expect(info.width).toBeGreaterThan(0);
+  expect(info.height).toBeGreaterThan(0);
+  expect(info.cssBackground.length).toBeGreaterThan(0);
+});
+
 test("asks to choose a chat before parsing a full-account export", async ({
   page,
 }) => {
@@ -200,6 +223,8 @@ test("asks to choose a chat before parsing a full-account export", async ({
 
   await page.getByRole("button", { name: "Разобрать выбранный чат" }).click();
   await confirmVerify(page);
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".canvas-frame canvas")).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.locator(".stage > p.sr-only")).toContainText("сообщений");
 });

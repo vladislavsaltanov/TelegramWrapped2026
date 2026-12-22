@@ -1,6 +1,11 @@
 import type { Deck, DeckSlide } from "@tgwrapped/contracts";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  type BackgroundRenderer,
+  initBackground,
+  prefersReducedMotion,
+} from "./background/index.ts";
 import { buildDeck } from "./deck/buildDeck.ts";
 import type {
   ParsedChatSummary,
@@ -83,6 +88,8 @@ function DeckPlayer({ deck }: { deck: Deck }) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const backgroundRef = useRef<HTMLCanvasElement>(null);
+  const backgroundRendererRef = useRef<BackgroundRenderer | null>(null);
   const riddleIndices = deck.segments
     .map((segment, index) =>
       segment.slides.some((item) => item.kind === "riddle") ? index : -1,
@@ -103,6 +110,44 @@ function DeckPlayer({ deck }: { deck: Deck }) {
   const index = nav.state.index;
   const slide: DeckSlide | null = deck.segments[index]?.slides[0] ?? null;
   const riddleRevealed = nav.state.riddlePhase === "revealed";
+
+  useEffect(() => {
+    const canvas = backgroundRef.current;
+    if (!canvas || typeof window === "undefined") return;
+    const renderer = initBackground(canvas, {
+      source: {
+        chatId: deck.chatTitle,
+        year: deck.year,
+        period: `${deck.period.from}..${deck.period.to}`,
+      },
+      width: window.innerWidth,
+      height: window.innerHeight,
+      dpr: window.devicePixelRatio,
+      reducedMotion: prefersReducedMotion(),
+    });
+    backgroundRendererRef.current = renderer;
+    canvas.style.background = renderer.getCssGradient();
+    const onResize = () => {
+      renderer.resize(
+        window.innerWidth,
+        window.innerHeight,
+        window.devicePixelRatio,
+      );
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      backgroundRendererRef.current = null;
+      renderer.dispose();
+    };
+  }, [deck]);
+
+  useEffect(() => {
+    const renderer = backgroundRendererRef.current;
+    if (!renderer) return;
+    if (nav.frozen) renderer.pause();
+    else renderer.resume();
+  }, [nav.frozen]);
 
   useEffect(() => {
     if (!slide) return;
@@ -146,6 +191,7 @@ function DeckPlayer({ deck }: { deck: Deck }) {
 
   return (
     <section class="stage" {...carouselProps()}>
+      <canvas ref={backgroundRef} class="background-canvas" />
       <div class="deck-nav">
         <button
           type="button"

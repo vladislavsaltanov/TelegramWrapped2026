@@ -205,7 +205,29 @@ function makeMirrorSlide(
   id: string,
   participants: DeckParticipant[],
   privacy: PrivacyToggles,
+  analysis: DeckAnalysis | null,
 ): DeckSlide {
+  if (analysis?.mirror) {
+    const mirror = analysis.mirror;
+    const data: MirrorData = {
+      selectable: privacy.hideNames ? false : mirror.selectable,
+      participants: privacy.hideNames
+        ? mirror.participants.map((participant) => ({
+            ...participant,
+            name: null,
+          }))
+        : mirror.participants,
+      cards: mirror.cards,
+      pairRoles: mirror.pairRoles,
+      ...(mirror.emotions === undefined ? {} : { emotions: mirror.emotions }),
+    };
+    return {
+      id,
+      kind: "mirror",
+      title: texts.slides.mirrorKicker,
+      data,
+    };
+  }
   const cards: MirrorCard[] = participants.map((participant) => ({
     participantId: participant.id,
     superpower: null,
@@ -424,7 +446,7 @@ export function buildDeck(
       };
     }
     if (slot === "mirror") {
-      return makeMirrorSlide(id, participants, privacy);
+      return makeMirrorSlide(id, participants, privacy, analysis);
     }
     if (slot === "finale") {
       const data: FinaleData = {

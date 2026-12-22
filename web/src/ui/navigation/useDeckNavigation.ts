@@ -156,9 +156,11 @@ export function useDeckNavigation(
     return () => clearInterval(timer);
   }, [running, tickMs]);
 
-  const gestureRef = useRef<{ start: PointerSample; width: number } | null>(
-    null,
-  );
+  const gestureRef = useRef<{
+    start: PointerSample;
+    width: number;
+    left: number;
+  } | null>(null);
   const wheelRef = useRef<WheelState>(INITIAL_WHEEL_STATE);
   const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
@@ -206,13 +208,15 @@ export function useDeckNavigation(
     if (event.button !== 0) return;
     if (isInteractiveTarget(event.target)) return;
     const element = event.currentTarget as HTMLElement | null;
-    const width = element ? element.getBoundingClientRect().width : 0;
+    const rect = element ? element.getBoundingClientRect() : null;
+    const width = rect ? rect.width : 0;
+    const left = rect ? rect.left : 0;
     const start: PointerSample = {
       pointerId: event.pointerId,
-      x: event.clientX,
+      x: event.clientX - left,
       y: event.clientY,
     };
-    gestureRef.current = { start, width };
+    gestureRef.current = { start, width, left };
     if (element?.setPointerCapture) {
       try {
         element.setPointerCapture(event.pointerId);
@@ -228,7 +232,11 @@ export function useDeckNavigation(
     gestureRef.current = null;
     const outcome = resolvePointer(
       gesture.start,
-      { pointerId: event.pointerId, x: event.clientX, y: event.clientY },
+      {
+        pointerId: event.pointerId,
+        x: event.clientX - gesture.left,
+        y: event.clientY,
+      },
       gesture.width,
       {
         thresholdPx: options.swipeThresholdPx,

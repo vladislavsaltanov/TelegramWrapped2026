@@ -40,10 +40,10 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
 
   const canvas = page.locator("canvas");
   await expect(canvas).toBeVisible({ timeout: 15_000 });
-  await expect(
-    page.getByText("С чего начался год", { exact: false }),
-  ).toHaveCount(1);
-  await expect(page.locator(".sr-only")).toContainText("сообщений");
+  await expect(page.locator(".stage > p.sr-only")).toContainText(
+    "С чего начался год",
+  );
+  await expect(page.locator(".stage > p.sr-only")).toContainText("сообщений");
 
   const fontLoaded = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -112,8 +112,8 @@ test("verification screen renames a chapter and hides names", async ({
   });
   await page.getByRole("button", { name: "Следующий слайд" }).click();
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
-  await expect(page.locator(".sr-only")).toContainText("Моя глава");
-  await expect(page.locator(".sr-only")).not.toContainText("Аня");
+  await expect(page.locator(".stage > p.sr-only")).toContainText("Моя глава");
+  await expect(page.locator(".stage > p.sr-only")).not.toContainText("Аня");
 });
 
 test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
@@ -139,6 +139,52 @@ test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   await expect(page.locator(".deck-counter")).toHaveText("9 / 10");
 });
 
+test("navigation works via keyboard, tap zones, swipe and pause button", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await confirmVerify(page, { selectMe: true });
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10");
+
+  const pause = page.locator(".deck-pause");
+  const labelBefore = await pause.getAttribute("aria-label");
+  await pause.click();
+  await expect(pause).not.toHaveAttribute("aria-label", labelBefore ?? "");
+  await pause.click();
+  await expect(pause).toHaveAttribute("aria-label", labelBefore ?? "");
+
+  const surface = page.locator(".deck-surface");
+  const box = await surface.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error("missing deck surface box");
+  await page.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2);
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
+
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
+    steps: 5,
+  });
+  await page.mouse.up();
+  await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
+});
+
 test("asks to choose a chat before parsing a full-account export", async ({
   page,
 }) => {
@@ -155,5 +201,5 @@ test("asks to choose a chat before parsing a full-account export", async ({
   await page.getByRole("button", { name: "Разобрать выбранный чат" }).click();
   await confirmVerify(page);
   await expect(page.locator("canvas")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator(".sr-only")).toContainText("сообщений");
+  await expect(page.locator(".stage > p.sr-only")).toContainText("сообщений");
 });

@@ -138,8 +138,19 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.canvas-frame {
+.deck-pause {
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  font-size: 1rem !important;
+}
+
+.deck-surface {
   width: min(92vw, 380px);
+  touch-action: none;
+}
+
+.canvas-frame {
+  width: 100%;
   aspect-ratio: 9 / 16;
   overflow: hidden;
   border-radius: 20px;

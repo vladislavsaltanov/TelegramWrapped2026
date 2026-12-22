@@ -16,7 +16,14 @@ import {
   slideToText,
 } from "./render/renderSlide.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
-import { deckViewerTexts } from "./ui/deckViewerTexts.ts";
+import {
+  carouselProps,
+  DeckNavigationAnnouncer,
+  navigationTexts,
+  pauseButtonLabel,
+  slideProps,
+  useDeckNavigation,
+} from "./ui/navigation/index.ts";
 import { texts } from "./ui/texts.ts";
 import {
   createVerifyState,
@@ -38,6 +45,10 @@ interface PendingParse {
   analysis: DeckAnalysis;
   exportMode: "single" | "full";
   initialState: VerifyState;
+}
+
+function browserTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
 function applyVerifiedSettings(deck: Deck, settings: VerifiedSettings): Deck {
@@ -68,33 +79,30 @@ function applyVerifiedSettings(deck: Deck, settings: VerifiedSettings): Deck {
   };
 }
 
-function browserTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
-function App() {
-  const [status, setStatus] = useState<Status>("idle");
-  const [progress, setProgress] = useState<ProgressState | null>(null);
-  const [deck, setDeck] = useState<Deck | null>(null);
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+function DeckPlayer({ deck }: { deck: Deck }) {
   const [exporting, setExporting] = useState(false);
-  const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
-  const [selectedChat, setSelectedChat] = useState(0);
-  const [pending, setPending] = useState<PendingParse | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const workerRef = useRef<Worker | null>(null);
-  const pendingFileRef = useRef<File | null>(null);
-  const exportModeRef = useRef<"single" | "full">("single");
-
-  useEffect(() => {
-    void ensureFontsLoaded();
-    return () => {
-      workerRef.current?.terminate();
-    };
-  }, []);
-
-  const slide: DeckSlide | null = deck?.segments[slideIndex]?.slides[0] ?? null;
+  const riddleIndices = deck.segments
+    .map((segment, index) =>
+      segment.slides.some((item) => item.kind === "riddle") ? index : -1,
+    )
+    .filter((index) => index >= 0);
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nav = useDeckNavigation({
+    count: deck.segments.length,
+    riddleIndices,
+    segmentDurationMs: 30_000,
+    riddleRevealMs: 15_000,
+    reducedMotion,
+    getSlideTitle: (index) => deck.segments[index]?.slides[0]?.title ?? null,
+  });
+  const index = nav.state.index;
+  const slide: DeckSlide | null = deck.segments[index]?.slides[0] ?? null;
+  const riddleRevealed = nav.state.riddlePhase === "revealed";
 
   useEffect(() => {
     if (!slide) return;
@@ -109,33 +117,126 @@ function App() {
         ctx,
         slide,
         { width: CANONICAL_WIDTH, height: CANONICAL_HEIGHT },
-        0,
+        slide.kind === "riddle" && !riddleRevealed
+          ? 0
+          : slide.kind === "riddle"
+            ? 1
+            : 0,
       );
     });
     return () => {
       cancelled = true;
     };
-  }, [slide]);
+  }, [slide, riddleRevealed]);
+
+  async function handleExport() {
+    if (!slide || exporting) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      await ensureFontsLoaded();
+      const blob = await slideToPng(slide);
+      downloadBlob(blob, `wrapped-${String(index + 1).padStart(2, "0")}.png`);
+    } catch {
+      setExportError(texts.downloadFailed);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <section class="stage" {...carouselProps()}>
+      <div class="deck-nav">
+        <button
+          type="button"
+          aria-label={navigationTexts.previous}
+          disabled={!nav.canPrev}
+          onClick={nav.prev}
+        >
+          ←
+        </button>
+        <span class="deck-counter">
+          {index + 1} / {deck.segments.length}
+        </span>
+        <button
+          type="button"
+          aria-label={navigationTexts.next}
+          disabled={!nav.canNext}
+          onClick={nav.next}
+        >
+          →
+        </button>
+        <button
+          class="deck-pause"
+          type="button"
+          aria-label={pauseButtonLabel(nav.state)}
+          onClick={nav.togglePause}
+        >
+          {nav.state.paused ? "▶" : "⏸"}
+        </button>
+      </div>
+      <div
+        class="deck-surface"
+        onPointerDown={nav.handlers.onPointerDown}
+        onPointerUp={nav.handlers.onPointerUp}
+        onPointerCancel={nav.handlers.onPointerCancel}
+        onWheel={nav.handlers.onWheel}
+      >
+        <div
+          class="canvas-frame"
+          {...slideProps(index, deck.segments.length, slide?.title ?? null)}
+        >
+          <canvas
+            ref={canvasRef}
+            width={CANONICAL_WIDTH}
+            height={CANONICAL_HEIGHT}
+            aria-label={texts.a11y.slideCanvas}
+          />
+        </div>
+      </div>
+      <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
+      {exportError !== null && (
+        <p class="error" role="alert">
+          {exportError}
+        </p>
+      )}
+      <button
+        class="primary"
+        type="button"
+        onClick={handleExport}
+        disabled={exporting}
+      >
+        {texts.downloadPng}
+      </button>
+      <DeckNavigationAnnouncer text={nav.announcerText} />
+    </section>
+  );
+}
+
+function App() {
+  const [status, setStatus] = useState<Status>("idle");
+  const [progress, setProgress] = useState<ProgressState | null>(null);
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
+  const [selectedChat, setSelectedChat] = useState(0);
+  const [pending, setPending] = useState<PendingParse | null>(null);
+  const workerRef = useRef<Worker | null>(null);
+  const pendingFileRef = useRef<File | null>(null);
+  const exportModeRef = useRef<"single" | "full">("single");
 
   useEffect(() => {
-    if (!deck) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowLeft") {
-        setSlideIndex((index) => Math.max(0, index - 1));
-      } else if (event.key === "ArrowRight") {
-        setSlideIndex((index) => Math.min(deck.segments.length - 1, index + 1));
-      }
+    void ensureFontsLoaded();
+    return () => {
+      workerRef.current?.terminate();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [deck]);
+  }, []);
 
   function startParse(file: File, chatIndex?: number) {
     workerRef.current?.terminate();
     setStatus("parsing");
     setProgress(null);
     setDeck(null);
-    setSlideIndex(0);
     setError(null);
     setChats(null);
     setPending(null);
@@ -220,27 +321,8 @@ function App() {
       pending.analysis,
     );
     setDeck(applyVerifiedSettings(built.deck, settings));
-    setSlideIndex(0);
     setPending(null);
     setStatus("ready");
-  }
-
-  async function handleExport() {
-    if (!slide || exporting) return;
-    setExporting(true);
-    setError(null);
-    try {
-      await ensureFontsLoaded();
-      const blob = await slideToPng(slide);
-      downloadBlob(
-        blob,
-        `wrapped-${String(slideIndex + 1).padStart(2, "0")}.png`,
-      );
-    } catch {
-      setError(texts.downloadFailed);
-    } finally {
-      setExporting(false);
-    }
   }
 
   const percent =
@@ -334,52 +416,7 @@ function App() {
         </section>
       )}
 
-      {slide && deck && (
-        <section class="stage">
-          <div class="deck-nav">
-            <button
-              type="button"
-              aria-label={deckViewerTexts.previous}
-              disabled={slideIndex === 0}
-              onClick={() => setSlideIndex((index) => Math.max(0, index - 1))}
-            >
-              ←
-            </button>
-            <span class="deck-counter">
-              {slideIndex + 1} / {deck.segments.length}
-            </span>
-            <button
-              type="button"
-              aria-label={deckViewerTexts.next}
-              disabled={slideIndex >= deck.segments.length - 1}
-              onClick={() =>
-                setSlideIndex((index) =>
-                  Math.min(deck.segments.length - 1, index + 1),
-                )
-              }
-            >
-              →
-            </button>
-          </div>
-          <div class="canvas-frame">
-            <canvas
-              ref={canvasRef}
-              width={CANONICAL_WIDTH}
-              height={CANONICAL_HEIGHT}
-              aria-label={texts.a11y.slideCanvas}
-            />
-          </div>
-          <p class="sr-only">{slideToText(slide)}</p>
-          <button
-            class="primary"
-            type="button"
-            onClick={handleExport}
-            disabled={exporting}
-          >
-            {texts.downloadPng}
-          </button>
-        </section>
-      )}
+      {status === "ready" && deck !== null && <DeckPlayer deck={deck} />}
     </main>
   );
 }

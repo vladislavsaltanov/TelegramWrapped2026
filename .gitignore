@@ -1,0 +1,54 @@
+# Реальные переписки: никогда в git
+ChatExport_*/
+DataExport_*/
+result*.json
+messages*.html
+/private/
+*.ogg
+# синтетика разрешена
+!/fixtures/synthetic/**
+
+# Секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+flags.json
+*.pem
+*.key
+
+# Зависимости и сборка
+node_modules/
+.pnpm-store/
+dist/
+build/
+*.tsbuildinfo
+.venv/
+__pycache__/
+*.py[cod]
+
+# Базы, логи
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.log
+logs/
+
+# Модели и данные OCR (скачиваются с проверкой SHA-256)
+*.onnx
+*.traineddata
+*.traineddata.gz
+/models/
+
+# Тесты (эталонные снимки в git остаются)
+coverage/
+playwright-report/
+test-results/
+.pytest_cache/
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

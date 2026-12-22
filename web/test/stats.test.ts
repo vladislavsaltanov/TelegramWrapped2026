@@ -30,7 +30,14 @@ interface SyntheticOptions {
 
 let syntheticId = 1;
 
-function ts(year: number, month: number, day: number, hour = 0, min = 0, sec = 0): number {
+function ts(
+  year: number,
+  month: number,
+  day: number,
+  hour = 0,
+  min = 0,
+  sec = 0,
+): number {
   return Date.UTC(year, month - 1, day, hour, min, sec) / 1000;
 }
 
@@ -66,10 +73,9 @@ function rawMessages(fixture: {
 
 describe("yearly aggregates", () => {
   it("builds group fixture aggregates and keeps yearly sums consistent", async () => {
-    const summary = await parseTelegramChunks(
-      [JSON.stringify(groupFixture)],
-      { tz: "UTC" },
-    );
+    const summary = await parseTelegramChunks([JSON.stringify(groupFixture)], {
+      tz: "UTC",
+    });
     const aggregates = summary.aggregates;
     const messages = rawMessages(groupFixture).filter(
       (message) => message.type === "message",
@@ -96,9 +102,9 @@ describe("yearly aggregates", () => {
     expect(
       Object.values(year.byDay).reduce((sum, value) => sum + value, 0),
     ).toBe(year.msgCount);
-    expect(Object.keys(year.byDay).every((key) => /^\d{2}-\d{2}$/.test(key))).toBe(
-      true,
-    );
+    expect(
+      Object.keys(year.byDay).every((key) => /^\d{2}-\d{2}$/.test(key)),
+    ).toBe(true);
     for (const participant of summary.participants) {
       expect(year.participants[participant.id]?.msgCount).toBe(
         participant.msgCount,
@@ -122,21 +128,22 @@ describe("yearly aggregates", () => {
     for (let i = 1; i < year.topWords.length; i += 1) {
       const previous = year.topWords[i - 1];
       const current = year.topWords[i];
-      if (previous && current) expect(previous.c).toBeGreaterThanOrEqual(current.c);
+      if (previous && current)
+        expect(previous.c).toBeGreaterThanOrEqual(current.c);
     }
     expect(year.topEmoji.length).toBeGreaterThan(0);
     for (let i = 1; i < year.topEmoji.length; i += 1) {
       const previous = year.topEmoji[i - 1];
       const current = year.topEmoji[i];
-      if (previous && current) expect(previous.c).toBeGreaterThanOrEqual(current.c);
+      if (previous && current)
+        expect(previous.c).toBeGreaterThanOrEqual(current.c);
     }
   });
 
   it("builds the same aggregates from streamed messages as the parser for DM", async () => {
-    const summary = await parseTelegramChunks(
-      [JSON.stringify(dmFixture)],
-      { tz: "UTC" },
-    );
+    const summary = await parseTelegramChunks([JSON.stringify(dmFixture)], {
+      tz: "UTC",
+    });
     const expected = buildAggregates(rawMessages(dmFixture), {
       tz: "UTC",
       chatKind: "dm",
@@ -178,7 +185,8 @@ describe("yearly aggregates", () => {
       ts(2026, 3, 29, 1, 0, 0), // 03:00:00 CEST
       ts(2026, 3, 29, 1, 30, 0), // 03:30:00 CEST
     ];
-    for (const seconds of timestamps) aggregator.addMessage(syntheticMessage(seconds));
+    for (const seconds of timestamps)
+      aggregator.addMessage(syntheticMessage(seconds));
     const aggregates = aggregator.finish("group");
     const year = aggregates.years["2026"];
     if (!year) throw new Error("2026 aggregate missing");
@@ -354,7 +362,12 @@ describe("yearly aggregates", () => {
     ]);
 
     const manyWords: Array<Record<string, unknown>> = [];
-    const vocabulary = Array.from({ length: 60 }, (_, i) => `word${String(i).padStart(2, "0")}`);
+    const letters = "абвгдежзийклмнопрстуфхцчшщъыьэюя";
+    const vocabulary = Array.from(
+      { length: 60 },
+      (_, i) =>
+        `слово${letters[i % letters.length] ?? ""}${letters[Math.floor(i / letters.length) % letters.length] ?? ""}`,
+    );
     for (let i = 0; i < 5; i += 1) {
       manyWords.push(
         syntheticMessage(ts(2026, 2, i + 1, 12), {
@@ -370,13 +383,7 @@ describe("yearly aggregates", () => {
   });
 
   it("counts grapheme emoji via Extended_Pictographic and reads text arrays", () => {
-    const texts = [
-      "🔥 👨‍👩‍👧‍👦 👍🏽 ❤️",
-      "🔥 😂",
-      "🔥 😂",
-      "🔥 😂",
-      "🔥 😂",
-    ];
+    const texts = ["🔥 👨‍👩‍👧‍👦 👍🏽 ❤️", "🔥 😂", "🔥 😂", "🔥 😂", "🔥 😂"];
     const messages = texts.map((text, index) =>
       syntheticMessage(ts(2026, 1, index + 1, 12), {
         text: [
@@ -409,9 +416,7 @@ describe("yearly aggregates", () => {
       { e: "🔥", c: 5 },
       { e: "😂", c: 4 },
     ]);
-    const counts = Object.fromEntries(
-      year.topEmoji.map(({ e, c }) => [e, c]),
-    );
+    const counts = Object.fromEntries(year.topEmoji.map(({ e, c }) => [e, c]));
     expect(counts["👨‍👩‍👧‍👦"]).toBe(1);
     expect(counts["👍🏽"]).toBe(1);
     expect(counts["❤️"]).toBe(1);
@@ -424,7 +429,11 @@ describe("yearly aggregates", () => {
     );
     expect(summary.msgCount).toBe(120);
     expect(summary.aggregates.years["2026"]?.msgCount).toBe(120);
-    expect(summary.aggregates.years["2026"]?.topWords.length).toBeGreaterThan(0);
-    expect(summary.aggregates.years["2026"]?.topEmoji.length).toBeGreaterThan(0);
+    expect(summary.aggregates.years["2026"]?.topWords.length).toBeGreaterThan(
+      0,
+    );
+    expect(summary.aggregates.years["2026"]?.topEmoji.length).toBeGreaterThan(
+      0,
+    );
   });
 });

@@ -15,6 +15,5 @@ export {
   extractTextSegments,
   extractWordText,
   type TextSegment,
-  tokenizeWords,
 } from "./text.ts";
 export { LocalTimeBucketer, type LocalTimeParts } from "./time.ts";

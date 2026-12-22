@@ -6,19 +6,30 @@ import {
   type WordCount,
   type YearAggregates,
 } from "@tgwrapped/contracts";
+import { normalizeWord, tokenizeWords } from "../text/index.ts";
 import {
   isRecord,
   parseMessageId,
   parseUnixSeconds,
   resolveAuthorId,
 } from "./message.ts";
-import {
-  extractEmoji,
-  extractMessageText,
-  extractWordText,
-  tokenizeWords,
-} from "./text.ts";
+import { extractEmoji, extractMessageText, extractWordText } from "./text.ts";
 import { LocalTimeBucketer } from "./time.ts";
+
+const NUMERIC_RE = /^\p{N}+$/u;
+
+function topWordTokens(text: string): string[] {
+  const tokens: string[] = [];
+  for (const raw of tokenizeWords(text)) {
+    const word = normalizeWord(raw);
+    if ([...word].length < thresholds.text.minTopWordLength) continue;
+    if (thresholds.text.excludeNumericFromTops && NUMERIC_RE.test(word)) {
+      continue;
+    }
+    tokens.push(word);
+  }
+  return tokens;
+}
 
 interface YearAccumulator {
   msgCount: number;
@@ -107,9 +118,7 @@ function maxStreakDays(byDay: Map<string, number>, year: number): number {
   return best;
 }
 
-function sortedRecord<T>(
-  entries: Iterable<[string, T]>,
-): Record<string, T> {
+function sortedRecord<T>(entries: Iterable<[string, T]>): Record<string, T> {
   const sorted = [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return Object.fromEntries(sorted);
 }
@@ -157,12 +166,7 @@ export class MessageAggregator {
     for (const emoji of extractEmoji(extractMessageText(value))) {
       increment(year.topEmoji, emoji);
     }
-    const wordText = extractWordText(value);
-    for (const token of tokenizeWords(
-      wordText,
-      thresholds.text.minTopWordLength,
-      thresholds.text.excludeNumericFromTops,
-    )) {
+    for (const token of topWordTokens(extractWordText(value))) {
       increment(year.topWords, token);
     }
 

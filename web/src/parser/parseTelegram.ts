@@ -1,5 +1,6 @@
 import { JSONParser } from "@streamparser/json";
 import type { Aggregates, ChatKind } from "@tgwrapped/contracts";
+import type { MessageRecord } from "../shared/pipeline.ts";
 import { MessageAggregator } from "../stats/aggregates.ts";
 import {
   isRecord,
@@ -7,6 +8,7 @@ import {
   resolveAuthorId,
 } from "../stats/message.ts";
 import { LocalTimeBucketer } from "../stats/time.ts";
+import { toMessageRecord } from "./record.ts";
 
 export interface TelegramChatSummary {
   chat: {
@@ -24,8 +26,13 @@ export interface TelegramChatSummary {
   lastMessageDay: string | null;
   participants: Array<{ id: string; name: string | null; msgCount: number }>;
   meId: string | null;
-  aggregates: Aggregates;
+  /** Present on parser output; optional to keep hand-built summaries compatible. */
+  aggregates?: Aggregates;
 }
+
+export type ParsedChatSummary = TelegramChatSummary & {
+  aggregates: Aggregates;
+};
 
 export interface TelegramChatInfo {
   index: number;
@@ -48,6 +55,8 @@ export interface ParseOptions {
   tz?: string;
   /** Required for full-account exports: index in chats.list. No default. */
   chatIndex?: number;
+  /** Optional streaming hook for every emitted msg_ok record. */
+  onMessageRecord?: (record: MessageRecord) => void;
 }
 
 interface ChatMeta {
@@ -100,6 +109,9 @@ export class TelegramStreamParser {
   private parser: JSONParser;
   private readonly tz: string;
   private readonly chatIndex: number | undefined;
+  private readonly onMessageRecord:
+    | ((record: MessageRecord) => void)
+    | undefined;
   private readonly time: LocalTimeBucketer;
   private readonly aggregator: MessageAggregator;
   private readonly rootMeta: ChatMeta = { id: null, name: null, type: null };
@@ -120,6 +132,7 @@ export class TelegramStreamParser {
   constructor(options: ParseOptions = {}) {
     this.tz = resolveTimeZone(options.tz);
     this.chatIndex = options.chatIndex;
+    this.onMessageRecord = options.onMessageRecord;
     this.time = new LocalTimeBucketer(this.tz);
     this.aggregator = new MessageAggregator(this.tz);
     this.parser = this.createParser();
@@ -148,7 +161,7 @@ export class TelegramStreamParser {
     this.parser = this.createParser();
   }
 
-  end(): TelegramChatSummary {
+  end(): ParsedChatSummary {
     if (!this.parser.isEnded) {
       this.parser.end();
     }
@@ -221,7 +234,6 @@ export class TelegramStreamParser {
 
   private addMessage(value: unknown): void {
     if (!isRecord(value) || value.type !== "message") return;
-    this.aggregator.addMessage(value);
     this.msgCount += 1;
 
     const fromName = typeof value.from === "string" ? value.from : null;
@@ -238,6 +250,11 @@ export class TelegramStreamParser {
     if (seconds === null) return;
 
     const day = this.dayKey(seconds);
+    this.aggregator.addMessage(value);
+    if (this.onMessageRecord) {
+      const record = toMessageRecord(value, day);
+      if (record) this.onMessageRecord(record);
+    }
     this.activeDays.add(day);
     if (this.firstMs === null || seconds < this.firstMs) {
       this.firstMs = seconds;
@@ -265,7 +282,7 @@ export class TelegramStreamParser {
       .sort((a, b) => a.index - b.index);
   }
 
-  private summary(): TelegramChatSummary {
+  private summary(): ParsedChatSummary {
     const hasRootMeta =
       this.rootMeta.id !== null ||
       this.rootMeta.name !== null ||
@@ -320,8 +337,9 @@ export class TelegramStreamParser {
   }
 }
 
-type ParserChunk = string | Uint8Array;
-type ParserChunkStream = Iterable<ParserChunk> | AsyncIterable<ParserChunk>;
+export type ParserChunk = string | Uint8Array;
+export type ParserChunkStream =
+  Iterable<ParserChunk> | AsyncIterable<ParserChunk>;
 
 async function feedChunks(
   parser: TelegramStreamParser,
@@ -341,7 +359,7 @@ async function feedChunks(
 export async function parseTelegramChunks(
   chunks: ParserChunkStream,
   options: ParseOptions = {},
-): Promise<TelegramChatSummary> {
+): Promise<ParsedChatSummary> {
   const parser = new TelegramStreamParser(options);
   await feedChunks(parser, chunks);
   return parser.end();
@@ -350,7 +368,7 @@ export async function parseTelegramChunks(
 export async function parseTelegramSplitChunks(
   parts: Iterable<ParserChunkStream> | AsyncIterable<ParserChunkStream>,
   options: ParseOptions = {},
-): Promise<TelegramChatSummary> {
+): Promise<ParsedChatSummary> {
   const parser = new TelegramStreamParser(options);
   let partIndex = 0;
   const feedPart = async (part: ParserChunkStream): Promise<void> => {

@@ -12,8 +12,6 @@ const EXCLUDED_WORD_ENTITY_TYPES = new Set([
   "email",
 ]);
 
-const WORD_RE = /[\p{L}\p{N}]+/gu;
-const NUMERIC_RE = /^\p{N}+$/u;
 const EMBEDDED_PICTOGRAPHIC_RE = /\p{Extended_Pictographic}/u;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -63,22 +61,6 @@ export function extractWordText(message: Record<string, unknown>): string {
     text += segment.text;
   }
   return text;
-}
-
-export function tokenizeWords(
-  text: string,
-  minLength: number,
-  excludeNumeric: boolean,
-): string[] {
-  const normalized = text.toLowerCase().replaceAll("ё", "е");
-  const tokens: string[] = [];
-  for (const match of normalized.matchAll(WORD_RE)) {
-    const token = match[0];
-    if ([...token].length < minLength) continue;
-    if (excludeNumeric && NUMERIC_RE.test(token)) continue;
-    tokens.push(token);
-  }
-  return tokens;
 }
 
 export function extractEmoji(text: string): string[] {

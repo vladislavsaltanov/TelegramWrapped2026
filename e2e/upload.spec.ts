@@ -208,6 +208,37 @@ test("background canvas is mounted behind the deck", async ({ page }) => {
   expect(info.cssBackground.length).toBeGreaterThan(0);
 });
 
+test("demo landing shows instructions and opens the synthetic demo deck", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Как экспортировать чат" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Экспорт чата в 3 шага" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Назад" }).click();
+  await page.getByRole("button", { name: "Смотреть демо" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await expect(page.locator(".canvas-frame canvas")).toBeVisible();
+  await expect(page.locator(".stage > p.sr-only")).not.toContainText(
+    "заглушка",
+  );
+  await page.getByRole("button", { name: "Следующий слайд" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
+});
+
+test("phone view shows the open-on-computer screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Открой на компьютере" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Сделать свой" }).click();
+  await expect(page.locator('input[type="file"]')).toBeVisible();
+});
+
 test("asks to choose a chat before parsing a full-account export", async ({
   page,
 }) => {

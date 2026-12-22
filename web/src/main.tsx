@@ -7,6 +7,7 @@ import {
   prefersReducedMotion,
 } from "./background/index.ts";
 import { buildDeck } from "./deck/buildDeck.ts";
+import { buildDemoDeck } from "./demo/index.ts";
 import type {
   ParsedChatSummary,
   TelegramChatInfo,
@@ -21,6 +22,11 @@ import {
   slideToText,
 } from "./render/renderSlide.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
+import {
+  DemoLanding,
+  ExportSteps,
+  PhoneOpenOnComputer,
+} from "./ui/demo/index.ts";
 import {
   carouselProps,
   DeckNavigationAnnouncer,
@@ -261,6 +267,13 @@ function DeckPlayer({ deck }: { deck: Deck }) {
 
 function App() {
   const [status, setStatus] = useState<Status>("idle");
+  const [demoScreen, setDemoScreen] = useState<
+    "landing" | "instructions" | "phone"
+  >(() =>
+    typeof window !== "undefined" && window.innerWidth <= 640
+      ? "phone"
+      : "landing",
+  );
   const [progress, setProgress] = useState<ProgressState | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -270,6 +283,7 @@ function App() {
   const workerRef = useRef<Worker | null>(null);
   const pendingFileRef = useRef<File | null>(null);
   const exportModeRef = useRef<"single" | "full">("single");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void ensureFontsLoaded();
@@ -371,6 +385,18 @@ function App() {
     setStatus("ready");
   }
 
+  function handleWatchDemo() {
+    setDeck(buildDemoDeck());
+    setPending(null);
+    setStatus("ready");
+  }
+
+  function handleMakeOwn() {
+    setDemoScreen("landing");
+    fileInputRef.current?.focus();
+    fileInputRef.current?.scrollIntoView({ block: "center" });
+  }
+
   const percent =
     progress === null
       ? 0
@@ -383,14 +409,38 @@ function App() {
 
   return (
     <main class="shell">
-      <header class="header">
-        <h1>{texts.appTitle}</h1>
-      </header>
+      {status !== "idle" && (
+        <header class="header">
+          <h1>{texts.appTitle}</h1>
+        </header>
+      )}
+
+      {status === "idle" && demoScreen === "landing" && (
+        <DemoLanding
+          onWatchDemo={handleWatchDemo}
+          onMakeOwn={handleMakeOwn}
+          onShowInstructions={() => setDemoScreen("instructions")}
+        />
+      )}
+      {status === "idle" && demoScreen === "instructions" && (
+        <ExportSteps
+          onBack={() => setDemoScreen("landing")}
+          onMakeOwn={handleMakeOwn}
+        />
+      )}
+      {status === "idle" && demoScreen === "phone" && (
+        <PhoneOpenOnComputer
+          shareUrl={typeof window === "undefined" ? "" : window.location.href}
+          onMakeOwn={handleMakeOwn}
+          onBack={() => setDemoScreen("landing")}
+        />
+      )}
 
       <section class="upload">
         <label class="upload-label">
           <span>{texts.uploadLabel}</span>
           <input
+            ref={fileInputRef}
             type="file"
             accept=".json,application/json"
             onChange={handleFile}

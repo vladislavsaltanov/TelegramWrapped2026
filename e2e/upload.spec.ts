@@ -38,7 +38,7 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
   await confirmVerify(page, { selectMe: true });
 
-  const canvas = page.locator(".canvas-frame canvas");
+  const canvas = page.locator(".deck-slide");
   await expect(canvas).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".stage > p.sr-only")).toContainText(
     "С чего начался год",
@@ -53,28 +53,8 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
   });
   expect(fontLoaded).toBe(true);
 
-  const pixels = await canvas.evaluate((element) => {
-    const target = element as HTMLCanvasElement;
-    const context = target.getContext("2d");
-    if (!context) return null;
-    const data = context.getImageData(0, 0, target.width, target.height).data;
-    const step = 4 * 997;
-    let sampled = 0;
-    let bright = 0;
-    for (let index = 0; index < data.length; index += step) {
-      sampled += 1;
-      if (
-        (data[index] ?? 0) + (data[index + 1] ?? 0) + (data[index + 2] ?? 0) >
-        600
-      ) {
-        bright += 1;
-      }
-    }
-    return { width: target.width, height: target.height, sampled, bright };
-  });
-  expect(pixels?.width).toBe(1080);
-  expect(pixels?.height).toBe(1920);
-  expect(pixels?.bright).toBeGreaterThan(20);
+  await expect(canvas).toContainText("сообщений");
+  await expect(canvas).toContainText("активных дней");
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Скачать PNG" }).click();
@@ -210,7 +190,7 @@ test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  await expect(page.locator(".canvas-frame canvas")).toBeVisible({
+  await expect(page.locator(".deck-slide")).toBeVisible({
     timeout: 15_000,
   });
 
@@ -428,7 +408,7 @@ test("demo landing shows instructions and opens the synthetic demo deck", async 
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  await expect(page.locator(".canvas-frame canvas")).toBeVisible();
+  await expect(page.locator(".deck-slide")).toBeVisible();
   await expect(page.locator(".stage > p.sr-only")).not.toContainText(
     "заглушка",
   );
@@ -481,17 +461,21 @@ test("share link creates a link and deletes it by token", async ({ page }) => {
   expect(deleted).toBe(true);
 });
 
-test("phone view shows the open-on-computer screen and can watch the demo", async ({
+test("phone start screen opens the phone helper and can watch the demo", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(
+    page.getByRole("heading", { name: "Telegram Wrapped 2026" }),
+  ).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toBeVisible();
+  await page.getByRole("button", { name: "Открыть на телефоне" }).click();
+  await expect(
     page.getByRole("heading", { name: "Открой на компьютере" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Сделать свой" }).click();
   await expect(page.locator('input[type="file"]')).toBeVisible();
-  await page.goto("/");
   await page.getByRole("button", { name: "Смотреть демо" }).click();
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
@@ -520,7 +504,7 @@ test("restore prompt continues and deletes an unfinished review", async ({
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  await expect(page.locator(".canvas-frame canvas")).toBeVisible();
+  await expect(page.locator(".deck-slide")).toBeVisible();
 
   await page.reload();
   await expect(
@@ -556,11 +540,13 @@ test("asks to choose a chat before parsing a full-account export", async ({
   await expect(
     page.getByText("Найдено несколько чатов. Выберите один:"),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator(".deck-slide")).toHaveCount(0);
+  await expect(page.locator(".flow-shell--processing")).toBeVisible();
+  await expect(page.locator(".light-tunnel-canvas")).toBeVisible();
 
   await page.getByRole("button", { name: "Разобрать выбранный чат" }).click();
   await confirmVerify(page);
-  await expect(page.locator(".canvas-frame canvas")).toBeVisible({
+  await expect(page.locator(".deck-slide")).toBeVisible({
     timeout: 15_000,
   });
   await expect(page.locator(".stage > p.sr-only")).toContainText("сообщений");

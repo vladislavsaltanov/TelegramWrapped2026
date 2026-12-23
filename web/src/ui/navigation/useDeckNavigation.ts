@@ -143,9 +143,15 @@ export function useDeckNavigation(
   }, [state.mode]);
 
   const running = isAutoplayRunning(state);
+  const riddleWaiting =
+    state.mode === "autoplay" &&
+    state.autoplayEnabled &&
+    !state.paused &&
+    !state.finished &&
+    state.riddlePhase === "hidden";
   const tickMs = Math.max(16, options.tickMs ?? DEFAULT_TICK_MS);
   useEffect(() => {
-    if (!running) return;
+    if (!running && !riddleWaiting) return;
     let last = clockRef.current();
     const timer = setInterval(() => {
       const current = clockRef.current();
@@ -154,7 +160,7 @@ export function useDeckNavigation(
       if (delta > 0) dispatch({ type: "tick", deltaMs: delta });
     }, tickMs);
     return () => clearInterval(timer);
-  }, [running, tickMs]);
+  }, [running, riddleWaiting, tickMs]);
 
   const gestureRef = useRef<{
     start: PointerSample;

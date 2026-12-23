@@ -23,6 +23,7 @@ export {
 } from "./api.ts";
 export {
   createSoundtrackController,
+  DEFAULT_VOLUME,
   type SoundtrackAudio,
   type SoundtrackAudioErrorListener,
   type SoundtrackController,
@@ -31,6 +32,8 @@ export {
   type SoundtrackSetSegmentOptions,
   type SoundtrackSnapshot,
   type SoundtrackState,
+  type SoundtrackStorage,
+  VOLUME_STORAGE_KEY,
 } from "./controller.ts";
 export {
   DEFAULT_MUSIC_FILE,

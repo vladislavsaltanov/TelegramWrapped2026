@@ -110,6 +110,7 @@ function snapshot(
     currentTrack: first,
     progress: 0.42,
     muted: false,
+    volume: 0.8,
     paused: false,
     ready: true,
     error: null,

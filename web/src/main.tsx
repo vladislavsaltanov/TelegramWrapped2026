@@ -1,36 +1,16 @@
-import type { Deck, DeckSlide } from "@tgwrapped/contracts";
+import type { Deck } from "@tgwrapped/contracts";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import {
-  type BackgroundRenderer,
-  deckBackgroundSource,
-  deckMusicSeed,
-  initBackground,
-  prefersReducedMotion,
-} from "./background/index.ts";
+import { deckMusicSeed } from "./background/index.ts";
 import { type BuildDeckOptions, buildDeck } from "./deck/buildDeck.ts";
 import { buildDemoDeck } from "./demo/index.ts";
-import { copyText } from "./demo/phoneHelper.ts";
 import { LinkViewer } from "./link/index.ts";
 import type {
   ParsedChatSummary,
   TelegramChatInfo,
 } from "./parser/parseTelegram.ts";
 import type { ParseResponse } from "./parser/protocol.ts";
-import { downloadBlob, slideToPng } from "./render/exportPng.ts";
 import { ensureFontsLoaded } from "./render/fonts.ts";
-import {
-  CANONICAL_HEIGHT,
-  CANONICAL_WIDTH,
-  renderSlide,
-  slideToText,
-} from "./render/renderSlide.ts";
-import {
-  type CreatedLink,
-  createLink,
-  deleteLink,
-  LinkClientError,
-} from "./share/linkClient.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
 import {
   createSoundtrackController,
@@ -50,21 +30,15 @@ import {
   scrubStatsCheckpointForHideNames,
   scrubVerifySettingsForHideNames,
 } from "./state/scrub.ts";
-import {
-  DemoLanding,
-  ExportSteps,
-  PhoneOpenOnComputer,
-} from "./ui/demo/index.ts";
-import {
-  carouselProps,
-  DeckNavigationAnnouncer,
-  navigationTexts,
-  pauseButtonLabel,
-  slideProps,
-  useDeckNavigation,
-} from "./ui/navigation/index.ts";
+import { DeckPlayer } from "./ui/deck/DeckPlayer.tsx";
+import { ExportSteps, PhoneOpenOnComputer } from "./ui/demo/index.ts";
 import { RestorePrompt } from "./ui/restore/index.ts";
-import { NowPlayingChip, TrackPicker } from "./ui/soundtrack/index.ts";
+import { TrackPicker } from "./ui/soundtrack/index.ts";
+import {
+  FlowShell,
+  ProcessingScreen,
+  StartScreen,
+} from "./ui/start/StartScreen.tsx";
 import { texts } from "./ui/texts.ts";
 import {
   createVerifyState,
@@ -151,335 +125,11 @@ function summaryFromRestore(session: RestoreSession): ParsedChatSummary | null {
   };
 }
 
-function DeckPlayer({
-  deck,
-  controller,
-  soundtrack,
-}: {
-  deck: Deck;
-  controller: SoundtrackController | null;
-  soundtrack: SoundtrackSnapshot;
-}) {
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const [createdLink, setCreatedLink] = useState<CreatedLink | null>(null);
-  const [shareStatus, setShareStatus] = useState<
-    "idle" | "creating" | "created" | "deleting" | "deleted" | "error"
-  >("idle");
-  const [shareError, setShareError] = useState<string | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const backgroundRef = useRef<HTMLCanvasElement>(null);
-  const backgroundRendererRef = useRef<BackgroundRenderer | null>(null);
-  const riddleIndices = deck.segments
-    .map((segment, index) =>
-      segment.slides.some((item) => item.kind === "riddle") ? index : -1,
-    )
-    .filter((index) => index >= 0);
-  const reducedMotion =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const nav = useDeckNavigation({
-    count: deck.segments.length,
-    riddleIndices,
-    segmentDurationMs: 30_000,
-    riddleRevealMs: 15_000,
-    reducedMotion,
-    getSlideTitle: (index) => deck.segments[index]?.slides[0]?.title ?? null,
-  });
-  const index = nav.state.index;
-  const slide: DeckSlide | null = deck.segments[index]?.slides[0] ?? null;
-  const riddleRevealed = nav.state.riddlePhase === "revealed";
-
-  useEffect(() => {
-    const canvas = backgroundRef.current;
-    if (!canvas || typeof window === "undefined") return;
-    const renderer = initBackground(canvas, {
-      source: deckBackgroundSource(deck),
-      width: window.innerWidth,
-      height: window.innerHeight,
-      dpr: window.devicePixelRatio,
-      reducedMotion: prefersReducedMotion(),
-    });
-    backgroundRendererRef.current = renderer;
-    canvas.style.background = renderer.getCssGradient();
-    const onResize = () => {
-      renderer.resize(
-        window.innerWidth,
-        window.innerHeight,
-        window.devicePixelRatio,
-      );
-    };
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.removeEventListener("resize", onResize);
-      backgroundRendererRef.current = null;
-      renderer.dispose();
-    };
-  }, [deck]);
-
-  useEffect(() => {
-    const renderer = backgroundRendererRef.current;
-    if (!renderer) return;
-    if (nav.frozen) renderer.pause();
-    else renderer.resume();
-  }, [nav.frozen]);
-
-  useEffect(() => {
-    controller?.setSegment(index);
-  }, [controller, index]);
-
-  useEffect(() => {
-    if (!controller) return;
-    if (nav.frozen) controller.pause();
-    else controller.resume();
-  }, [controller, nav.frozen]);
-
-  useEffect(() => {
-    if (!slide) return;
-    let cancelled = false;
-    void ensureFontsLoaded().then(() => {
-      if (cancelled) return;
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      renderSlide(
-        ctx,
-        slide,
-        { width: CANONICAL_WIDTH, height: CANONICAL_HEIGHT },
-        slide.kind === "riddle" && !riddleRevealed
-          ? 0
-          : slide.kind === "riddle"
-            ? 1
-            : 0,
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [slide, riddleRevealed]);
-
-  async function handleExport() {
-    if (!slide || exporting) return;
-    setExporting(true);
-    setExportError(null);
-    try {
-      await ensureFontsLoaded();
-      const blob = await slideToPng(slide);
-      downloadBlob(blob, `wrapped-${String(index + 1).padStart(2, "0")}.png`);
-    } catch {
-      setExportError(texts.downloadFailed);
-    } finally {
-      setExporting(false);
-    }
-  }
-
-  async function handleShare() {
-    if (shareStatus === "creating" || shareStatus === "deleting") return;
-    setShareStatus("creating");
-    setShareError(null);
-    setLinkCopied(false);
-    try {
-      const created = await createLink(deck);
-      setCreatedLink(created);
-      setShareStatus("created");
-    } catch (caught) {
-      setShareStatus("error");
-      setShareError(
-        caught instanceof LinkClientError && caught.code === "unavailable"
-          ? texts.share.unavailable
-          : texts.share.error,
-      );
-    }
-  }
-
-  async function handleCopyLink() {
-    if (!createdLink) return;
-    setLinkCopied(await copyText(createdLink.url));
-  }
-
-  async function handleDeleteLink() {
-    if (!createdLink || shareStatus === "deleting") return;
-    setShareStatus("deleting");
-    setShareError(null);
-    try {
-      await deleteLink(createdLink.id, createdLink.deleteToken);
-      setCreatedLink(null);
-      setShareStatus("deleted");
-    } catch (caught) {
-      if (caught instanceof LinkClientError && caught.code === "not_found") {
-        setCreatedLink(null);
-        setShareStatus("deleted");
-        return;
-      }
-      setShareStatus("created");
-      setShareError(texts.share.error);
-    }
-  }
-
-  return (
-    <section class="stage" {...carouselProps()}>
-      <canvas ref={backgroundRef} class="background-canvas" />
-      <div class="deck-nav">
-        <button
-          type="button"
-          aria-label={navigationTexts.previous}
-          disabled={!nav.canPrev}
-          onClick={nav.prev}
-        >
-          ←
-        </button>
-        <span class="deck-counter">
-          {index + 1} / {deck.segments.length}
-        </span>
-        <button
-          type="button"
-          aria-label={navigationTexts.next}
-          disabled={!nav.canNext}
-          onClick={nav.next}
-        >
-          →
-        </button>
-        <button
-          class="deck-pause"
-          type="button"
-          aria-label={pauseButtonLabel(nav.state)}
-          onClick={() => {
-            const willPause = !nav.frozen;
-            nav.togglePause();
-            if (!controller) return;
-            if (willPause) controller.pause();
-            else controller.resume();
-          }}
-        >
-          {nav.state.paused ? "▶" : "⏸"}
-        </button>
-      </div>
-      <div
-        class="deck-surface"
-        onPointerDown={nav.handlers.onPointerDown}
-        onPointerUp={nav.handlers.onPointerUp}
-        onPointerCancel={nav.handlers.onPointerCancel}
-        onWheel={nav.handlers.onWheel}
-      >
-        <div
-          class="canvas-frame"
-          {...slideProps(index, deck.segments.length, slide?.title ?? null)}
-        >
-          <canvas
-            ref={canvasRef}
-            width={CANONICAL_WIDTH}
-            height={CANONICAL_HEIGHT}
-            aria-label={texts.a11y.slideCanvas}
-          />
-        </div>
-      </div>
-      <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
-      {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
-        <NowPlayingChip
-          snapshot={soundtrack}
-          onTogglePause={() => {
-            if (!controller) return;
-            const snapshot = controller.getSnapshot();
-            if (snapshot.state === "paused") {
-              controller.resume();
-              nav.setPaused(false);
-            } else {
-              controller.pause();
-              nav.setPaused(true);
-            }
-          }}
-          onNext={() => {
-            controller?.next();
-            nav.next();
-          }}
-          onToggleMute={() => controller?.toggleMute()}
-        />
-      )}
-      {exportError !== null && (
-        <p class="error" role="alert">
-          {exportError}
-        </p>
-      )}
-      <button
-        class="primary"
-        type="button"
-        onClick={handleExport}
-        disabled={exporting}
-      >
-        {texts.downloadPng}
-      </button>
-      {soundtrack.configLoaded && soundtrack.config.links && (
-        <section class="share-panel" aria-label={texts.share.button}>
-          <button
-            class="primary"
-            type="button"
-            onClick={() => {
-              void handleShare();
-            }}
-            disabled={shareStatus === "creating" || shareStatus === "deleting"}
-          >
-            {shareStatus === "creating"
-              ? texts.share.creating
-              : texts.share.button}
-          </button>
-          {shareStatus === "created" && createdLink && (
-            <>
-              <p class="hint">{texts.share.created}</p>
-              <p class="share-url">{createdLink.url}</p>
-              <div class="share-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleCopyLink();
-                  }}
-                >
-                  {linkCopied ? texts.share.copied : texts.share.copy}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleDeleteLink();
-                  }}
-                >
-                  {texts.share.delete}
-                </button>
-              </div>
-            </>
-          )}
-          {shareStatus === "deleting" && (
-            <p class="hint" role="status">
-              {texts.share.deleting}
-            </p>
-          )}
-          {shareStatus === "deleted" && (
-            <p class="hint" role="status">
-              {texts.share.deleted}
-            </p>
-          )}
-          {shareError !== null && (
-            <p class="error" role="alert">
-              {shareError}
-            </p>
-          )}
-        </section>
-      )}
-      <DeckNavigationAnnouncer text={nav.announcerText} />
-    </section>
-  );
-}
-
 function App() {
   const [status, setStatus] = useState<Status>("idle");
   const [demoScreen, setDemoScreen] = useState<
     "landing" | "instructions" | "phone"
-  >(() =>
-    typeof window !== "undefined" && window.innerWidth <= 640
-      ? "phone"
-      : "landing",
-  );
+  >("landing");
   const [progress, setProgress] = useState<ProgressState | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -743,10 +393,7 @@ function App() {
     });
   }
 
-  function handleFile(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
+  function handleFileObject(file: File) {
     exportModeRef.current = "single";
     startParse(file);
   }
@@ -824,6 +471,10 @@ function App() {
     fileInputRef.current?.scrollIntoView({ block: "center" });
   }
 
+  function handleShowPhone() {
+    setDemoScreen("phone");
+  }
+
   const percent =
     progress === null
       ? 0
@@ -834,141 +485,109 @@ function App() {
           ),
         );
 
-  return (
-    <main class="shell">
-      {status !== "idle" && (
-        <header class="header">
-          <h1>{texts.appTitle}</h1>
-        </header>
-      )}
+  const errorText = error === null ? null : `${texts.errorPrefix} ${error}`;
+  const restoreNode =
+    restoreSessions.length > 0 ? (
+      <RestorePrompt
+        sessions={restoreSessions}
+        onContinue={handleRestoreContinue}
+        onDelete={handleRestoreDelete}
+      />
+    ) : null;
+  const startScreen = (
+    <StartScreen
+      onWatchDemo={handleWatchDemo}
+      onShowInstructions={() => setDemoScreen("instructions")}
+      onShowPhone={handleShowPhone}
+      onFile={handleFileObject}
+      inputRef={fileInputRef}
+      error={status === "error" ? errorText : null}
+      restore={status === "idle" ? restoreNode : null}
+    />
+  );
 
-      {status === "idle" && restoreSessions.length > 0 && (
-        <RestorePrompt
-          sessions={restoreSessions}
-          onContinue={handleRestoreContinue}
-          onDelete={handleRestoreDelete}
-        />
-      )}
-      {status === "idle" && demoScreen === "landing" && (
-        <DemoLanding
-          onWatchDemo={handleWatchDemo}
-          onMakeOwn={handleMakeOwn}
-          onShowInstructions={() => setDemoScreen("instructions")}
-        />
-      )}
+  return (
+    <>
+      {status === "idle" && demoScreen === "landing" && startScreen}
+      {status === "error" && startScreen}
       {status === "idle" && demoScreen === "instructions" && (
-        <ExportSteps
-          onBack={() => setDemoScreen("landing")}
-          onMakeOwn={handleMakeOwn}
-        />
+        <FlowShell>
+          <ExportSteps
+            onBack={() => setDemoScreen("landing")}
+            onMakeOwn={handleMakeOwn}
+          />
+        </FlowShell>
       )}
       {status === "idle" && demoScreen === "phone" && (
-        <PhoneOpenOnComputer
-          shareUrl={typeof window === "undefined" ? "" : window.location.href}
-          onWatchDemo={handleWatchDemo}
-          onMakeOwn={handleMakeOwn}
-          onBack={() => setDemoScreen("landing")}
+        <FlowShell>
+          <PhoneOpenOnComputer
+            shareUrl={typeof window === "undefined" ? "" : window.location.href}
+            onWatchDemo={handleWatchDemo}
+            onMakeOwn={handleMakeOwn}
+            onBack={() => setDemoScreen("landing")}
+          />
+        </FlowShell>
+      )}
+      {status === "parsing" && (
+        <ProcessingScreen
+          percent={percent}
+          bytesRead={progress?.bytesRead ?? null}
+          totalBytes={progress?.totalBytes ?? null}
         />
       )}
-
-      <section class="upload">
-        <label class="upload-label">
-          <span>{texts.uploadLabel}</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleFile}
-          />
-        </label>
-        <p class="hint">{texts.uploadHint}</p>
-        {status === "parsing" && (
-          <div class="progress-wrap">
-            <p>
-              {texts.parsing}{" "}
-              {progress
-                ? `${texts.parsingProgress} ${progress.bytesRead} / ${progress.totalBytes} Б`
-                : ""}
-            </p>
-            <progress
-              max={100}
-              value={percent}
-              aria-label={texts.a11y.progress}
-            />
-          </div>
-        )}
-        {status === "choosing" && chats !== null && (
-          <div class="chat-chooser">
-            <p>{texts.chooseChat}</p>
-            <select
-              value={selectedChat}
-              aria-label={texts.chooseChat}
-              onChange={(event) =>
-                setSelectedChat(
-                  Number((event.currentTarget as HTMLSelectElement).value),
-                )
+      {status === "choosing" && chats !== null && (
+        <ProcessingScreen
+          percent={100}
+          choosing={{
+            chats,
+            selected: selectedChat,
+            onSelect: setSelectedChat,
+            onConfirm: () => {
+              if (pendingFileRef.current) {
+                startParse(pendingFileRef.current, {
+                  chatIndex: selectedChat,
+                });
               }
-            >
-              {chats.map((chat) => (
-                <option key={chat.index} value={chat.index}>
-                  {chat.name ??
-                    chat.id ??
-                    `${texts.chatFallback} ${chat.index + 1}`}
-                </option>
-              ))}
-            </select>
-            <button
-              class="primary"
-              type="button"
-              onClick={() => {
-                if (pendingFileRef.current) {
-                  startParse(pendingFileRef.current, {
-                    chatIndex: selectedChat,
-                  });
-                }
-              }}
-            >
-              {texts.parseSelected}
-            </button>
-          </div>
-        )}
-        {status === "error" && (
-          <p class="error" role="alert">
-            {texts.errorPrefix} {error}
-          </p>
-        )}
-      </section>
-
-      {status === "verify" && pending !== null && (
-        <section class="verify-wrap">
-          <VerifyScreen
-            key={`${pending.summary.chat.id ?? "chat"}-${pending.summary.msgCount}`}
-            initialState={pending.initialState}
-            onConfirm={handleVerifyConfirm}
-          />
-          <TrackPicker
-            enabled={soundtrack.soundtrackEnabled}
-            selected={selectedTracks}
-            onChange={handleTracksChange}
-            prefetchStatus={
-              soundtrack.state === "loading"
-                ? "loading"
-                : soundtrack.ready && selectedTracks.length > 0
-                  ? "ready"
-                  : "idle"
-            }
-          />
-        </section>
-      )}
-
-      {status === "ready" && deck !== null && (
-        <DeckPlayer
-          deck={deck}
-          controller={soundtrackRef.current}
-          soundtrack={soundtrack}
+            },
+            chooseText: texts.chooseChat,
+            parseText: texts.parseSelected,
+            fallback: texts.chatFallback,
+          }}
         />
       )}
-    </main>
+      {status === "verify" && pending !== null && (
+        <FlowShell>
+          <section class="verify-wrap">
+            <VerifyScreen
+              key={`${pending.summary.chat.id ?? "chat"}-${pending.summary.msgCount}`}
+              initialState={pending.initialState}
+              onConfirm={handleVerifyConfirm}
+            />
+            <TrackPicker
+              enabled={soundtrack.soundtrackEnabled}
+              selected={selectedTracks}
+              onChange={handleTracksChange}
+              prefetchStatus={
+                soundtrack.state === "loading"
+                  ? "loading"
+                  : soundtrack.ready && selectedTracks.length > 0
+                    ? "ready"
+                    : "idle"
+              }
+            />
+          </section>
+        </FlowShell>
+      )}
+      {status === "ready" && deck !== null && (
+        <main class="shell shell--deck">
+          <DeckPlayer
+            deck={deck}
+            controller={soundtrackRef.current}
+            soundtrack={soundtrack}
+          />
+        </main>
+      )}
+    </>
   );
 }
 

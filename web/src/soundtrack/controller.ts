@@ -31,6 +31,8 @@ export interface SoundtrackAudio {
   loop: boolean;
   muted: boolean;
   preload: string;
+  volume?: number;
+  crossOrigin?: string | null;
   play(): Promise<void> | void;
   pause(): void;
   addEventListener(type: "error", listener: SoundtrackAudioErrorListener): void;
@@ -55,15 +57,22 @@ export interface SoundtrackSnapshot {
   currentTrack: SelectedTrack | null;
   progress: number;
   muted: boolean;
+  volume: number;
   paused: boolean;
   ready: boolean;
   error: string | null;
+}
+
+export interface SoundtrackStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
 }
 
 export interface SoundtrackControllerOptions {
   fetch?: FetchLike | undefined;
   createAudio?: (() => SoundtrackAudio) | undefined;
   now?: (() => number) | undefined;
+  storage?: SoundtrackStorage | null | undefined;
   createObjectUrl?: ((blob: Blob) => string) | undefined;
   revokeObjectUrl?: ((url: string) => void) | undefined;
   defaultMusicUrl?: string | undefined;
@@ -99,6 +108,7 @@ export interface SoundtrackController {
   togglePause(): void;
   setMuted(muted: boolean): void;
   toggleMute(): void;
+  setVolume(volume: number): void;
   setSegment(index: number, options?: SoundtrackSetSegmentOptions): void;
   next(): void;
   dispose(): void;
@@ -130,6 +140,34 @@ const DEFAULT_TICK_MS = 200;
 const DEFAULT_CONCURRENCY = 2;
 const DEFAULT_AHEAD = 2;
 const DEFAULT_INITIAL_COUNT = 2;
+export const VOLUME_STORAGE_KEY = "tgwrapped.volume";
+export const DEFAULT_VOLUME = 0.8;
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_VOLUME;
+  return Math.min(1, Math.max(0, value));
+}
+
+function defaultStorage(): SoundtrackStorage | null {
+  try {
+    if (typeof window === "undefined") return null;
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredVolume(storage: SoundtrackStorage | null): number {
+  if (!storage) return DEFAULT_VOLUME;
+  try {
+    const raw = storage.getItem(VOLUME_STORAGE_KEY);
+    if (raw === null) return DEFAULT_VOLUME;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? clampVolume(parsed) : DEFAULT_VOLUME;
+  } catch {
+    return DEFAULT_VOLUME;
+  }
+}
 
 function normalizeInt(
   value: number | undefined,
@@ -174,6 +212,8 @@ export function createSoundtrackController(
 ): SoundtrackController {
   const rawFetch: FetchLike = options.fetch ?? defaultFetch;
   const createAudio = options.createAudio ?? (() => new Audio());
+  const storage =
+    options.storage === undefined ? defaultStorage() : options.storage;
   const now =
     options.now ??
     (() =>
@@ -217,6 +257,10 @@ export function createSoundtrackController(
   let elapsedMs = 0;
   let clockStartedAt: number | null = null;
   let muted = false;
+  let volume = readStoredVolume(storage);
+  let audioContext: AudioContext | null = null;
+  let gainNode: GainNode | null = null;
+  let gainGraphFailed = false;
   let planEpoch = 0;
   let audio: SoundtrackAudio | null = null;
   let audioErrorHandler: SoundtrackAudioErrorListener | null = null;
@@ -287,6 +331,7 @@ export function createSoundtrackController(
       currentTrack: current.kind === "track" ? current.track : null,
       progress: currentProgress(),
       muted,
+      volume,
       paused: state === "paused",
       ready,
       error,
@@ -310,6 +355,8 @@ export function createSoundtrackController(
     const created = createAudio();
     created.preload = "auto";
     created.muted = muted;
+    created.crossOrigin = "anonymous";
+    created.volume = gainNode ? 1 : volume;
     const handler: SoundtrackAudioErrorListener = () => {
       handleAudioError();
     };
@@ -317,6 +364,46 @@ export function createSoundtrackController(
     created.addEventListener("error", handler);
     audio = created;
     return created;
+  }
+
+  function ensureAudioGraph(element: SoundtrackAudio): void {
+    if (gainNode || gainGraphFailed) return;
+    const scope = globalThis as unknown as {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    };
+    const Ctor = scope.AudioContext ?? scope.webkitAudioContext;
+    if (!Ctor) return;
+    try {
+      const ctx = new Ctor();
+      const source = ctx.createMediaElementSource(
+        element as unknown as HTMLAudioElement,
+      );
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      audioContext = ctx;
+      gainNode = gain;
+      element.volume = 1;
+    } catch {
+      gainGraphFailed = true;
+      audioContext = null;
+      gainNode = null;
+    }
+  }
+
+  function applyVolumeToOutput(): void {
+    if (gainNode) {
+      try {
+        gainNode.gain.value = volume;
+      } catch {
+        // A detached gain node is harmless.
+      }
+      if (audio) audio.volume = 1;
+    } else if (audio) {
+      audio.volume = volume;
+    }
   }
 
   function accumulateClock(): void {
@@ -360,6 +447,11 @@ export function createSoundtrackController(
   }
 
   function startPlaybackElement(element: SoundtrackAudio): void {
+    ensureAudioGraph(element);
+    if (audioContext && audioContext.state === "suspended") {
+      void audioContext.resume().catch(() => {});
+    }
+    applyVolumeToOutput();
     const attempt = ++playAttempt;
     let outcome: Promise<void> | void;
     try {
@@ -869,6 +961,20 @@ export function createSoundtrackController(
     setMuted(!muted);
   }
 
+  function setVolume(next: number): void {
+    if (disposed || !Number.isFinite(next)) return;
+    const clamped = clampVolume(next);
+    if (clamped === volume) return;
+    volume = clamped;
+    try {
+      storage?.setItem(VOLUME_STORAGE_KEY, String(volume));
+    } catch {
+      // Storage can be unavailable in private mode.
+    }
+    applyVolumeToOutput();
+    publish();
+  }
+
   function setSegment(
     index: number,
     setOptions: SoundtrackSetSegmentOptions = {},
@@ -925,6 +1031,15 @@ export function createSoundtrackController(
       }
     }
     cleanupResults();
+    if (audioContext) {
+      try {
+        void audioContext.close().catch(() => {});
+      } catch {
+        // Closing a released context is best-effort.
+      }
+      audioContext = null;
+      gainNode = null;
+    }
     listeners.clear();
     activeSource = null;
     clockStartedAt = null;
@@ -959,6 +1074,7 @@ export function createSoundtrackController(
     togglePause,
     setMuted,
     toggleMute,
+    setVolume,
     setSegment,
     next,
     dispose,

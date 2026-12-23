@@ -22,6 +22,8 @@ class FakeAudio implements SoundtrackAudio {
   readonly srcHistory: string[] = [];
   loop = false;
   muted = false;
+  volume = 1;
+  crossOrigin: string | null = null;
   preload = "";
   playCalls = 0;
   pauseCalls = 0;
@@ -849,5 +851,89 @@ describe("soundtrack controller", () => {
     expect(audio.src).toBe(DEFAULT_MUSIC_URL);
     expect(audio.playCalls).toBe(7);
     controller.dispose();
+  });
+
+  it("routes volume through a Web Audio GainNode, persists it and falls back without AudioContext", async () => {
+    const graph: { gain: { value: number } | null } = { gain: null };
+    let resumed = 0;
+    let connected = 0;
+    class FakeGainNode {
+      gain = { value: 0 };
+      connect() {
+        return this;
+      }
+    }
+    class FakeSourceNode {
+      connect() {
+        connected += 1;
+        return this;
+      }
+    }
+    class FakeAudioContext {
+      state = "suspended";
+      destination = {};
+      createGain() {
+        const node = new FakeGainNode();
+        graph.gain = node.gain;
+        return node;
+      }
+      createMediaElementSource() {
+        return new FakeSourceNode();
+      }
+      resume() {
+        resumed += 1;
+        this.state = "running";
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+    const scope = globalThis as unknown as { AudioContext?: unknown };
+    const original = scope.AudioContext;
+    scope.AudioContext = FakeAudioContext;
+    try {
+      const values = new Map<string, string>([["tgwrapped.volume", "0.35"]]);
+      const storage = {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          values.set(key, value);
+        },
+      };
+      const backend = createBackend({ enabled: true });
+      const { controller, audio } = setup(backend, { storage });
+      expect(controller.getSnapshot().volume).toBeCloseTo(0.35);
+      await controller.prepare();
+      expect(controller.play()).toBe(true);
+      expect(connected).toBe(1);
+      expect(resumed).toBe(1);
+      expect(graph.gain?.value).toBeCloseTo(0.35);
+      expect(audio.crossOrigin).toBe("anonymous");
+      expect(audio.volume).toBe(1);
+
+      controller.setVolume(0.62);
+      expect(graph.gain?.value).toBeCloseTo(0.62);
+      expect(controller.getSnapshot().volume).toBeCloseTo(0.62);
+      expect(values.get("tgwrapped.volume")).toBe("0.62");
+      controller.setVolume(2);
+      expect(controller.getSnapshot().volume).toBe(1);
+      expect(values.get("tgwrapped.volume")).toBe("1");
+      controller.setVolume(-1);
+      expect(controller.getSnapshot().volume).toBe(0);
+      controller.dispose();
+
+      scope.AudioContext = undefined;
+      const fallbackBackend = createBackend({ enabled: true });
+      const fallback = setup(fallbackBackend, { storage });
+      fallback.controller.setVolume(0.5);
+      await fallback.controller.prepare();
+      expect(fallback.audio.volume).toBeCloseTo(0.5);
+      fallback.controller.setVolume(0.75);
+      expect(fallback.audio.volume).toBeCloseTo(0.75);
+      fallback.controller.dispose();
+    } finally {
+      if (original === undefined) delete scope.AudioContext;
+      else scope.AudioContext = original;
+    }
   });
 });

@@ -673,7 +673,7 @@ describe("renderSlide", () => {
         );
         expect(textCalls.length).toBeGreaterThan(0);
         for (const call of textCalls) {
-          expect(call.font ?? "").toContain('"Onest"');
+          expect(call.font ?? "").toMatch(/"Onest"|"Unbounded"/);
         }
         expect(ctx.calls.some((call) => call.method === "fill")).toBe(true);
       }
@@ -739,7 +739,8 @@ describe("renderSlide", () => {
       expect(
         ctx.calls.some(
           (call) =>
-            call.method === "fill" && call.fillStyle === "rgba(34,197,94,0.26)",
+            call.method === "fill" &&
+            call.fillStyle === "rgba(143,227,200,0.18)",
         ),
       ).toBe(false);
     }
@@ -753,7 +754,8 @@ describe("renderSlide", () => {
       expect(
         ctx.calls.some(
           (call) =>
-            call.method === "fill" && call.fillStyle === "rgba(34,197,94,0.26)",
+            call.method === "fill" &&
+            call.fillStyle === "rgba(143,227,200,0.18)",
         ),
       ).toBe(true);
     }

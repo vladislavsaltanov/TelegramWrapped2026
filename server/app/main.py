@@ -5,11 +5,15 @@ import json
 import logging
 import os
 import time
+from contextlib import aclosing
+from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -20,12 +24,41 @@ from app.deezer import (
     DeezerUpstreamError,
 )
 from app.limits import SearchRateLimiter
+from app.links import (
+    LinkStore,
+    StorageFullError,
+    is_valid_link_id,
+    timestamp_seconds,
+)
 
 DEFAULT_FLAGS_PATH = Path(__file__).resolve().parents[2] / "flags.json"
 QUERY_MAX_LENGTH = 100
 SEARCH_RATE_LIMIT = 30
 TRACK_RATE_LIMIT = 60
+LINK_MAX_BYTES = 204800
+LINK_CREATES_PER_HOUR = 10
+LINK_TTL_DAYS = 7
+LINK_MAX_STORAGE_BYTES = 64 * 1024 * 1024
+LINK_MAX_ENTRIES = 1000
 DEFAULT_TRUSTED_PROXIES = "127.0.0.1,::1"
+
+
+class SpaStaticFiles(StaticFiles):
+    """Serves the built SPA with an index.html fallback for client routes like /w/<id>."""
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            request_path = str(scope.get("path", "")).lstrip("/")
+            if (
+                exc.status_code == 404
+                and scope.get("method") in ("GET", "HEAD")
+                and not request_path.startswith("api/")
+                and "." not in Path(request_path).name
+            ):
+                return await super().get_response("index.html", scope)
+            raise
 
 # Access logs would include search queries; the app logs only non-/api route, status and time.
 logging.getLogger("uvicorn.access").disabled = True
@@ -66,6 +99,14 @@ class TrackResponse(BaseModel):
     preview: str | None
 
 
+class CreateLinkResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    deleteToken: str
+    expiresAt: str
+
+
 def load_flags() -> ConfigFlags:
     path = Path(os.environ.get("FLAGS_PATH", DEFAULT_FLAGS_PATH))
     try:
@@ -104,6 +145,34 @@ def _soundtrack_enabled() -> bool:
         return load_flags().soundtrack
     except (OSError, ValueError):
         return False
+
+
+def _links_enabled() -> bool:
+    try:
+        return load_flags().links
+    except (OSError, ValueError):
+        return False
+
+
+async def _read_limited_body(request: Request, max_bytes: int) -> bytes | None:
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        try:
+            if int(declared) > max_bytes:
+                return None
+        except ValueError:
+            pass
+    chunks: list[bytes] = []
+    total = 0
+    async with aclosing(request.stream()) as stream:
+        async for chunk in stream:
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > max_bytes:
+                return None
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _parse_ip(raw: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
@@ -174,7 +243,27 @@ def create_app(
     deezer: DeezerClient | None = None,
     search_limiter: SearchRateLimiter | None = None,
     track_limiter: SearchRateLimiter | None = None,
+    link_store: LinkStore | None = None,
+    link_limiter: SearchRateLimiter | None = None,
+    now: Callable[[], float | datetime] | float | datetime | None = None,
 ) -> FastAPI:
+    if now is None:
+        link_clock: Callable[[], float] = time.time
+        link_limiter_clock: Callable[[], float] = time.monotonic
+    elif callable(now):
+        def link_clock() -> float:
+            return timestamp_seconds(now())
+
+        link_limiter_clock = link_clock
+    else:
+        fixed_now = timestamp_seconds(now)
+
+        def link_clock() -> float:
+            return fixed_now
+
+        link_limiter_clock = link_clock
+
+    link_ttl_days = _env_positive_int("LINK_TTL_DAYS", LINK_TTL_DAYS)
     application = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     application.state.deezer = deezer or DeezerClient()
     application.state.search_limiter = search_limiter or SearchRateLimiter(
@@ -182,6 +271,20 @@ def create_app(
     )
     application.state.track_limiter = track_limiter or SearchRateLimiter(
         limit=_env_positive_int("TRACK_RATE_LIMIT", TRACK_RATE_LIMIT)
+    )
+    application.state.link_store = link_store or LinkStore(
+        max_bytes=_env_positive_int("LINK_MAX_BYTES", LINK_MAX_BYTES),
+        ttl_seconds=link_ttl_days * 24 * 60 * 60,
+        max_total_bytes=_env_positive_int(
+            "LINK_MAX_STORAGE_BYTES", LINK_MAX_STORAGE_BYTES
+        ),
+        max_entries=_env_positive_int("LINK_MAX_ENTRIES", LINK_MAX_ENTRIES),
+        clock=link_clock,
+    )
+    application.state.link_limiter = link_limiter or SearchRateLimiter(
+        limit=_env_positive_int("LINK_CREATES_PER_HOUR", LINK_CREATES_PER_HOUR),
+        window_seconds=3600.0,
+        clock=link_limiter_clock,
     )
 
     @application.middleware("http")
@@ -260,6 +363,72 @@ def create_app(
         except DeezerUpstreamError:
             return _error_response(502, "upstream_error")
         return TrackResponse(**track)
+
+    @application.post("/api/w", response_model=CreateLinkResponse)
+    async def create_link(request: Request):
+        if not _links_enabled():
+            return _error_response(503, "links_disabled")
+        allowed, retry_after = request.app.state.link_limiter.check(
+            _client_ip(request)
+        )
+        if not allowed:
+            return _error_response(
+                429, "rate_limited", headers={"Retry-After": str(retry_after)}
+            )
+        store: LinkStore = request.app.state.link_store
+        body = await _read_limited_body(request, store.max_bytes)
+        if body is None:
+            return _error_response(413, "payload_too_large")
+        if not body:
+            return _error_response(422, "empty_body")
+        try:
+            created = store.create(body)
+        except StorageFullError:
+            return _error_response(507, "storage_full")
+        return CreateLinkResponse(
+            id=created.id,
+            deleteToken=created.delete_token,
+            expiresAt=created.expires_at,
+        )
+
+    @application.get("/api/w/{link_id}")
+    def get_link(link_id: str, request: Request):
+        if not _links_enabled():
+            return _error_response(503, "links_disabled")
+        if not is_valid_link_id(link_id):
+            return _error_response(422, "invalid_id")
+        ciphertext = request.app.state.link_store.get(link_id)
+        if ciphertext is None:
+            return _error_response(404, "not_found")
+        return Response(
+            content=ciphertext,
+            media_type="application/octet-stream",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @application.delete("/api/w/{link_id}")
+    def delete_link(link_id: str, request: Request):
+        if not _links_enabled():
+            return _error_response(503, "links_disabled")
+        if not is_valid_link_id(link_id):
+            return _error_response(422, "invalid_id")
+        deleted = request.app.state.link_store.delete(
+            link_id, request.headers.get("x-delete-token")
+        )
+        if not deleted:
+            return _error_response(404, "not_found")
+        return Response(status_code=204)
+
+    static_dir = Path(
+        os.environ.get(
+            "STATIC_DIR",
+            str(Path(__file__).resolve().parents[2] / "web" / "dist"),
+        )
+    )
+    if (static_dir / "index.html").is_file():
+        application.mount(
+            "/", SpaStaticFiles(directory=str(static_dir), html=True), name="static"
+        )
 
     return application
 

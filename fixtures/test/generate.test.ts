@@ -50,6 +50,40 @@ describe("synthetic fixtures", () => {
     expect(fixtures.group.messages.some((m) => "future_field" in m)).toBe(true);
   });
 
+  it("includes reactions, voice messages and edits in every chat", () => {
+    const fixtures = generateFixtures();
+    const chats = [
+      fixtures.group,
+      fixtures.dm,
+      fixtures.solo,
+      fixtures.channel,
+      fixtures.topics,
+      fixtures.spike,
+      fixtures.night,
+      fixtures.twoYears,
+      fixtures.textArray,
+    ];
+    for (const chat of chats) {
+      const messages = chat.messages.filter((m) => m.type === "message");
+      expect(messages.some((m) => Array.isArray(m.reactions))).toBe(true);
+      expect(
+        messages.some(
+          (m) =>
+            m.media_type === "voice_message" &&
+            typeof m.duration_seconds === "string",
+        ),
+      ).toBe(true);
+      expect(
+        messages.some(
+          (m) =>
+            typeof m.edited === "string" &&
+            typeof m.edited_unixtime === "string" &&
+            Number(m.edited_unixtime) > Number(m.date_unixtime),
+        ),
+      ).toBe(true);
+    }
+  });
+
   it("has topic shifts in three blocks", () => {
     const topics = generateFixtures().topics;
     const texts = topics.messages

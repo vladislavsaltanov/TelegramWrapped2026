@@ -254,6 +254,30 @@ interface MessageInput {
   extras?: Record<string, unknown>;
 }
 
+function syntheticExtras(id: number, ms: number): Record<string, unknown> {
+  const extras: Record<string, unknown> = {};
+  if (id % 13 === 0) {
+    extras.media_type = "voice_message";
+    extras.duration_seconds = String(5 + ((id * 7) % 55));
+  }
+  if (id % 11 === 0) {
+    extras.reactions = [
+      {
+        type: "emoji",
+        count: 1 + (id % 4),
+        emoji: EMOJI[id % EMOJI.length] ?? "🔥",
+        recent: [],
+      },
+    ];
+  }
+  if (id % 7 === 0) {
+    const edited = exportDate(ms + 120_000);
+    extras.edited = edited.date;
+    extras.edited_unixtime = edited.date_unixtime;
+  }
+  return extras;
+}
+
 function makeMessage(input: MessageInput): TgMessage {
   const { date, date_unixtime } = exportDate(input.ms);
   const formatted = makeText(
@@ -268,6 +292,7 @@ function makeMessage(input: MessageInput): TgMessage {
     date_unixtime,
     text: formatted.text,
     text_entities: formatted.text_entities,
+    ...syntheticExtras(input.id, input.ms),
   };
   if (input.author) {
     message.from = input.author.name;

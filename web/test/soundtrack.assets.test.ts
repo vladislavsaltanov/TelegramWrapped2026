@@ -60,8 +60,8 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 describe("default music asset", () => {
   it("exists, is a small non-silent PCM WAV and loops smoothly", () => {
     const bytes: Uint8Array = readFileSync(assetPath);
-    expect(bytes.length).toBeGreaterThan(100_000);
-    expect(bytes.length).toBeLessThanOrEqual(600_000);
+    expect(bytes.length).toBeGreaterThan(9_000_000);
+    expect(bytes.length).toBeLessThanOrEqual(10_000_000);
     expect(ascii(bytes, 0, 4)).toBe("RIFF");
     expect(ascii(bytes, 8, 12)).toBe("WAVE");
     expect(ascii(bytes, 12, 16)).toBe("fmt ");
@@ -72,7 +72,7 @@ describe("default music asset", () => {
     const dataBytes = readU32(bytes, 40);
     expect(44 + dataBytes).toBe(bytes.length);
     const sampleCount = dataBytes / 2;
-    expect(sampleCount).toBe(16_000 * 18);
+    expect(sampleCount).toBe(16_000 * 300);
 
     let peak = 0;
     let sumSquares = 0;
@@ -99,6 +99,7 @@ describe("default music asset", () => {
     const notice = readFileSync(noticePath, "utf8") as string;
     expect(notice).toContain("CC0");
     expect(notice).toContain("generate-default-music.mjs");
+    expect(notice).toContain("300 s");
   });
 
   it("is regenerated deterministically by the Node built-ins script", () => {

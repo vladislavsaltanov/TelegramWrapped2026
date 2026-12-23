@@ -295,6 +295,17 @@ test("background canvas is mounted behind the deck", async ({ page }) => {
 test("soundtrack chip uses default music and pauses with the deck", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    const OriginalAudio = window.Audio;
+    window.Audio = new Proxy(OriginalAudio, {
+      construct(target, args) {
+        const instance = new target(...(args as []));
+        (window as unknown as { __tgAudio?: HTMLAudioElement }).__tgAudio =
+          instance;
+        return instance;
+      },
+    });
+  });
   await page.goto("/");
   await page
     .locator('input[type="file"]')
@@ -313,6 +324,16 @@ test("soundtrack chip uses default music and pauses with the deck", async ({
   );
   await chipPause.click();
   await expect(chipPause).toHaveAttribute("aria-label", "Пауза");
+  await page.getByRole("button", { name: "Следующий слайд" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const audio = (window as unknown as { __tgAudio?: HTMLAudioElement })
+          .__tgAudio;
+        return audio?.src.startsWith("blob:") ?? false;
+      }),
+    )
+    .toBe(true);
 });
 
 test("soundtrack search, track prefetch and playback work through the API", async ({

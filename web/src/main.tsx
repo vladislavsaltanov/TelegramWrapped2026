@@ -24,6 +24,8 @@ import {
 import type { DeckAnalysis } from "./shared/analysis.ts";
 import {
   createSoundtrackController,
+  generateSeededDefaultMusicUrl,
+  hashSeed,
   type SelectedTrack,
   type SoundtrackController,
   type SoundtrackSnapshot,
@@ -394,6 +396,31 @@ function App() {
     initialController.getSnapshot(),
   );
   const [selectedTracks, setSelectedTracks] = useState<SelectedTrack[]>([]);
+  const seededMusicRef = useRef<{
+    seed: number;
+    promise: Promise<string | null>;
+  } | null>(null);
+  const generatedUrlsRef = useRef<string[]>([]);
+
+  function ensureSeededDefaultMusic(seed: number) {
+    if (seededMusicRef.current?.seed === seed) return;
+    const entry = {
+      seed,
+      promise: Promise.resolve<string | null>(null),
+    };
+    entry.promise = generateSeededDefaultMusicUrl(seed)
+      .then((url) => {
+        if (seededMusicRef.current !== entry) {
+          URL.revokeObjectURL(url);
+          return null;
+        }
+        generatedUrlsRef.current.push(url);
+        soundtrackRef.current?.setDefaultMusicUrl(url);
+        return url;
+      })
+      .catch(() => null);
+    seededMusicRef.current = entry;
+  }
 
   useEffect(() => {
     void ensureFontsLoaded();
@@ -402,7 +429,17 @@ function App() {
       void store
         .open()
         .then(() => store.listUnfinished())
-        .then((sessions) => setRestoreSessions(sessions))
+        .then((sessions) => {
+          setRestoreSessions(sessions);
+          const first = sessions[0];
+          if (first?.stats) {
+            ensureSeededDefaultMusic(
+              hashSeed(
+                `${first.identity.chatId ?? "chat"}|${first.stats.analysis.year}`,
+              ),
+            );
+          }
+        })
         .catch(() => {});
     }
     return () => {
@@ -421,6 +458,8 @@ function App() {
     return () => {
       unsubscribe();
       controller.dispose();
+      for (const url of generatedUrlsRef.current) URL.revokeObjectURL(url);
+      generatedUrlsRef.current = [];
     };
   }, []);
 
@@ -535,6 +574,9 @@ function App() {
       }
       worker.terminate();
       workerRef.current = null;
+      ensureSeededDefaultMusic(
+        hashSeed(`${data.summary.chat.id ?? "chat"}|${data.analysis.year}`),
+      );
       if (options.verified) {
         const verified = options.verified;
         const period = periodForYear(
@@ -594,6 +636,9 @@ function App() {
 
   function handleVerifyConfirm(settings: VerifiedSettings) {
     if (!pending) return;
+    ensureSeededDefaultMusic(
+      hashSeed(`${pending.summary.chat.id ?? "chat"}|${pending.analysis.year}`),
+    );
     startSoundtrack(selectedTracks);
     const file = pendingFileRef.current;
     if (file && settings.tz !== pending.summary.tz) {
@@ -610,6 +655,12 @@ function App() {
   }
 
   function handleRestoreContinue(session: RestoreSession) {
+    const stats = session.stats;
+    if (stats) {
+      ensureSeededDefaultMusic(
+        hashSeed(`${session.identity.chatId ?? "chat"}|${stats.analysis.year}`),
+      );
+    }
     startSoundtrack([]);
     const summary = summaryFromRestore(session);
     if (!summary) {
@@ -621,7 +672,6 @@ function App() {
       );
       return;
     }
-    const stats = session.stats;
     if (!stats) return;
     const settings = session.verify;
     const privacy = settings?.privacy ?? {
@@ -653,6 +703,7 @@ function App() {
   }
 
   function handleWatchDemo() {
+    ensureSeededDefaultMusic(hashSeed("demo|2026"));
     startSoundtrack([]);
     setDeck(buildDemoDeck());
     setPending(null);

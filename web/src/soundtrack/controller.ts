@@ -88,6 +88,7 @@ export interface SoundtrackController {
   getSnapshot(): SoundtrackSnapshot;
   subscribe(listener: (snapshot: SoundtrackSnapshot) => void): () => void;
   refreshConfig(): Promise<ConfigFlags>;
+  setDefaultMusicUrl(url: string): void;
   setTracks(tracks: readonly SelectedTrack[]): void;
   prepare(options?: SoundtrackPrepareOptions): Promise<void>;
   play(): boolean;
@@ -177,7 +178,7 @@ export function createSoundtrackController(
       typeof performance !== "undefined" ? performance.now() : Date.now());
   const createObjectUrl = options.createObjectUrl ?? defaultCreateObjectUrl;
   const revokeObjectUrl = options.revokeObjectUrl ?? defaultRevokeObjectUrl;
-  const defaultMusicUrl = options.defaultMusicUrl ?? DEFAULT_MUSIC_URL;
+  let defaultMusicUrl = options.defaultMusicUrl ?? DEFAULT_MUSIC_URL;
   const segmentCount = normalizeInt(options.segmentCount, SEGMENT_COUNT, 1);
   const segmentDurationMs = Math.max(
     1,
@@ -708,6 +709,15 @@ export function createSoundtrackController(
     }
   }
 
+  function setDefaultMusicUrl(url: string): void {
+    if (disposed || url === defaultMusicUrl) return;
+    defaultMusicUrl = url;
+    if (activeSource?.kind === "default") {
+      applySource({ kind: "default" }, isRunning(state));
+      publish();
+    }
+  }
+
   function setTracks(tracks: readonly SelectedTrack[]): void {
     if (disposed) return;
     const sanitized = sanitizeSelectedTracks(tracks, MAX_SELECTED_TRACKS);
@@ -914,6 +924,7 @@ export function createSoundtrackController(
     getSnapshot,
     subscribe,
     refreshConfig,
+    setDefaultMusicUrl,
     setTracks,
     prepare,
     play,

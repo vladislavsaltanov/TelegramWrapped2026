@@ -38,6 +38,7 @@ export {
   DEFAULT_MUSIC_SOURCE,
   DEFAULT_MUSIC_URL,
 } from "./defaultMusic.ts";
+export { generateSeededDefaultMusicUrl } from "./seededDefaultMusic.ts";
 export {
   buildSegmentQueue,
   limitSearchQuery,
@@ -52,3 +53,15 @@ export {
   toggleSelectedTrack,
   toSelectedTrack,
 } from "./selection.ts";
+export {
+  DEFAULT_MUSIC_BITS_PER_SAMPLE,
+  DEFAULT_MUSIC_CHANNELS,
+  DEFAULT_MUSIC_DURATION_SECONDS,
+  DEFAULT_MUSIC_SAMPLE_RATE,
+  DEFAULT_MUSIC_SEED,
+  type DefaultMusicParams,
+  describeDefaultMusic,
+  generateDefaultMusicPcm,
+  generateDefaultMusicWav,
+  hashSeed,
+} from "./synth.ts";

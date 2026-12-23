@@ -812,4 +812,42 @@ describe("soundtrack controller", () => {
     expect(audio.src).toBe(DEFAULT_MUSIC_URL);
     controller.dispose();
   });
+
+  it("switches 30 s seeded chunks on the same audio element across segments", async () => {
+    const backend = createBackend({ enabled: true });
+    const { controller, audio } = setup(backend);
+    await controller.prepare();
+    expect(controller.play()).toBe(true);
+    expect(audio.src).toBe(DEFAULT_MUSIC_URL);
+    expect(audio.playCalls).toBe(1);
+
+    controller.setDefaultMusicUrlForSegment(0, "blob:music/0");
+    expect(audio.src).toBe("blob:music/0");
+    expect(audio.loop).toBe(true);
+    expect(audio.playCalls).toBe(2);
+
+    controller.setDefaultMusicUrlForSegment(1, "blob:music/1");
+    expect(audio.src).toBe("blob:music/0");
+    controller.setSegment(1, { checkConfig: false });
+    expect(audio.src).toBe("blob:music/1");
+    expect(audio.playCalls).toBe(3);
+    expect(controller.getSnapshot().state).toBe("default");
+
+    controller.setSegment(2, { checkConfig: false });
+    expect(audio.src).toBe(DEFAULT_MUSIC_URL);
+    expect(audio.playCalls).toBe(4);
+    controller.setDefaultMusicUrlForSegment(2, "blob:music/2");
+    expect(audio.src).toBe("blob:music/2");
+    expect(audio.playCalls).toBe(5);
+
+    controller.setSegment(0, { checkConfig: false });
+    expect(audio.src).toBe("blob:music/0");
+    expect(audio.playCalls).toBe(6);
+
+    controller.clearDefaultMusicUrls();
+    controller.setSegment(1, { checkConfig: false });
+    expect(audio.src).toBe(DEFAULT_MUSIC_URL);
+    expect(audio.playCalls).toBe(7);
+    controller.dispose();
+  });
 });

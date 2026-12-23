@@ -8,6 +8,11 @@ export {
   type WaveParams,
 } from "./activity.ts";
 export {
+  type DeckSeedSource,
+  deckBackgroundSource,
+  deckMusicSeed,
+} from "./deckSource.ts";
+export {
   capDpr,
   createDegradationState,
   type DegradationEvent,

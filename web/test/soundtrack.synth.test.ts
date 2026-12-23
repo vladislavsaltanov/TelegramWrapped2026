@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_MUSIC_CHUNK_SECONDS,
   DEFAULT_MUSIC_DURATION_SECONDS,
   DEFAULT_MUSIC_SAMPLE_RATE,
+  DEFAULT_MUSIC_SEGMENTS,
   describeDefaultMusic,
-  generateDefaultMusicWav,
+  generateDefaultMusicChunkWav,
   hashSeed,
+  layersForSegment,
 } from "../src/soundtrack/synth.ts";
 
 function readU16(bytes: Uint8Array, offset: number): number {
@@ -21,6 +24,24 @@ function readU32(bytes: Uint8Array, offset: number): number {
   );
 }
 
+function peakOf(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let peak = 0;
+  for (let offset = 44; offset + 1 < bytes.length; offset += 2) {
+    const value = Math.abs(view.getInt16(offset, true));
+    if (value > peak) peak = value;
+  }
+  return peak;
+}
+
+function differingSamples(a: Uint8Array, b: Uint8Array): number {
+  let differences = 0;
+  for (let index = 44; index < a.length; index += 401) {
+    if (a[index] !== b[index]) differences += 1;
+  }
+  return differences;
+}
+
 describe("seeded default music synth", () => {
   it("derives stable params from a seed and varies them across seeds", () => {
     const a = describeDefaultMusic(1);
@@ -31,7 +52,6 @@ describe("seeded default music synth", () => {
         return JSON.stringify([
           p.rootShift,
           p.barSeconds,
-          p.secondEntrySec,
           p.pluckPattern,
           p.secondPattern,
         ]);
@@ -40,45 +60,53 @@ describe("seeded default music synth", () => {
     expect(variants.size).toBeGreaterThan(1);
     for (const seed of [0, 1, 42, 1234, 99999]) {
       const params = describeDefaultMusic(seed);
-      expect(params.secondEntrySec).toBeGreaterThanOrEqual(30);
-      expect(params.secondEntrySec).toBeLessThanOrEqual(50);
       expect(params.bars * params.barSeconds).toBe(
         DEFAULT_MUSIC_DURATION_SECONDS,
       );
     }
   });
 
-  it("renders a deterministic 300 s PCM WAV that differs by seed", () => {
-    const a = generateDefaultMusicWav(7);
-    const b = generateDefaultMusicWav(7);
-    expect(a.length).toBe(44 + DEFAULT_MUSIC_SAMPLE_RATE * 300 * 2);
-    expect(readU32(a, 24)).toBe(DEFAULT_MUSIC_SAMPLE_RATE);
-    expect(readU16(a, 22)).toBe(1);
-    expect(readU16(a, 34)).toBe(16);
-    expect(readU32(a, 40)).toBe(a.length - 44);
-    expect(a).toEqual(b);
+  it("adds layers as the show progresses", () => {
+    expect(layersForSegment(0)).toEqual({ pluck: false, secondSynth: false });
+    expect(layersForSegment(1)).toEqual({ pluck: true, secondSynth: false });
+    expect(layersForSegment(2)).toEqual({ pluck: true, secondSynth: true });
+    expect(layersForSegment(DEFAULT_MUSIC_SEGMENTS - 1)).toEqual({
+      pluck: true,
+      secondSynth: true,
+    });
+  });
 
-    const other = generateDefaultMusicWav(8);
-    expect(other.length).toBe(a.length);
-    let differences = 0;
-    for (let index = 44; index < a.length; index += 401) {
-      if (a[index] !== other[index]) differences += 1;
-    }
-    expect(differences).toBeGreaterThan(100);
+  it("renders deterministic 30 s chunks that differ by seed and segment", () => {
+    const expectedLength = 44 + DEFAULT_MUSIC_SAMPLE_RATE * 30 * 2;
+    expect(DEFAULT_MUSIC_CHUNK_SECONDS).toBe(30);
+    expect(DEFAULT_MUSIC_SEGMENTS).toBe(10);
 
-    let peak = 0;
-    let first = 0;
-    let last = 0;
-    const sampleCount = (a.length - 44) / 2;
-    const view = new DataView(a.buffer, a.byteOffset, a.byteLength);
-    for (let index = 0; index < sampleCount; index += 1) {
-      const value = view.getInt16(44 + index * 2, true);
-      if (index === 0) first = value;
-      if (index === sampleCount - 1) last = value;
-      peak = Math.max(peak, Math.abs(value));
+    const first = generateDefaultMusicChunkWav(7, 0);
+    const again = generateDefaultMusicChunkWav(7, 0);
+    expect(first.length).toBe(expectedLength);
+    expect(readU32(first, 24)).toBe(DEFAULT_MUSIC_SAMPLE_RATE);
+    expect(readU16(first, 22)).toBe(1);
+    expect(readU16(first, 34)).toBe(16);
+    expect(readU32(first, 40)).toBe(first.length - 44);
+    expect(first).toEqual(again);
+
+    const otherSeed = generateDefaultMusicChunkWav(8, 0);
+    expect(otherSeed.length).toBe(first.length);
+    expect(differingSamples(first, otherSeed)).toBeGreaterThan(100);
+
+    const later = generateDefaultMusicChunkWav(7, 2);
+    expect(later.length).toBe(first.length);
+    expect(differingSamples(first, later)).toBeGreaterThan(100);
+
+    for (const chunk of [first, later]) {
+      const peak = peakOf(chunk);
+      expect(peak).toBeGreaterThan(15_000);
+      expect(peak).toBeLessThanOrEqual(32_767);
     }
-    expect(peak).toBeGreaterThan(15_000);
-    expect(peak).toBeLessThanOrEqual(32_767);
-    expect(Math.abs(first - last)).toBeLessThan(5_000);
+  });
+
+  it("keeps seed hashing stable", () => {
+    expect(hashSeed("chat:123|2026")).toBe(hashSeed("chat:123|2026"));
+    expect(hashSeed("chat:123|2026")).not.toBe(hashSeed("chat:124|2026"));
   });
 });

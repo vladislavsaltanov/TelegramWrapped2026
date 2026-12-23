@@ -297,11 +297,14 @@ test("soundtrack chip uses default music and pauses with the deck", async ({
 }) => {
   await page.addInitScript(() => {
     const OriginalAudio = window.Audio;
+    const stats = { count: 0, audio: null as HTMLAudioElement | null };
+    (window as unknown as { __tgAudioStats?: typeof stats }).__tgAudioStats =
+      stats;
     window.Audio = new Proxy(OriginalAudio, {
       construct(target, args) {
         const instance = new target(...(args as []));
-        (window as unknown as { __tgAudio?: HTMLAudioElement }).__tgAudio =
-          instance;
+        stats.count += 1;
+        stats.audio = instance;
         return instance;
       },
     });
@@ -328,12 +331,18 @@ test("soundtrack chip uses default music and pauses with the deck", async ({
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const audio = (window as unknown as { __tgAudio?: HTMLAudioElement })
-          .__tgAudio;
-        return audio?.src.startsWith("blob:") ?? false;
+        const stats = (
+          window as unknown as {
+            __tgAudioStats?: { count: number; audio: HTMLAudioElement | null };
+          }
+        ).__tgAudioStats;
+        return {
+          count: stats?.count ?? 0,
+          blob: stats?.audio?.src.startsWith("blob:") ?? false,
+        };
       }),
     )
-    .toBe(true);
+    .toEqual({ count: 1, blob: true });
 });
 
 test("soundtrack search, track prefetch and playback work through the API", async ({
@@ -427,7 +436,54 @@ test("demo landing shows instructions and opens the synthetic demo deck", async 
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
 });
 
-test("phone view shows the open-on-computer screen", async ({ page }) => {
+test("share link creates a link and deletes it by token", async ({ page }) => {
+  const id = "a".repeat(32);
+  const deleteToken = "t".repeat(43);
+  let posted = 0;
+  let deleted = false;
+  await page.route("**/api/config", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        soundtrack: true,
+        serverNlp: false,
+        links: true,
+      }),
+    }),
+  );
+  await page.route("**/api/w", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posted += 1;
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        id,
+        deleteToken,
+        expiresAt: "2026-12-30T12:00:00Z",
+      }),
+    });
+  });
+  await page.route(`**/api/w/${id}`, async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    deleted = route.request().headers()["x-delete-token"] === deleteToken;
+    return route.fulfill({ status: 204, body: "" });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Смотреть демо" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+  await page.getByRole("button", { name: "Поделиться ссылкой" }).click();
+  await expect(page.locator(".share-url")).toContainText(`/w/${id}#`);
+  expect(posted).toBe(1);
+  await page.getByRole("button", { name: "Удалить сейчас" }).click();
+  await expect(page.locator(".share-panel")).toContainText("Ссылка удалена");
+  expect(deleted).toBe(true);
+});
+
+test("phone view shows the open-on-computer screen and can watch the demo", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(
@@ -435,6 +491,11 @@ test("phone view shows the open-on-computer screen", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("button", { name: "Сделать свой" }).click();
   await expect(page.locator('input[type="file"]')).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Смотреть демо" }).click();
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
 });
 
 test("restore prompt continues and deletes an unfinished review", async ({

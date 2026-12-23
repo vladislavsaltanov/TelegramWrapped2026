@@ -3,11 +3,15 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   type BackgroundRenderer,
+  deckBackgroundSource,
+  deckMusicSeed,
   initBackground,
   prefersReducedMotion,
 } from "./background/index.ts";
 import { type BuildDeckOptions, buildDeck } from "./deck/buildDeck.ts";
 import { buildDemoDeck } from "./demo/index.ts";
+import { copyText } from "./demo/phoneHelper.ts";
+import { LinkViewer } from "./link/index.ts";
 import type {
   ParsedChatSummary,
   TelegramChatInfo,
@@ -21,11 +25,17 @@ import {
   renderSlide,
   slideToText,
 } from "./render/renderSlide.ts";
+import {
+  type CreatedLink,
+  createLink,
+  deleteLink,
+  LinkClientError,
+} from "./share/linkClient.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
 import {
   createSoundtrackController,
-  generateSeededDefaultMusicUrl,
-  hashSeed,
+  DEFAULT_MUSIC_SEGMENTS,
+  generateSeededDefaultMusicChunkUrl,
   type SelectedTrack,
   type SoundtrackController,
   type SoundtrackSnapshot,
@@ -152,6 +162,12 @@ function DeckPlayer({
 }) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [createdLink, setCreatedLink] = useState<CreatedLink | null>(null);
+  const [shareStatus, setShareStatus] = useState<
+    "idle" | "creating" | "created" | "deleting" | "deleted" | "error"
+  >("idle");
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backgroundRef = useRef<HTMLCanvasElement>(null);
   const backgroundRendererRef = useRef<BackgroundRenderer | null>(null);
@@ -180,11 +196,7 @@ function DeckPlayer({
     const canvas = backgroundRef.current;
     if (!canvas || typeof window === "undefined") return;
     const renderer = initBackground(canvas, {
-      source: {
-        chatId: deck.chatTitle,
-        year: deck.year,
-        period: `${deck.period.from}..${deck.period.to}`,
-      },
+      source: deckBackgroundSource(deck),
       width: window.innerWidth,
       height: window.innerHeight,
       dpr: window.devicePixelRatio,
@@ -261,6 +273,49 @@ function DeckPlayer({
       setExportError(texts.downloadFailed);
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function handleShare() {
+    if (shareStatus === "creating" || shareStatus === "deleting") return;
+    setShareStatus("creating");
+    setShareError(null);
+    setLinkCopied(false);
+    try {
+      const created = await createLink(deck);
+      setCreatedLink(created);
+      setShareStatus("created");
+    } catch (caught) {
+      setShareStatus("error");
+      setShareError(
+        caught instanceof LinkClientError && caught.code === "unavailable"
+          ? texts.share.unavailable
+          : texts.share.error,
+      );
+    }
+  }
+
+  async function handleCopyLink() {
+    if (!createdLink) return;
+    setLinkCopied(await copyText(createdLink.url));
+  }
+
+  async function handleDeleteLink() {
+    if (!createdLink || shareStatus === "deleting") return;
+    setShareStatus("deleting");
+    setShareError(null);
+    try {
+      await deleteLink(createdLink.id, createdLink.deleteToken);
+      setCreatedLink(null);
+      setShareStatus("deleted");
+    } catch (caught) {
+      if (caught instanceof LinkClientError && caught.code === "not_found") {
+        setCreatedLink(null);
+        setShareStatus("deleted");
+        return;
+      }
+      setShareStatus("created");
+      setShareError(texts.share.error);
     }
   }
 
@@ -356,6 +411,61 @@ function DeckPlayer({
       >
         {texts.downloadPng}
       </button>
+      {soundtrack.configLoaded && soundtrack.config.links && (
+        <section class="share-panel" aria-label={texts.share.button}>
+          <button
+            class="primary"
+            type="button"
+            onClick={() => {
+              void handleShare();
+            }}
+            disabled={shareStatus === "creating" || shareStatus === "deleting"}
+          >
+            {shareStatus === "creating"
+              ? texts.share.creating
+              : texts.share.button}
+          </button>
+          {shareStatus === "created" && createdLink && (
+            <>
+              <p class="hint">{texts.share.created}</p>
+              <p class="share-url">{createdLink.url}</p>
+              <div class="share-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCopyLink();
+                  }}
+                >
+                  {linkCopied ? texts.share.copied : texts.share.copy}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleDeleteLink();
+                  }}
+                >
+                  {texts.share.delete}
+                </button>
+              </div>
+            </>
+          )}
+          {shareStatus === "deleting" && (
+            <p class="hint" role="status">
+              {texts.share.deleting}
+            </p>
+          )}
+          {shareStatus === "deleted" && (
+            <p class="hint" role="status">
+              {texts.share.deleted}
+            </p>
+          )}
+          {shareError !== null && (
+            <p class="error" role="alert">
+              {shareError}
+            </p>
+          )}
+        </section>
+      )}
       <DeckNavigationAnnouncer text={nav.announcerText} />
     </section>
   );
@@ -396,31 +506,47 @@ function App() {
     initialController.getSnapshot(),
   );
   const [selectedTracks, setSelectedTracks] = useState<SelectedTrack[]>([]);
-  const seededMusicRef = useRef<{
-    seed: number;
-    promise: Promise<string | null>;
-  } | null>(null);
+  const seededMusicRef = useRef<{ seed: number; cancelled: boolean } | null>(
+    null,
+  );
   const generatedUrlsRef = useRef<string[]>([]);
+
+  function stopSeededDefaultMusic() {
+    if (seededMusicRef.current) seededMusicRef.current.cancelled = true;
+    seededMusicRef.current = null;
+    soundtrackRef.current?.clearDefaultMusicUrls();
+    for (const url of generatedUrlsRef.current) URL.revokeObjectURL(url);
+    generatedUrlsRef.current = [];
+  }
 
   function ensureSeededDefaultMusic(seed: number) {
     if (seededMusicRef.current?.seed === seed) return;
-    const entry = {
-      seed,
-      promise: Promise.resolve<string | null>(null),
-    };
-    entry.promise = generateSeededDefaultMusicUrl(seed)
-      .then((url) => {
-        if (seededMusicRef.current !== entry) {
+    stopSeededDefaultMusic();
+    const job = { seed, cancelled: false };
+    seededMusicRef.current = job;
+    void (async () => {
+      for (let segment = 0; segment < DEFAULT_MUSIC_SEGMENTS; segment += 1) {
+        if (job.cancelled || seededMusicRef.current !== job) return;
+        let url: string;
+        try {
+          url = await generateSeededDefaultMusicChunkUrl(seed, segment);
+        } catch {
+          return;
+        }
+        if (job.cancelled || seededMusicRef.current !== job) {
           URL.revokeObjectURL(url);
-          return null;
+          return;
         }
         generatedUrlsRef.current.push(url);
-        soundtrackRef.current?.setDefaultMusicUrl(url);
-        return url;
-      })
-      .catch(() => null);
-    seededMusicRef.current = entry;
+        soundtrackRef.current?.setDefaultMusicUrlForSegment(segment, url);
+      }
+    })();
   }
+
+  useEffect(() => {
+    if (deck) ensureSeededDefaultMusic(deckMusicSeed(deck));
+    else stopSeededDefaultMusic();
+  }, [deck]);
 
   useEffect(() => {
     void ensureFontsLoaded();
@@ -431,14 +557,6 @@ function App() {
         .then(() => store.listUnfinished())
         .then((sessions) => {
           setRestoreSessions(sessions);
-          const first = sessions[0];
-          if (first?.stats) {
-            ensureSeededDefaultMusic(
-              hashSeed(
-                `${first.identity.chatId ?? "chat"}|${first.stats.analysis.year}`,
-              ),
-            );
-          }
         })
         .catch(() => {});
     }
@@ -458,6 +576,8 @@ function App() {
     return () => {
       unsubscribe();
       controller.dispose();
+      if (seededMusicRef.current) seededMusicRef.current.cancelled = true;
+      seededMusicRef.current = null;
       for (const url of generatedUrlsRef.current) URL.revokeObjectURL(url);
       generatedUrlsRef.current = [];
     };
@@ -574,9 +694,6 @@ function App() {
       }
       worker.terminate();
       workerRef.current = null;
-      ensureSeededDefaultMusic(
-        hashSeed(`${data.summary.chat.id ?? "chat"}|${data.analysis.year}`),
-      );
       if (options.verified) {
         const verified = options.verified;
         const period = periodForYear(
@@ -636,9 +753,6 @@ function App() {
 
   function handleVerifyConfirm(settings: VerifiedSettings) {
     if (!pending) return;
-    ensureSeededDefaultMusic(
-      hashSeed(`${pending.summary.chat.id ?? "chat"}|${pending.analysis.year}`),
-    );
     startSoundtrack(selectedTracks);
     const file = pendingFileRef.current;
     if (file && settings.tz !== pending.summary.tz) {
@@ -656,11 +770,6 @@ function App() {
 
   function handleRestoreContinue(session: RestoreSession) {
     const stats = session.stats;
-    if (stats) {
-      ensureSeededDefaultMusic(
-        hashSeed(`${session.identity.chatId ?? "chat"}|${stats.analysis.year}`),
-      );
-    }
     startSoundtrack([]);
     const summary = summaryFromRestore(session);
     if (!summary) {
@@ -703,7 +812,6 @@ function App() {
   }
 
   function handleWatchDemo() {
-    ensureSeededDefaultMusic(hashSeed("demo|2026"));
     startSoundtrack([]);
     setDeck(buildDemoDeck());
     setPending(null);
@@ -757,6 +865,7 @@ function App() {
       {status === "idle" && demoScreen === "phone" && (
         <PhoneOpenOnComputer
           shareUrl={typeof window === "undefined" ? "" : window.location.href}
+          onWatchDemo={handleWatchDemo}
           onMakeOwn={handleMakeOwn}
           onBack={() => setDemoScreen("landing")}
         />
@@ -865,5 +974,7 @@ function App() {
 
 const root = document.getElementById("app");
 if (root) {
-  render(<App />, root);
+  const isLinkView =
+    typeof window !== "undefined" && window.location.pathname.startsWith("/w/");
+  render(isLinkView ? <LinkViewer /> : <App />, root);
 }

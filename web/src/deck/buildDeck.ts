@@ -23,6 +23,7 @@ import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
 import { mapParticipants } from "./participants.ts";
 import { scrubDeckSlidesForHideNames } from "./scrubDeck.ts";
+import { buildComparison } from "./yoy.ts";
 
 export interface ProbeDeck {
   deck: Deck;
@@ -457,6 +458,34 @@ export function buildDeck(
   });
 
   const yearAgg = summary.aggregates?.years[String(year)] ?? null;
+  const rawNameById = new Map(
+    summary.participants.map((participant) => [
+      participant.id,
+      participant.name,
+    ]),
+  );
+  const yoyNames: Array<string | null | undefined> = summary.aggregates
+    ? Object.keys(yearAgg?.participants ?? {}).map(
+        (id) => rawNameById.get(id) ?? null,
+      )
+    : [];
+  if (privacy.hideNames) {
+    for (const participant of summary.participants) {
+      if (typeof participant.name === "string") {
+        yoyNames.push(participant.name);
+      }
+    }
+    if (typeof summary.chat.name === "string") {
+      yoyNames.push(summary.chat.name);
+    }
+  }
+  const yoy = summary.aggregates
+    ? buildComparison(summary.aggregates, {
+        year,
+        hideNames: privacy.hideNames,
+        names: yoyNames,
+      })
+    : null;
   const recordPool = buildRecordPool(summary, yearAgg);
   let recordCursor = 0;
   const takeRecordBatch = (): Array<{
@@ -604,6 +633,7 @@ export function buildDeck(
         thenNow: analysis?.thenNow ?? null,
         tilt: analysis?.tilt.summary ?? null,
         pairWords: null,
+        ...(yoy ? { yoy } : {}),
       };
       return {
         id,

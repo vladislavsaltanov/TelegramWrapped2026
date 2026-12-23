@@ -89,6 +89,8 @@ export interface SoundtrackController {
   subscribe(listener: (snapshot: SoundtrackSnapshot) => void): () => void;
   refreshConfig(): Promise<ConfigFlags>;
   setDefaultMusicUrl(url: string): void;
+  setDefaultMusicUrlForSegment(index: number, url: string): void;
+  clearDefaultMusicUrls(): void;
   setTracks(tracks: readonly SelectedTrack[]): void;
   prepare(options?: SoundtrackPrepareOptions): Promise<void>;
   play(): boolean;
@@ -179,6 +181,7 @@ export function createSoundtrackController(
   const createObjectUrl = options.createObjectUrl ?? defaultCreateObjectUrl;
   const revokeObjectUrl = options.revokeObjectUrl ?? defaultRevokeObjectUrl;
   let defaultMusicUrl = options.defaultMusicUrl ?? DEFAULT_MUSIC_URL;
+  const defaultMusicUrls = new Map<number, string>();
   const segmentCount = normalizeInt(options.segmentCount, SEGMENT_COUNT, 1);
   const segmentDurationMs = Math.max(
     1,
@@ -375,7 +378,9 @@ export function createSoundtrackController(
   function applySource(source: ActiveSource, shouldPlay: boolean): void {
     const element = ensureAudio();
     const isDefault = source.kind === "default";
-    const nextSrc = isDefault ? defaultMusicUrl : source.result.url;
+    const nextSrc = isDefault
+      ? (defaultMusicUrls.get(segmentIndex) ?? defaultMusicUrl)
+      : source.result.url;
     const sameDefault =
       isDefault &&
       activeSource?.kind === "default" &&
@@ -712,10 +717,29 @@ export function createSoundtrackController(
   function setDefaultMusicUrl(url: string): void {
     if (disposed || url === defaultMusicUrl) return;
     defaultMusicUrl = url;
-    if (activeSource?.kind === "default") {
+    if (
+      activeSource?.kind === "default" &&
+      !defaultMusicUrls.has(segmentIndex)
+    ) {
       applySource({ kind: "default" }, isRunning(state));
       publish();
     }
+  }
+
+  function setDefaultMusicUrlForSegment(index: number, url: string): void {
+    if (disposed) return;
+    const clamped = Math.min(segmentCount - 1, Math.max(0, Math.trunc(index)));
+    if (defaultMusicUrls.get(clamped) === url) return;
+    defaultMusicUrls.set(clamped, url);
+    if (activeSource?.kind === "default" && clamped === segmentIndex) {
+      applySource({ kind: "default" }, isRunning(state));
+      publish();
+    }
+  }
+
+  function clearDefaultMusicUrls(): void {
+    if (disposed) return;
+    defaultMusicUrls.clear();
   }
 
   function setTracks(tracks: readonly SelectedTrack[]): void {
@@ -925,6 +949,8 @@ export function createSoundtrackController(
     subscribe,
     refreshConfig,
     setDefaultMusicUrl,
+    setDefaultMusicUrlForSegment,
+    clearDefaultMusicUrls,
     setTracks,
     prepare,
     play,

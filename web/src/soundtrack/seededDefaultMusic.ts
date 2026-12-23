@@ -1,5 +1,8 @@
-/** Generates the seeded 300 s default loop off the main thread. */
-export function generateSeededDefaultMusicUrl(seed: number): Promise<string> {
+/** Generates one 30 s default-music segment off the main thread. */
+export function generateSeededDefaultMusicChunkUrl(
+  seed: number,
+  segment: number,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     if (typeof Worker === "undefined") {
       reject(new Error("WORKER_UNAVAILABLE"));
@@ -26,6 +29,6 @@ export function generateSeededDefaultMusicUrl(seed: number): Promise<string> {
       finish(URL.createObjectURL(new Blob([buffer], { type: "audio/wav" })));
     };
     worker.onerror = () => finish(null);
-    worker.postMessage({ seed });
+    worker.postMessage({ seed, segment });
   });
 }

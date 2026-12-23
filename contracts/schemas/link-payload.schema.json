@@ -30,6 +30,7 @@
         "to": { "$ref": "deck.schema.json#/$defs/privacyDate" }
       }
     },
+    "musicSeed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
     "privacy": { "$ref": "deck.schema.json#/$defs/privacy" },
     "participants": {
       "type": "array",

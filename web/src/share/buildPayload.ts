@@ -21,6 +21,7 @@ import type {
   YoyData,
 } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
+import { deckMusicSeed } from "../background/deckSource.ts";
 import { safeRecordLabels } from "../categories/people/labels.ts";
 import { createNameScrubber, type NameScrubber } from "./scrub.ts";
 
@@ -809,6 +810,7 @@ export function buildLinkPayload(
         ? null
         : truncate(deck.chatTitle, 256),
     period: { from: deck.period.from, to: deck.period.to },
+    musicSeed: deckMusicSeed(deck),
     privacy: {
       hideNames: privacy.hideNames,
       hideQuotes: privacy.hideQuotes,

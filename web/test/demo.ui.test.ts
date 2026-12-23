@@ -136,6 +136,7 @@ describe("phone open-on-computer component", () => {
   it("renders title, share button, copy button and Saved Messages hint", () => {
     const onShareClick = vi.fn();
     const onCopyClick = vi.fn();
+    const onWatchDemo = vi.fn();
     const onMakeOwn = vi.fn();
     const onBack = vi.fn();
     const url = "https://wrapped.example/w/abc#key";
@@ -145,6 +146,7 @@ describe("phone open-on-computer component", () => {
       feedback: "idle",
       onShareClick,
       onCopyClick,
+      onWatchDemo,
       onMakeOwn,
       onBack,
     });
@@ -156,17 +158,20 @@ describe("phone open-on-computer component", () => {
     expect(fullText).toContain("Сделать свой");
 
     const buttons = collect(tree, "button");
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
     expect(textOf(buttons[0] as VNode)).toBe("Отправить ссылку");
     expect(textOf(buttons[1] as VNode)).toBe("Скопировать ссылку");
-    expect(textOf(buttons[2] as VNode)).toBe("Сделать свой");
-    expect(textOf(buttons[3] as VNode)).toBe("Назад");
+    expect(textOf(buttons[2] as VNode)).toBe("Смотреть демо");
+    expect(textOf(buttons[3] as VNode)).toBe("Сделать свой");
+    expect(textOf(buttons[4] as VNode)).toBe("Назад");
     propsOf<{ onClick: () => void }>(buttons[0] as VNode).onClick();
     propsOf<{ onClick: () => void }>(buttons[1] as VNode).onClick();
     propsOf<{ onClick: () => void }>(buttons[2] as VNode).onClick();
     propsOf<{ onClick: () => void }>(buttons[3] as VNode).onClick();
+    propsOf<{ onClick: () => void }>(buttons[4] as VNode).onClick();
     expect(onShareClick).toHaveBeenCalledTimes(1);
     expect(onCopyClick).toHaveBeenCalledTimes(1);
+    expect(onWatchDemo).toHaveBeenCalledTimes(1);
     expect(onMakeOwn).toHaveBeenCalledTimes(1);
     expect(onBack).toHaveBeenCalledTimes(1);
   });

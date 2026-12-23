@@ -13,6 +13,7 @@ import { demoTexts } from "./demoTexts.ts";
 export interface PhoneOpenOnComputerProps {
   shareUrl: string;
   onShare?: (payload: PhoneSharePayload) => void | Promise<void>;
+  onWatchDemo?: () => void;
   onMakeOwn?: () => void;
   onBack?: () => void;
 }
@@ -27,6 +28,7 @@ export interface PhoneOpenOnComputerViewProps extends PhoneOpenOnComputerProps {
 
 export function PhoneOpenOnComputerView({
   shareUrl,
+  onWatchDemo,
   onMakeOwn,
   onBack,
   feedback,
@@ -64,6 +66,16 @@ export function PhoneOpenOnComputerView({
         >
           {demoTexts.phone.copy}
         </button>
+        {onWatchDemo && (
+          <button
+            type="button"
+            class="demo-button demo-button-secondary"
+            style={s.secondary}
+            onClick={onWatchDemo}
+          >
+            {demoTexts.landing.watchDemo}
+          </button>
+        )}
       </div>
       {feedback === "copied" && (
         <p class="demo-feedback" role="status" style={s.feedback}>
@@ -119,6 +131,7 @@ export function PhoneOpenOnComputerView({
 export function PhoneOpenOnComputer({
   shareUrl,
   onShare,
+  onWatchDemo,
   onMakeOwn,
   onBack,
 }: PhoneOpenOnComputerProps) {
@@ -152,6 +165,7 @@ export function PhoneOpenOnComputer({
       onCopyClick={() => {
         void handleCopy();
       }}
+      {...(onWatchDemo === undefined ? {} : { onWatchDemo })}
       {...(onMakeOwn === undefined ? {} : { onMakeOwn })}
       {...(onBack === undefined ? {} : { onBack })}
     />

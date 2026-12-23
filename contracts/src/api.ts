@@ -59,6 +59,8 @@ export interface LinkPayload {
   chatKind: ChatKind;
   chatTitle: string | null;
   period: { from: string; to: string };
+  /** Seeded default-music seed so a shared deck plays the same soundtrack. */
+  musicSeed?: number;
   privacy: { hideNames: boolean; hideQuotes: boolean; hideDates: boolean };
   participants: DeckParticipant[];
   slides: DeckSlide[];

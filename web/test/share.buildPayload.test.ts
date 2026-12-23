@@ -9,6 +9,7 @@ import type {
   PrivacyToggles,
 } from "@tgwrapped/contracts";
 import { describe, expect, it } from "vitest";
+import { deckMusicSeed } from "../src/background/deckSource.ts";
 import {
   assertPayloadSize,
   buildLinkPayload,
@@ -624,6 +625,20 @@ describe("buildLinkPayload privacy", () => {
         ? mirror.data.cards.some((card) => card.participantId === "p99")
         : true,
     ).toBe(false);
+  });
+});
+
+describe("seeded music seed in payload", () => {
+  it("stores the same seed used for the deck background and varies by chat", () => {
+    const deck = makeDeck();
+    const payload = buildLinkPayload(deck, deck.privacy);
+    expect(payload.musicSeed).toBe(deckMusicSeed(deck));
+    expect(payload.musicSeed).toBeGreaterThanOrEqual(0);
+
+    const other = makeDeck({ chatTitle: "Другой чат" });
+    const otherPayload = buildLinkPayload(other, other.privacy);
+    expect(otherPayload.musicSeed).toBe(deckMusicSeed(other));
+    expect(otherPayload.musicSeed).not.toBe(payload.musicSeed);
   });
 });
 

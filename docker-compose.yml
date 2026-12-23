@@ -9,10 +9,12 @@ services:
     restart: unless-stopped
     environment:
       FLAGS_PATH: /app/flags.json
+      LINKS_DB_PATH: /data/links.sqlite3
       # Only the Caddy container (static IP below) may set the client IP.
       TRUSTED_PROXIES: 172.28.0.2/32
     volumes:
       - ./flags.json:/app/flags.json:ro
+      - links_data:/data
     networks:
       tgwrapped:
         ipv4_address: 172.28.0.3
@@ -59,3 +61,4 @@ networks:
 volumes:
   caddy_data:
   caddy_config:
+  links_data:

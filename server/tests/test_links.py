@@ -4,7 +4,8 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import fields
+import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -42,11 +43,14 @@ def build_application(
     *,
     links: bool = True,
     clock: FakeClock | None = None,
-    env: dict[str, int] | None = None,
+    env: dict[str, int | str] | None = None,
 ):
     flags_path = tmp_path / "flags.json"
     write_flags(flags_path, links=links)
     monkeypatch.setenv("FLAGS_PATH", str(flags_path))
+    db_path = tmp_path / "links.sqlite3"
+    if "LINKS_DB_PATH" not in (env or {}):
+        monkeypatch.setenv("LINKS_DB_PATH", str(db_path))
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, str(value))
     fake_clock = clock or FakeClock()
@@ -59,7 +63,7 @@ def build_client(
     *,
     links: bool = True,
     clock: FakeClock | None = None,
-    env: dict[str, int] | None = None,
+    env: dict[str, int | str] | None = None,
     peer: str = "testclient",
 ):
     application, flags_path, fake_clock = build_application(
@@ -258,17 +262,94 @@ def test_ids_and_tokens_are_random_unique_and_only_hash_stored(
     assert all(re.fullmatch(r"[A-Za-z0-9_-]{32,128}", value) for value in tokens)
     assert all(len(bytes.fromhex(value)) == 16 for value in ids)
 
-    store = client.app.state.link_store
-    entries = list(store._entries.values())
+    with closing(sqlite3.connect(tmp_path / "links.sqlite3")) as connection:
+        columns = [
+            row[1] for row in connection.execute("PRAGMA table_info(links)")
+        ]
+        entries = connection.execute(
+            "SELECT ciphertext, token_hash, expires_at FROM links"
+        ).fetchall()
+    assert columns == ["id", "ciphertext", "token_hash", "expires_at"]
     assert len(entries) == 5
-    for entry in entries:
-        assert {field.name for field in fields(entry)} == {
-            "ciphertext",
-            "token_hash",
-            "expires_at",
+    for ciphertext, token_hash, expires_at in entries:
+        assert isinstance(ciphertext, bytes)
+        assert token_hash not in tokens
+        assert len(token_hash) == 64
+        assert isinstance(expires_at, int)
+
+
+def test_sqlite_pragmas_schema_and_no_raw_token_on_disk(monkeypatch, tmp_path):
+    client, _, _ = build_client(monkeypatch, tmp_path)
+    created = client.post("/api/w", content=b"secret-ciphertext").json()
+
+    store = client.app.state.link_store
+    assert store._path == tmp_path / "links.sqlite3"
+    with store._connect() as connection:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection.execute("PRAGMA secure_delete").fetchone()[0] == 1
+        assert connection.execute("PRAGMA synchronous").fetchone()[0] == 1
+        assert connection.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+        index_rows = connection.execute("PRAGMA index_list(links)").fetchall()
+        indexes = {
+            row[1]: [
+                info[2]
+                for info in connection.execute(
+                    f"PRAGMA index_info('{row[1]}')"
+                ).fetchall()
+            ]
+            for row in index_rows
         }
-        assert entry.token_hash not in tokens
-        assert len(entry.token_hash) == 64
+    assert indexes.get("links_expires_at") == ["expires_at"]
+
+    token_bytes = created["deleteToken"].encode("utf-8")
+    for suffix in ("", "-wal", "-shm"):
+        path = tmp_path / f"links.sqlite3{suffix}"
+        if path.exists():
+            assert token_bytes not in path.read_bytes()
+
+
+def test_link_persists_delete_persists_across_app_instances(monkeypatch, tmp_path):
+    clock = FakeClock()
+    first_client, _, _ = build_client(monkeypatch, tmp_path, clock=clock)
+    created = first_client.post("/api/w", content=b"persisted-ciphertext").json()
+    first_client.close()
+
+    second_client, _, _ = build_client(monkeypatch, tmp_path, clock=clock)
+    fetched = second_client.get(f"/api/w/{created['id']}")
+    assert fetched.status_code == 200
+    assert fetched.content == b"persisted-ciphertext"
+
+    deleted = second_client.delete(
+        f"/api/w/{created['id']}",
+        headers={"X-Delete-Token": created["deleteToken"]},
+    )
+    assert deleted.status_code == 204
+    second_client.close()
+
+    third_client, _, _ = build_client(monkeypatch, tmp_path, clock=clock)
+    assert third_client.get(f"/api/w/{created['id']}").status_code == 404
+
+
+def test_ttl_expiry_persists_and_row_is_purged(monkeypatch, tmp_path):
+    clock = FakeClock()
+    first_client, _, _ = build_client(monkeypatch, tmp_path, clock=clock)
+    created = first_client.post("/api/w", content=b"expiring").json()
+    first_client.close()
+
+    clock.now += LINK_TTL_DAYS * 24 * 60 * 60 - 1
+    second_client, _, _ = build_client(monkeypatch, tmp_path, clock=clock)
+    assert second_client.get(f"/api/w/{created['id']}").content == b"expiring"
+    second_client.close()
+
+    clock.now += 1
+    third_client, _, _ = build_client(monkeypatch, tmp_path, clock=clock)
+    expired = third_client.get(f"/api/w/{created['id']}")
+    assert expired.status_code == 404
+    assert expired.json() == {"error": "not_found"}
+    third_client.close()
+
+    with closing(sqlite3.connect(tmp_path / "links.sqlite3")) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM links").fetchone()[0] == 0
 
 
 def test_ttl_expiry_missing_and_expired_are_indistinguishable(monkeypatch, tmp_path):

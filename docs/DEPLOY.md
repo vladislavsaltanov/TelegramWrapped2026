@@ -5,7 +5,7 @@
 - `api` — FastAPI/uvicorn (`server/Dockerfile`), порт 8000 наружу **не** публикуется; `TRUSTED_PROXIES=172.28.0.2/32` (доверяет только Caddy).
 - `caddy` — HTTPS (Let's Encrypt автоматически), статика `web/dist` с SPA-fallback, `/s1.html`, прокси `/api/*` на `api:8000`. Публикует только 80/tcp, 443/tcp, 443/udp.
 
-Образы закреплены по digest: `node:26.15.1-bookworm-slim`, `python:3.13-slim-bookworm`, `caddy:2.11.9-alpine`, `ghcr.io/astral-sh/uv:0.12.5`. `flags.json` в git не попадает и монтируется в контейнер только на чтение.
+Образы закреплены по digest: `node:26.15.1-bookworm-slim`, `python:3.13-slim-bookworm`, `caddy:2.11.9-alpine`, `ghcr.io/astral-sh/uv:0.12.5`. `flags.json` в git не попадает и монтируется в контейнер только на чтение. Ссылки хранятся в SQLite на именованном томе `tgwrapped_links_data` (`/data/links.sqlite3`, WAL, `secure_delete=ON`, TTL 7 дней) и переживают перезапуск/пересоздание контейнера.
 
 ## 1. DNS
 
@@ -88,7 +88,7 @@ chmod 644 flags.json
 
 - `soundtrack: true` — прокси Deezer `/api/search` и `/api/track`; рычаг для аварийного выключения музыки/поиска.
 - `serverNlp: false` — `/api/tone` и модель Thymos (L4) не включены. Включать только после готовности L4 (согласие, обезличивание, скачанная модель и её монтирование в контейнер); в текущем compose модели не монтируются.
-- `links: true` — шифрованные ссылки `/api/w` на 7 дней (текущий сервер их поддерживает). Поставьте `false`, чтобы временно отключить создание/чтение ссылок.
+- `links: true` — шифрованные ссылки `/api/w` на 7 дней (текущий сервер их поддерживает; SQLite на томе `links_data`, ссылки переживают перезапуск). Поставьте `false`, чтобы временно отключить создание/чтение ссылок.
 
 ## 4. Запуск
 
@@ -99,7 +99,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Первая сборка скачивает базовые образы и зависимости (Node/pnpm для фронтенда, Python/uv для API), поэтому занимает несколько минут. Caddy стартует после того, как `api` станет `healthy`, и запрашивает сертификат Let's Encrypt.
+Первая сборка скачивает базовые образы и зависимости (Node/pnpm для фронтенда, Python/uv для API), поэтому занимает несколько минут. Docker создаёт именованный том `tgwrapped_links_data` и монтирует его в `api` как `/data` (каталог в образе принадлежит uid 10001). Caddy стартует после того, как `api` станет `healthy`, и запрашивает сертификат Let's Encrypt.
 
 Логи:
 
@@ -203,9 +203,9 @@ docker compose ps
 curl -fsS https://wrapped.madebykowie.ru/api/config
 ```
 
-`flags.json` остаётся на месте (не отслеживается git), тома Caddy сохраняются. После обновления повторите проверки из §5. При необходимости удалите старые образы: `docker image prune -f`.
+`flags.json` остаётся на месте (не отслеживается git), тома Caddy и `tgwrapped_links_data` сохраняются. После обновления повторите проверки из §5. При необходимости удалите старые образы: `docker image prune -f`.
 
-## 8. Бэкап и восстановление томов Caddy
+## 8. Бэкап и восстановление томов Caddy и ссылок
 
 Тома `tgwrapped_caddy_data` и `tgwrapped_caddy_config` содержат ACME-аккаунт, сертификаты и ключи. Это приватные данные: не коммитить и не пересылать.
 
@@ -236,15 +236,43 @@ docker run --rm --entrypoint tar \
 docker compose up -d
 ```
 
+### Том ссылок `tgwrapped_links_data`
+
+Плановые бэкапы базы ссылок не нужны (BUILD_SPEC §2: TTL 7 дней, очистка по `expires_at`, без бэкапов этой базы). Том всё равно можно сохранить для переноса или отладки; для согласованной копии WAL-базы на время копирования остановите `api`:
+
+```bash
+cd /opt/tgwrapped
+mkdir -p backups
+docker compose stop api
+docker run --rm --entrypoint tar \
+  -v tgwrapped_links_data:/data:ro \
+  -v /opt/tgwrapped/backups:/backup \
+  tgwrapped-caddy:local czf /backup/links-$(date +%F).tar.gz -C / data
+chmod 600 /opt/tgwrapped/backups/links-*.tar.gz
+docker compose start api
+```
+
+Восстановление (остановить `api`; на чистом VPS предварительно `docker volume create tgwrapped_links_data`):
+
+```bash
+cd /opt/tgwrapped
+docker compose stop api
+docker run --rm --entrypoint tar \
+  -v tgwrapped_links_data:/data \
+  -v /opt/tgwrapped/backups:/backup:ro \
+  tgwrapped-caddy:local xzf /backup/links-ГГГГ-ММ-ДД.tar.gz -C /
+docker compose start api
+```
+
 ## 9. Остановка
 
 ```bash
 docker compose stop     # остановить контейнеры, данные и тома сохраняются
-docker compose down     # удалить контейнеры и сеть, тома Caddy сохраняются
-docker compose down -v  # внимание: удаляет и тома Caddy (сертификаты/аккаунт)
+docker compose down     # удалить контейнеры и сеть, тома Caddy и ссылок сохраняются
+docker compose down -v  # внимание: удаляет и тома Caddy (сертификаты/аккаунт), и ссылки
 ```
 
-API сейчас без собственных дисковых данных (кроме примонтированного `flags.json`): ссылки хранятся в памяти единственного процесса `api` (`--workers 1`) и пропадают при его перезапуске.
+API хранит ссылки в SQLite на томе `tgwrapped_links_data` (`/data/links.sqlite3`, WAL, `secure_delete=ON`, TTL 7 дней, только шифротекст, хеш токена удаления и `expires_at`): они переживают перезапуск и пересоздание контейнера `api`. `flags.json` по-прежнему монтируется только на чтение.
 
 ## 10. Откат и диагностика
 

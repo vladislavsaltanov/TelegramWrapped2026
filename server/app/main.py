@@ -25,6 +25,7 @@ from app.deezer import (
 )
 from app.limits import SearchRateLimiter
 from app.links import (
+    DEFAULT_LINKS_DB_PATH,
     LinkStore,
     StorageFullError,
     is_valid_link_id,
@@ -273,6 +274,7 @@ def create_app(
         limit=_env_positive_int("TRACK_RATE_LIMIT", TRACK_RATE_LIMIT)
     )
     application.state.link_store = link_store or LinkStore(
+        os.environ.get("LINKS_DB_PATH") or DEFAULT_LINKS_DB_PATH,
         max_bytes=_env_positive_int("LINK_MAX_BYTES", LINK_MAX_BYTES),
         ttl_seconds=link_ttl_days * 24 * 60 * 60,
         max_total_bytes=_env_positive_int(

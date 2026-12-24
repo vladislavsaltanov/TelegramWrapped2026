@@ -1,4 +1,4 @@
-export { buildDemoDeck } from "./demoDeck.ts";
+export { buildDemoDeck, buildDemoDmDeck } from "./demoDeck.ts";
 export {
   EXPORT_STEPS,
   type ExportStep,

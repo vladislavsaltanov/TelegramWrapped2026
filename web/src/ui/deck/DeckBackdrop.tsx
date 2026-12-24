@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 const GRADIENT =
-  "radial-gradient(120% 90% at 12% 4%, rgba(157, 140, 255, 0.22), transparent 56%), radial-gradient(100% 80% at 88% 92%, rgba(124, 200, 242, 0.18), transparent 58%), radial-gradient(80% 60% at 50% 50%, rgba(143, 227, 200, 0.07), transparent 65%), linear-gradient(160deg, #151A36 0%, #0B0D1F 55%, #0B0D1F 100%)";
+  "radial-gradient(120% 90% at 12% 4%, rgba(255, 199, 160, 0.24), transparent 56%), radial-gradient(100% 80% at 88% 92%, rgba(185, 180, 255, 0.2), transparent 58%), radial-gradient(80% 60% at 50% 50%, rgba(247, 166, 193, 0.09), transparent 65%), linear-gradient(160deg, #1C1424 0%, #120D16 55%, #120D16 100%)";
 
 export function DeckBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -43,7 +43,7 @@ export function DeckBackdrop() {
       for (const star of stars) {
         const alpha =
           0.16 + 0.24 * (0.5 + 0.5 * Math.sin(time * 0.7 + star.phase));
-        ctx.fillStyle = `rgba(242, 240, 255, ${alpha.toFixed(3)})`;
+        ctx.fillStyle = `rgba(255, 244, 226, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(star.x * width, star.y * height, star.r, 0, Math.PI * 2);
         ctx.fill();
@@ -58,10 +58,10 @@ export function DeckBackdrop() {
         const amp = (18 + 42 * Math.sin(t * Math.PI)) * (height / 900 + 0.55);
         const color =
           i % 3 === 0
-            ? "157, 140, 255"
+            ? "255, 199, 160"
             : i % 3 === 1
-              ? "124, 200, 242"
-              : "231, 161, 196";
+              ? "185, 180, 255"
+              : "247, 166, 193";
         const alpha = 0.05 + 0.07 * (1 - Math.abs(t - 0.5) * 1.4);
         ctx.strokeStyle = `rgba(${color}, ${alpha.toFixed(3)})`;
         ctx.lineWidth = i % 5 === 0 ? 1.4 : 1;
@@ -89,9 +89,9 @@ export function DeckBackdrop() {
         height / 2,
         Math.max(width, height) * 0.72,
       );
-      vignette.addColorStop(0, "rgba(11, 13, 31, 0)");
-      vignette.addColorStop(0.62, "rgba(11, 13, 31, 0.22)");
-      vignette.addColorStop(1, "rgba(7, 8, 22, 0.78)");
+      vignette.addColorStop(0, "rgba(18, 13, 22, 0)");
+      vignette.addColorStop(0.62, "rgba(18, 13, 22, 0.22)");
+      vignette.addColorStop(1, "rgba(8, 5, 12, 0.78)");
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
     };

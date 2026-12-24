@@ -2,6 +2,7 @@ import type { DeckSlide } from "@tgwrapped/contracts";
 import { describe, expect, it } from "vitest";
 import {
   buildDemoDeck,
+  buildDemoDmDeck,
   buildPhoneSharePayload,
   buildPhoneShareText,
   EXPORT_STEPS,
@@ -296,6 +297,105 @@ describe("demo deck", () => {
       expect(chapter.period.from).toMatch(DATE_RE);
       expect(chapter.period.to).toMatch(DATE_RE);
     }
+  });
+});
+
+describe("personal chat demo deck", () => {
+  it("has 10 segments of 30 seconds in DM mode", () => {
+    const deck = buildDemoDmDeck();
+    expect(deck.mode).toBe("dm");
+    expect(deck.year).toBe(2026);
+    expect(deck.chatTitle).toBe("Аня и Миша");
+    expect(deck.segments).toHaveLength(10);
+    expect(deck.chapters).toHaveLength(3);
+    expect(deck.participants).toHaveLength(2);
+    for (const [index, segment] of deck.segments.entries()) {
+      expect(segment.id).toBe(`s${String(index + 1).padStart(2, "0")}`);
+      expect(segment.index).toBe(index);
+      expect(segment.durationSec).toBe(30);
+      expect(segment.slides).toHaveLength(1);
+      expect(segment.slides[0]?.id).toBe(segment.id);
+    }
+    expect(deck.segments.reduce((sum, s) => sum + s.durationSec, 0)).toBe(300);
+    const slides = deck.segments.flatMap((segment) => segment.slides);
+    expect(slides.map((slide) => slide.kind)).toEqual(EXPECTED_KINDS);
+    expect(JSON.stringify(deck).toLowerCase()).not.toContain("заглушка");
+  });
+
+  it("contains pair balance, two-option riddles, pair words and roles", () => {
+    const deck = buildDemoDmDeck();
+    const slides = deck.segments.flatMap((segment) => segment.slides);
+    const [prologue] = slides;
+    expect(prologue?.kind).toBe("prologue");
+    if (prologue?.kind === "prologue") {
+      expect(prologue.data.msgCount).toBe(15600);
+      expect(prologue.data.participantCount).toBe(2);
+      expect(prologue.data.balance).toHaveLength(2);
+      const balance = prologue.data.balance ?? [];
+      expect(balance.reduce((sum, item) => sum + item.msgShare, 0)).toBeCloseTo(
+        1,
+        5,
+      );
+      expect(
+        balance.reduce((sum, item) => sum + item.wordShare, 0),
+      ).toBeCloseTo(1, 5);
+    }
+
+    const riddles = slides.filter((slide) => slide.kind === "riddle");
+    expect(riddles).toHaveLength(2);
+    for (const slide of riddles) {
+      if (slide.kind !== "riddle") continue;
+      expect(slide.data.options).toHaveLength(2);
+      expect(
+        slide.data.options.some(
+          (option) => option.id === slide.data.correctOptionId,
+        ),
+      ).toBe(true);
+    }
+
+    const words = slides.find((slide) => slide.kind === "words");
+    expect(words?.kind).toBe("words");
+    if (words?.kind === "words") {
+      expect(words.data.pairWords).not.toBeNull();
+      expect(words.data.pairWords?.shared.length ?? 0).toBeGreaterThan(0);
+      expect(words.data.pairWords?.personal).toHaveLength(2);
+      expect(words.data.born.length).toBeGreaterThan(0);
+      expect(words.data.died.length).toBeGreaterThan(0);
+    }
+
+    const mirror = slides.find((slide) => slide.kind === "mirror");
+    expect(mirror?.kind).toBe("mirror");
+    if (mirror?.kind === "mirror") {
+      expect(mirror.data.selectable).toBe(true);
+      expect(mirror.data.cards).toHaveLength(2);
+      expect(mirror.data.pairRoles).toHaveLength(2);
+      const ids = new Set(deck.participants.map((p) => p.id));
+      for (const role of mirror.data.pairRoles ?? []) {
+        expect(ids.has(role.participantId)).toBe(true);
+      }
+    }
+
+    const finale = slides[slides.length - 1];
+    expect(finale?.kind).toBe("finale");
+    if (finale?.kind === "finale") {
+      const summary = finale.data.summary;
+      expect(
+        summary.some(
+          (item) => item.label === "сообщений" && item.value === 15600,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("is deterministic and returns a fresh copy each time", () => {
+    const first = buildDemoDmDeck();
+    const second = buildDemoDmDeck();
+    expect(first).toEqual(second);
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    if (first.segments[0]?.slides[0]) {
+      first.segments[0].slides[0].title = "changed";
+    }
+    expect(buildDemoDmDeck().segments[0]?.slides[0]?.title).not.toBe("changed");
   });
 });
 

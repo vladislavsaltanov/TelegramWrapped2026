@@ -577,3 +577,438 @@ export function buildDemoDeck(): Deck {
     tracks: [],
   };
 }
+
+function makeDmSlides(): DeckSlide[] {
+  const dmParticipants: DeckParticipant[] = [
+    { id: "p1", name: "Аня", msgCount: 8420 },
+    { id: "p2", name: "Миша", msgCount: 7180 },
+  ];
+  const dmChapters: DeckChapter[] = [
+    {
+      index: 0,
+      name: "Зима вдвоём",
+      period: { from: "2026-01-01", to: "2026-04-30" },
+      msgCount: 5100,
+      segmentId: "s02",
+    },
+    {
+      index: 1,
+      name: "Летние ночи",
+      period: { from: "2026-05-01", to: "2026-08-31" },
+      msgCount: 5600,
+      segmentId: "s04",
+    },
+    {
+      index: 2,
+      name: "Осень без тишины",
+      period: { from: "2026-09-01", to: "2026-12-31" },
+      msgCount: 4900,
+      segmentId: "s07",
+    },
+  ];
+  const [winter, summer, autumn] = dmChapters;
+  if (!winter || !summer || !autumn) throw new Error("DM chapters incomplete");
+  const prologue: DeckSlide = {
+    id: "s01",
+    kind: "prologue",
+    title: texts.slides.prologueTitle,
+    subtitle: "2026",
+    data: {
+      msgCount: 15600,
+      activeDays: 329,
+      participantCount: 2,
+      firstMessage: { day: "2026-01-01", authorId: "p1" },
+      balance: [
+        { participantId: "p1", msgShare: 0.54, wordShare: 0.52 },
+        { participantId: "p2", msgShare: 0.46, wordShare: 0.48 },
+      ],
+    },
+  };
+  const chapterOne: DeckSlide = {
+    id: "s02",
+    kind: "chapter",
+    title: winter.name,
+    data: makeChapterData(
+      winter,
+      "p1",
+      [
+        { w: "потом", c: 148 },
+        { w: "давай", c: 121 },
+        { w: "смешно", c: 94 },
+        { w: "знаешь", c: 77 },
+      ],
+      {
+        code: "longestStreak",
+        label: texts.slides.recordLongestStreak,
+        value: 47,
+        participantId: null,
+      },
+      { day: "2026-02-14", msgCount: 118 },
+    ),
+  };
+  const crownRiddle: DeckSlide = {
+    id: "s03",
+    kind: "riddle",
+    title: texts.slides.riddleKinds.crownWord,
+    data: {
+      riddle: "crownWord",
+      question: "Кто первым написал «ты спишь?» в этом году?",
+      options: [
+        { id: "p1", label: "Аня" },
+        { id: "p2", label: "Миша" },
+      ],
+      correctOptionId: "p1",
+      reveal:
+        "Аня спросила это 2 января. Потом фраза звучала ещё 46 раз — и почти всегда после полуночи.",
+      detail: { day: "2026-01-02", repeats: 46, authorId: "p1" },
+      revealAfterSec: 15,
+    },
+  };
+  const chapterTwo: DeckSlide = {
+    id: "s04",
+    kind: "chapter",
+    title: summer.name,
+    data: makeChapterData(
+      summer,
+      "p2",
+      [
+        { w: "потом", c: 163 },
+        { w: "давай", c: 139 },
+        { w: "завтра", c: 112 },
+        { w: "домой", c: 58 },
+      ],
+      {
+        code: "longestGap",
+        label: texts.slides.recordLongestGap,
+        value: 4,
+        participantId: null,
+      },
+      null,
+    ),
+  };
+  const spikeDay: DeckSlide = {
+    id: "s05",
+    kind: "spikeDay",
+    title: texts.slides.spikeKicker,
+    data: {
+      day: "2026-07-18",
+      msgCount: 236,
+      participantIds: ["p1", "p2"],
+      unusualWords: [
+        { w: "потом", c: 14 },
+        { w: "давай", c: 11 },
+        { w: "завтра", c: 9 },
+      ],
+      isFallback: false,
+    },
+  };
+  const nightRiddle: DeckSlide = {
+    id: "s06",
+    kind: "riddle",
+    title: texts.slides.riddleKinds.nightOwl,
+    data: {
+      riddle: "nightOwl",
+      question: "Кто чаще был в сети в 3 ночи?",
+      options: [
+        { id: "p1", label: "Аня" },
+        { id: "p2", label: "Миша" },
+      ],
+      correctOptionId: "p2",
+      reveal: "Миша — 34 ночи. В чате в это время было 412 сообщений.",
+      detail: { nights: 34, messages: 412, authorId: "p2" },
+      revealAfterSec: 15,
+    },
+  };
+  const chapterThree: DeckSlide = {
+    id: "s07",
+    kind: "chapter",
+    title: autumn.name,
+    data: makeChapterData(
+      autumn,
+      "p1",
+      [
+        { w: "смешно", c: 151 },
+        { w: "домой", c: 104 },
+        { w: "давай", c: 92 },
+        { w: "потом", c: 86 },
+      ],
+      {
+        code: "topEmoji",
+        label: texts.slides.recordTopEmoji,
+        value: "🥰",
+        participantId: null,
+      },
+      { day: "2026-10-03", msgCount: 142 },
+    ),
+  };
+  const words: DeckSlide = {
+    id: "s08",
+    kind: "words",
+    title: texts.slides.wordsKicker,
+    data: {
+      topWords: [
+        { w: "потом", c: 418 },
+        { w: "давай", c: 356 },
+        { w: "смешно", c: 287 },
+        { w: "знаешь", c: 241 },
+        { w: "домой", c: 198 },
+      ],
+      born: [
+        { w: "началось", c: 64 },
+        { w: "вдвоём", c: 52 },
+        { w: "суббота", c: 38 },
+      ],
+      died: [
+        { w: "ага", c: 22 },
+        { w: "ладно", c: 17 },
+      ],
+      thenNow: {
+        before: {
+          peakHour: 21,
+          medianLength: 34,
+          topEmoji: [
+            { e: "😂", c: 420 },
+            { e: "🥲", c: 180 },
+          ],
+          topWords: [
+            { w: "привет", c: 120 },
+            { w: "как", c: 96 },
+          ],
+          activePeople: 2,
+        },
+        after: {
+          peakHour: 23,
+          medianLength: 41,
+          topEmoji: [
+            { e: "🥰", c: 310 },
+            { e: "😂", c: 140 },
+          ],
+          topWords: [
+            { w: "потом", c: 88 },
+            { w: "давай", c: 74 },
+          ],
+          activePeople: 2,
+        },
+      },
+      tilt: {
+        code: "smalltalk",
+        label: "Тёплый",
+        share: 0.62,
+        signs: ["потом", "давай", "смешно"],
+        confidenceNote: "По словам и времени ответа",
+      },
+      pairWords: {
+        shared: [
+          { w: "потом", c: 212 },
+          { w: "давай", c: 178 },
+          { w: "домой", c: 96 },
+          { w: "кофе", c: 54 },
+        ],
+        personal: [
+          {
+            participantId: "p1",
+            words: [
+              { w: "смешно", c: 141 },
+              { w: "знаешь", c: 118 },
+            ],
+          },
+          {
+            participantId: "p2",
+            words: [
+              { w: "завтра", c: 133 },
+              { w: "ладно", c: 91 },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const mirror: DeckSlide = {
+    id: "s09",
+    kind: "mirror",
+    title: texts.slides.mirrorKicker,
+    data: {
+      selectable: true,
+      participants: dmParticipants.map((participant) => ({ ...participant })),
+      cards: [
+        {
+          participantId: "p1",
+          superpower: {
+            code: "initiator",
+            label: "Заводит разговор",
+            evidence: 0.63,
+          },
+          fastestReplyToId: "p2",
+          became: {
+            before: {
+              medianLength: 26,
+              peakHour: 21,
+              topEmoji: [{ e: "😂", c: 90 }],
+              newWord: "привет",
+            },
+            after: {
+              medianLength: 41,
+              peakHour: 23,
+              topEmoji: [{ e: "🥰", c: 140 }],
+              newWord: "началось",
+            },
+          },
+          favoriteWords: [
+            { w: "смешно", c: 141 },
+            { w: "знаешь", c: 118 },
+            { w: "потом", c: 96 },
+          ],
+          fingerprint: makeFingerprint({
+            emojiPer100: 4.8,
+            medianLength: 41,
+            medianReplySec: 74,
+            initiatedShare: 0.63,
+          }),
+          axes: [
+            { code: "initiative", value: 0.63 },
+            { code: "replySpeed", value: 0.71 },
+            { code: "volume", value: 0.54 },
+            { code: "night", value: 0.32 },
+            { code: "regularity", value: 0.66 },
+            { code: "expressiveness", value: 0.7 },
+            { code: "focus", value: 0.58 },
+          ],
+          type: {
+            code: "instigator",
+            label: "Заводила",
+            evidence: [{ code: "initiative", value: 0.63 }],
+          },
+          twinId: null,
+        },
+        {
+          participantId: "p2",
+          superpower: {
+            code: "night",
+            label: "Ночной собеседник",
+            evidence: 0.58,
+          },
+          fastestReplyToId: "p1",
+          became: null,
+          favoriteWords: [
+            { w: "завтра", c: 133 },
+            { w: "ладно", c: 91 },
+            { w: "домой", c: 77 },
+          ],
+          fingerprint: makeFingerprint({
+            emojiPer100: 2.6,
+            topEmoji: [
+              { e: "🥰", c: 130 },
+              { e: "😂", c: 90 },
+            ],
+            medianLength: 37,
+            nightShare: 0.41,
+            medianReplySec: 188,
+            initiatedShare: 0.37,
+          }),
+          axes: [
+            { code: "initiative", value: 0.37 },
+            { code: "replySpeed", value: 0.48 },
+            { code: "volume", value: 0.46 },
+            { code: "night", value: 0.82 },
+            { code: "regularity", value: 0.61 },
+            { code: "expressiveness", value: 0.32 },
+            { code: "focus", value: 0.69 },
+          ],
+          type: {
+            code: "owl",
+            label: "Сова",
+            evidence: [{ code: "night", value: 0.82 }],
+          },
+          twinId: null,
+        },
+      ],
+      pairRoles: [
+        {
+          participantId: "p1",
+          role: "Заводит разговор",
+          evidence: "Начинает 63% диалогов",
+        },
+        {
+          participantId: "p2",
+          role: "Держит ночной ритм",
+          evidence: "41% сообщений после полуночи",
+        },
+      ],
+    },
+  };
+  const finale: DeckSlide = {
+    id: "s10",
+    kind: "finale",
+    title: texts.slides.finaleKicker,
+    data: {
+      summary: [
+        { label: texts.slides.messages, value: 15600 },
+        { label: texts.slides.activeDays, value: 329 },
+        { label: texts.slides.participants, value: 2 },
+        { label: texts.slides.topWord, value: "потом" },
+      ],
+      hasTracks: false,
+    },
+  };
+  return [
+    prologue,
+    chapterOne,
+    crownRiddle,
+    chapterTwo,
+    spikeDay,
+    nightRiddle,
+    chapterThree,
+    words,
+    mirror,
+    finale,
+  ];
+}
+
+/** Deterministic synthetic demo deck for a personal chat (DM). */
+export function buildDemoDmDeck(): Deck {
+  const slides = makeDmSlides();
+  const segments: DeckSegment[] = slides.map((slide, index) => ({
+    id: `s${String(index + 1).padStart(2, "0")}`,
+    index,
+    durationSec: 30,
+    slides: [slide],
+  }));
+  const participants: DeckParticipant[] = [
+    { id: "p1", name: "Аня", msgCount: 8420 },
+    { id: "p2", name: "Миша", msgCount: 7180 },
+  ];
+  return {
+    version: 1,
+    mode: "dm",
+    year: 2026,
+    chatTitle: "Аня и Миша",
+    period: { from: "2026-01-01", to: "2026-12-31" },
+    privacy: { hideNames: false, hideQuotes: true, hideDates: false },
+    participants,
+    chapters: [
+      {
+        index: 0,
+        name: "Зима вдвоём",
+        period: { from: "2026-01-01", to: "2026-04-30" },
+        msgCount: 5100,
+        segmentId: "s02",
+      },
+      {
+        index: 1,
+        name: "Летние ночи",
+        period: { from: "2026-05-01", to: "2026-08-31" },
+        msgCount: 5600,
+        segmentId: "s04",
+      },
+      {
+        index: 2,
+        name: "Осень без тишины",
+        period: { from: "2026-09-01", to: "2026-12-31" },
+        msgCount: 4900,
+        segmentId: "s07",
+      },
+    ],
+    segments,
+    tracks: [],
+  };
+}

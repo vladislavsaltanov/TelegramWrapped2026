@@ -35,8 +35,8 @@ export function TextPressure({
   smoothing = 0.45,
   idle = "wave",
   idleSpeed = 1,
-  textColor = "#F2F0FF",
-  pressureColor = "#7CC8F2",
+  textColor = "#FFF4E2",
+  pressureColor = "#A9E4F0",
   className,
 }: TextPressureProps) {
   const containerRef = useRef<HTMLDivElement>(null);

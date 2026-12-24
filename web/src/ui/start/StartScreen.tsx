@@ -27,7 +27,7 @@ function processingStage(percent: number): number {
 }
 
 export interface StartScreenProps {
-  onWatchDemo: () => void;
+  onWatchDemo: (mode?: "group" | "dm") => void;
   onShowInstructions: () => void;
   onShowPhone?: () => void;
   onFile: (file: File) => void;
@@ -56,11 +56,11 @@ export function StartScreen({
     <main class="start-shell">
       <Topography
         className="start-topography"
-        color="#9D8CFF"
-        secondaryColor="#7CC8F2"
+        color="#FFC7A0"
+        secondaryColor="#B9B4FF"
         lineCount={17}
         lineWidth={0.18}
-        opacity={0.8}
+        opacity={0.85}
       />
       <div class="start-aurora start-aurora--a" aria-hidden="true" />
       <div class="start-aurora start-aurora--b" aria-hidden="true" />
@@ -91,14 +91,14 @@ export function StartScreen({
             idle="wave"
             maxFontSize={132}
             minFontSize={32}
-            textColor="#F2F0FF"
-            pressureColor="#7CC8F2"
+            textColor="#FFF4E2"
+            pressureColor="#A9E4F0"
           />
           <span class="start-title__year">
             <ShinyText
               text="2026"
-              color="#F2F0FF"
-              shineColor="#9D8CFF"
+              color="#FFF4E2"
+              shineColor="#FFC7A0"
               speed={3.4}
             />
           </span>
@@ -109,9 +109,12 @@ export function StartScreen({
           <SpecularButton
             size="lg"
             autoAnimate
-            lineColor="#7CC8F2"
-            tint="#9D8CFF"
-            tintOpacity={0.18}
+            className="specular-button--solid"
+            lineColor="#FFF4E2"
+            tint="#FFC7A0"
+            tintOpacity={0.95}
+            textColor="#1A1213"
+            baseColor="rgba(26,18,19,0.25)"
             onClick={() => inputRef.current?.click()}
           >
             {texts.start.primary}
@@ -119,9 +122,16 @@ export function StartScreen({
           <button
             type="button"
             class="start-button start-button--secondary"
-            onClick={onWatchDemo}
+            onClick={() => onWatchDemo()}
           >
             {texts.start.demo}
+          </button>
+          <button
+            type="button"
+            class="start-button start-button--warm"
+            onClick={() => onWatchDemo("dm")}
+          >
+            {texts.start.demoPersonal}
           </button>
           <button
             type="button"

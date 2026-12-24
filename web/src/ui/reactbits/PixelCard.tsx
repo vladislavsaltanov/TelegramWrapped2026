@@ -21,7 +21,7 @@ interface Pixel {
 }
 
 export function PixelCard({
-  colors = ["#9D8CFF", "#7CC8F2", "#E7A1C4"],
+  colors = ["#B9B4FF", "#A9E4F0", "#F7A6C1"],
   gap = 9,
   speed = 1,
   pixelSize = 2.2,
@@ -77,7 +77,7 @@ export function PixelCard({
             size: s.pixelSize * (0.55 + Math.random() * 0.9),
             color:
               s.colors[Math.floor(Math.random() * s.colors.length)] ??
-              "#9D8CFF",
+              "#B9B4FF",
             threshold,
           });
         }

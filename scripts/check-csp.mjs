@@ -491,30 +491,32 @@ try {
       }
       const viewer = await newPage();
       await viewer.goto(shareUrl, { waitUntil: "load" });
+      const viewerSlide = viewer.locator(".link-viewer--deck .deck-slide");
+      await viewerSlide.waitFor({ timeout: 15_000 });
       await viewer
-        .locator(".link-canvas-frame canvas")
+        .locator(".link-viewer--deck .deck-counter")
+        .filter({ hasText: "1 / 10" })
         .waitFor({ timeout: 15_000 });
-      await viewer.getByText("Слайд 1 из 10").waitFor({ timeout: 15_000 });
+      const slideBox = await viewerSlide.boundingBox();
+      if (!slideBox || slideBox.width < 150 || slideBox.height < 250) {
+        throw new Error("shared viewer slide is not rendered as DOM");
+      }
+      await viewer
+        .getByRole("button", { name: "Включить музыку" })
+        .click({ timeout: 10_000 });
       await viewer.waitForFunction(
-        async () => {
-          await document.fonts.ready;
-          const canvas = document.querySelector(".link-canvas-frame canvas");
-          const ctx = canvas?.getContext("2d");
-          if (!canvas || !ctx) return false;
-          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-          let bright = 0;
-          for (let index = 0; index < data.length; index += 4 * 1997) {
-            if (data[index] + data[index + 1] + data[index + 2] > 120)
-              bright += 1;
-          }
-          return bright > 0;
+        () => {
+          const audio = window.__audio?.[0];
+          return audio?.src.startsWith("blob:") && !audio.paused;
         },
         null,
         { timeout: 15_000 },
       );
-
       await viewer.getByRole("button", { name: "Следующий слайд" }).click();
-      await viewer.getByText("Слайд 2 из 10").waitFor();
+      await viewer
+        .locator(".link-viewer--deck .deck-counter")
+        .filter({ hasText: "2 / 10" })
+        .waitFor({ timeout: 15_000 });
     },
   );
 

@@ -9,7 +9,7 @@ export interface LightTunnelProps {
 }
 
 export function LightTunnel({
-  colors = ["#9D8CFF", "#7CC8F2", "#8FE3C8"],
+  colors = ["#FFC7A0", "#F7A6C1", "#B9B4FF"],
   cableCount = 46,
   speed = 0.14,
   opacity = 0.9,
@@ -41,7 +41,7 @@ export function LightTunnel({
         (Math.random() - 0.5) * 0.06,
       phase: Math.random() * Math.PI * 2,
       speed: 0.6 + Math.random() * 0.9,
-      color: colors[i % colors.length] ?? "#9D8CFF",
+      color: colors[i % colors.length] ?? "#B9B4FF",
       pulse: Math.random(),
       pulseSpeed: 0.1 + Math.random() * 0.14,
     }));
@@ -123,9 +123,9 @@ export function LightTunnel({
         cy,
         Math.max(width, height) * 0.72,
       );
-      vignette.addColorStop(0, "rgba(21,26,54,0.0)");
-      vignette.addColorStop(0.55, "rgba(11,13,31,0.18)");
-      vignette.addColorStop(1, "rgba(11,13,31,0.86)");
+      vignette.addColorStop(0, "rgba(36,26,44,0.0)");
+      vignette.addColorStop(0.55, "rgba(18,13,22,0.18)");
+      vignette.addColorStop(1, "rgba(18,13,22,0.86)");
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
     };

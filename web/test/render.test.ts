@@ -740,7 +740,7 @@ describe("renderSlide", () => {
         ctx.calls.some(
           (call) =>
             call.method === "fill" &&
-            call.fillStyle === "rgba(143,227,200,0.18)",
+            call.fillStyle === "rgba(189,239,199,0.2)",
         ),
       ).toBe(false);
     }
@@ -755,7 +755,7 @@ describe("renderSlide", () => {
         ctx.calls.some(
           (call) =>
             call.method === "fill" &&
-            call.fillStyle === "rgba(143,227,200,0.18)",
+            call.fillStyle === "rgba(189,239,199,0.2)",
         ),
       ).toBe(true);
     }

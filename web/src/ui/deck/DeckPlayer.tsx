@@ -32,9 +32,16 @@ export interface DeckPlayerProps {
   deck: Deck;
   controller: SoundtrackController | null;
   soundtrack: SoundtrackSnapshot;
+  variant?: "owner" | "shared";
 }
 
-export function DeckPlayer({ deck, controller, soundtrack }: DeckPlayerProps) {
+export function DeckPlayer({
+  deck,
+  controller,
+  soundtrack,
+  variant = "owner",
+}: DeckPlayerProps) {
+  const shared = variant === "shared";
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [createdLink, setCreatedLink] = useState<CreatedLink | null>(null);
@@ -88,6 +95,14 @@ export function DeckPlayer({ deck, controller, soundtrack }: DeckPlayerProps) {
     } finally {
       setExporting(false);
     }
+  }
+
+  function startSharedMusic() {
+    if (!controller) return;
+    if (controller.play()) return;
+    void controller.prepare().then(() => {
+      controller.play();
+    });
   }
 
   async function handleShare() {
@@ -200,12 +215,22 @@ export function DeckPlayer({ deck, controller, soundtrack }: DeckPlayerProps) {
           >
             {slide && (
               <SlideDom
+                key={slide.id}
                 slide={slide}
                 deck={deck}
                 index={index}
                 riddleRevealed={riddleRevealed}
                 riddleRemainingMs={nav.state.riddleRemainingMs}
                 onRevealRiddle={nav.revealRiddle}
+                onShare={() => {
+                  void handleShare();
+                }}
+                canShare={
+                  !shared && soundtrack.configLoaded && soundtrack.config.links
+                }
+                shareBusy={
+                  shareStatus === "creating" || shareStatus === "deleting"
+                }
               />
             )}
           </div>
@@ -301,7 +326,7 @@ export function DeckPlayer({ deck, controller, soundtrack }: DeckPlayerProps) {
             >
               {exporting ? "…" : texts.downloadPng}
             </button>
-            {soundtrack.configLoaded && soundtrack.config.links && (
+            {!shared && soundtrack.configLoaded && soundtrack.config.links && (
               <button
                 type="button"
                 class="deck-action"
@@ -317,6 +342,17 @@ export function DeckPlayer({ deck, controller, soundtrack }: DeckPlayerProps) {
                   : texts.share.button}
               </button>
             )}
+            {shared &&
+              soundtrack.state !== "default" &&
+              soundtrack.state !== "playing" && (
+                <button
+                  type="button"
+                  class="deck-action deck-action--primary"
+                  onClick={startSharedMusic}
+                >
+                  {texts.deck.playMusic}
+                </button>
+              )}
           </div>
         </div>
 
@@ -326,7 +362,7 @@ export function DeckPlayer({ deck, controller, soundtrack }: DeckPlayerProps) {
           </p>
         )}
 
-        {soundtrack.configLoaded && soundtrack.config.links && (
+        {!shared && soundtrack.configLoaded && soundtrack.config.links && (
           <section class="share-panel" aria-label={texts.share.button}>
             {shareStatus === "created" && createdLink && (
               <>

@@ -3,7 +3,7 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { deckMusicSeed } from "./background/index.ts";
 import { type BuildDeckOptions, buildDeck } from "./deck/buildDeck.ts";
-import { buildDemoDeck } from "./demo/index.ts";
+import { buildDemoDeck, buildDemoDmDeck } from "./demo/index.ts";
 import { LinkViewer } from "./link/index.ts";
 import type {
   ParsedChatSummary,
@@ -458,9 +458,9 @@ function App() {
     })();
   }
 
-  function handleWatchDemo() {
+  function handleWatchDemo(mode: "group" | "dm" = "group") {
     startSoundtrack([]);
-    setDeck(buildDemoDeck());
+    setDeck(mode === "dm" ? buildDemoDmDeck() : buildDemoDeck());
     setPending(null);
     setStatus("ready");
   }

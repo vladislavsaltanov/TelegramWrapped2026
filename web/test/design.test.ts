@@ -4,6 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { accentsForSlide } from "../src/ui/deck/SlideDom.tsx";
+import { transitionForSlide } from "../src/ui/theme.ts";
 
 function readText(relative: string): string {
   return readFileSync(
@@ -43,6 +44,15 @@ describe("design system tokens and assets", () => {
         statSync(fileURLToPath(new URL(file, import.meta.url))).size,
       ).toBeGreaterThan(1000);
     }
+  });
+
+  it("cycles four slide transitions so neighbours differ", () => {
+    const transitions = ["wipe", "rise", "zoom", "circle"] as const;
+    for (let index = 0; index < 20; index += 1) {
+      expect(transitionForSlide(index)).toBe(transitions[index % 4]);
+      expect(transitionForSlide(index)).not.toBe(transitionForSlide(index + 1));
+    }
+    expect(transitionForSlide(0)).toBe(transitionForSlide(-4));
   });
 
   it("records the adapted React Bits license in NOTICE.md", () => {

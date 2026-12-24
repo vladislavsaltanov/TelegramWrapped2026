@@ -10,6 +10,15 @@
   box-sizing: border-box;
 }
 
+.link-viewer--deck {
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-height: 100svh;
+  background: #120d16;
+}
+
 .link-header {
   display: grid;
   gap: 0.15rem;

@@ -37,17 +37,17 @@ export const T_END = 1;
 
 const SEGMENT_SEC = 30;
 const MARGIN = 88;
-const WHITE = "#f2f0ff";
-const MUTED = "rgba(242,240,255,0.7)";
-const FAINT = "rgba(242,240,255,0.5)";
-const PANEL = "rgba(21,26,54,0.62)";
-const PANEL_SOFT = "rgba(21,26,54,0.42)";
-const PANEL_STRONG = "rgba(242,240,255,0.12)";
-const STROKE = "rgba(242,240,255,0.14)";
-const TRACK = "rgba(242,240,255,0.14)";
-const GREEN = "#8fe3c8";
-const GREEN_FILL = "rgba(143,227,200,0.18)";
-const PINK = "#e7a1c4";
+const WHITE = "#fff4e2";
+const MUTED = "rgba(255,244,226,0.7)";
+const FAINT = "rgba(255,244,226,0.5)";
+const PANEL = "rgba(36,26,44,0.62)";
+const PANEL_SOFT = "rgba(36,26,44,0.42)";
+const PANEL_STRONG = "rgba(255,244,226,0.12)";
+const STROKE = "rgba(255,244,226,0.14)";
+const TRACK = "rgba(255,244,226,0.14)";
+const GREEN = "#bdefc7";
+const GREEN_FILL = "rgba(189,239,199,0.2)";
+const PINK = "#f7a6c1";
 
 type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -62,68 +62,68 @@ interface Palette {
 
 const PALETTES: Record<SlideKind, Palette> = {
   prologue: {
-    top: "#151a36",
-    mid: "#181c3d",
-    bottom: "#0b0d1f",
-    blobA: "#9d8cff",
-    blobB: "#7cc8f2",
-    accent: "#7cc8f2",
+    top: "#1c1424",
+    mid: "#2a1b2a",
+    bottom: "#120d16",
+    blobA: "#ffc7a0",
+    blobB: "#f7a6c1",
+    accent: "#ffc7a0",
   },
   chapter: {
-    top: "#141a36",
-    mid: "#17233f",
-    bottom: "#0b0d1f",
-    blobA: "#7cc8f2",
-    blobB: "#8fe3c8",
-    accent: "#8fe3c8",
+    top: "#1c1424",
+    mid: "#2c1d2c",
+    bottom: "#120d16",
+    blobA: "#b9b4ff",
+    blobB: "#a9e4f0",
+    accent: "#b9b4ff",
   },
   riddle: {
-    top: "#1c1738",
-    mid: "#221a42",
-    bottom: "#0b0d1f",
-    blobA: "#e7a1c4",
-    blobB: "#f4c38a",
-    accent: "#e7a1c4",
+    top: "#221522",
+    mid: "#331f2c",
+    bottom: "#120d16",
+    blobA: "#f7a6c1",
+    blobB: "#ffd48a",
+    accent: "#f7a6c1",
   },
   spikeDay: {
-    top: "#1e1836",
-    mid: "#2a1d3e",
-    bottom: "#0b0d1f",
-    blobA: "#f4c38a",
-    blobB: "#e7a1c4",
-    accent: "#f4c38a",
+    top: "#221622",
+    mid: "#3a2030",
+    bottom: "#120d16",
+    blobA: "#ffd48a",
+    blobB: "#ffc7a0",
+    accent: "#ffd48a",
   },
   words: {
-    top: "#101b36",
-    mid: "#122540",
-    bottom: "#0b0d1f",
-    blobA: "#8fe3c8",
-    blobB: "#9d8cff",
-    accent: "#8fe3c8",
+    top: "#1a1322",
+    mid: "#2a1e30",
+    bottom: "#120d16",
+    blobA: "#bdefc7",
+    blobB: "#b9b4ff",
+    accent: "#bdefc7",
   },
   mirror: {
-    top: "#171636",
-    mid: "#1f1b45",
-    bottom: "#0b0d1f",
-    blobA: "#9d8cff",
-    blobB: "#e7a1c4",
-    accent: "#9d8cff",
+    top: "#1d1528",
+    mid: "#2a1d37",
+    bottom: "#120d16",
+    blobA: "#f7a6c1",
+    blobB: "#b9b4ff",
+    accent: "#f7a6c1",
   },
   finale: {
-    top: "#161733",
-    mid: "#1c1e40",
-    bottom: "#0b0d1f",
-    blobA: "#f4c38a",
-    blobB: "#9d8cff",
-    accent: "#f4c38a",
+    top: "#1d1626",
+    mid: "#2c1e34",
+    bottom: "#120d16",
+    blobA: "#ffd48a",
+    blobB: "#ffc7a0",
+    accent: "#ffd48a",
   },
   record: {
-    top: "#131a35",
-    mid: "#16203f",
-    bottom: "#0b0d1f",
-    blobA: "#7cc8f2",
-    blobB: "#9d8cff",
-    accent: "#7cc8f2",
+    top: "#181422",
+    mid: "#261c2c",
+    bottom: "#120d16",
+    blobA: "#a9e4f0",
+    blobB: "#b9b4ff",
+    accent: "#a9e4f0",
   },
 };
 
@@ -553,7 +553,7 @@ function drawBackground(
 }
 
 function drawFooter(ctx: Canvas2D, width: number, height: number): void {
-  ctx.fillStyle = "rgba(242,240,255,0.55)";
+  ctx.fillStyle = "rgba(255,244,226,0.55)";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setFont(ctx, 30, 500);
@@ -569,9 +569,9 @@ function drawProgress(
   const fraction = isNum(t) ? Math.min(1, Math.max(0, t)) : 1;
   const trackWidth = width - MARGIN * 2;
   const y = height - 114;
-  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(242,240,255,0.16)");
+  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(255,244,226,0.16)");
   if (fraction > 0) {
-    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(242,240,255,0.75)");
+    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(255,244,226,0.75)");
   }
 }
 
@@ -606,7 +606,7 @@ function drawChips(
   const padX = Math.round(size * 0.6);
   const fill = opts.fill ?? PANEL_STRONG;
   const color = opts.color ?? WHITE;
-  const subColor = opts.subColor ?? "rgba(242,240,255,0.65)";
+  const subColor = opts.subColor ?? "rgba(255,244,226,0.65)";
   const subSize = Math.max(12, size - 6);
   let cursorX = x;
   let row = 0;
@@ -771,7 +771,7 @@ function drawHeader(
 ): number {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(242,240,255,0.65)";
+  ctx.fillStyle = "rgba(255,244,226,0.65)";
   ctx.globalAlpha = 1;
   setFont(ctx, 30, 600);
   ctx.fillText(opts.kicker.toUpperCase(), MARGIN, 150);
@@ -1228,7 +1228,7 @@ function renderRiddle(
       optionHeight,
       24,
       highlighted ? GREEN_FILL : PANEL,
-      highlighted ? GREEN : revealed ? "rgba(242,240,255,0.08)" : STROKE,
+      highlighted ? GREEN : revealed ? "rgba(255,244,226,0.08)" : STROKE,
     );
     const badgeSize = 52;
     const badgeX = MARGIN + 24;
@@ -1263,7 +1263,7 @@ function renderRiddle(
         color: highlighted
           ? WHITE
           : revealed
-            ? "rgba(242,240,255,0.45)"
+            ? "rgba(255,244,226,0.45)"
             : WHITE,
       },
     );
@@ -1291,7 +1291,7 @@ function renderRiddle(
         width - MARGIN * 2,
         panelHeight,
         28,
-        "rgba(242,240,255,0.1)",
+        "rgba(255,244,226,0.1)",
         STROKE,
       );
       const correct = options.find(
@@ -2553,7 +2553,7 @@ function renderFinale(
     width - MARGIN * 2,
     tracksHeight,
     28,
-    "rgba(242,240,255,0.1)",
+    "rgba(255,244,226,0.1)",
     STROKE,
   );
   ctx.textAlign = "left";
@@ -2654,7 +2654,7 @@ function renderRecord(
         color: WHITE,
       },
     );
-    ctx.fillStyle = "rgba(242,240,255,0.3)";
+    ctx.fillStyle = "rgba(255,244,226,0.3)";
     setFont(ctx, 28, 600);
     ctx.textAlign = "right";
     ctx.fillText(

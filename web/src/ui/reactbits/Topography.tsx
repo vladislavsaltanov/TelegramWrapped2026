@@ -120,8 +120,8 @@ function compile(
 }
 
 export function Topography({
-  color = "#9D8CFF",
-  secondaryColor = "#7CC8F2",
+  color = "#B9B4FF",
+  secondaryColor = "#A9E4F0",
   lineCount = 16,
   lineWidth = 0.16,
   speed = 1,

@@ -13,7 +13,7 @@ const DEFAULT_CHARS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+=<>?!АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ";
 
 export function NeonGlyphs({
-  colors = ["#9D8CFF", "#7CC8F2", "#8FE3C8", "#E7A1C4"],
+  colors = ["#B9B4FF", "#A9E4F0", "#BDEFC7", "#F7A6C1"],
   characters = DEFAULT_CHARS,
   cellSize = 22,
   depth = 5,
@@ -89,7 +89,7 @@ export function NeonGlyphs({
             const y =
               row * cell + Math.sin(time * 0.25 + col * 0.4 + layer) * 4;
             const color =
-              s.colors[(col + row + layer) % s.colors.length] ?? "#9D8CFF";
+              s.colors[(col + row + layer) % s.colors.length] ?? "#B9B4FF";
             ctx.fillStyle = color;
             ctx.shadowColor = color;
             ctx.shadowBlur = 10 * flicker * (0.6 + z * 0.5);
@@ -101,9 +101,9 @@ export function NeonGlyphs({
       ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
       const fade = ctx.createLinearGradient(0, 0, 0, height);
-      fade.addColorStop(0, "rgba(11,13,31,0.68)");
-      fade.addColorStop(0.45, "rgba(11,13,31,0.2)");
-      fade.addColorStop(1, "rgba(11,13,31,0.82)");
+      fade.addColorStop(0, "rgba(18,13,22,0.68)");
+      fade.addColorStop(0.45, "rgba(18,13,22,0.2)");
+      fade.addColorStop(1, "rgba(18,13,22,0.82)");
       ctx.fillStyle = fade;
       ctx.fillRect(0, 0, width, height);
     };

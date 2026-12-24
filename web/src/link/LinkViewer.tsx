@@ -1,15 +1,13 @@
-import type { DeckSlide, LinkPayload } from "@tgwrapped/contracts";
-import { useEffect, useRef, useState } from "preact/hooks";
-import { ensureFontsLoaded } from "../render/fonts.ts";
-import {
-  CANONICAL_HEIGHT,
-  CANONICAL_WIDTH,
-  renderSlide,
-  slideToText,
-  T_END,
-} from "../render/renderSlide.ts";
+import type { Deck, DeckSlide, LinkPayload } from "@tgwrapped/contracts";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { deckMusicSeed } from "../background/deckSource.ts";
 import { fetchLink, LinkClientError } from "../share/linkClient.ts";
 import { decodeBase64Url, LINK_KEY_BYTES } from "../share/linkCrypto.ts";
+import {
+  createSoundtrackController,
+  generateSeededDefaultMusicChunkUrl,
+} from "../soundtrack/index.ts";
+import { DeckPlayer } from "../ui/deck/DeckPlayer.tsx";
 import { linkTexts } from "./linkTexts.ts";
 import "./link.css";
 
@@ -135,66 +133,77 @@ export function LinkViewerScreen({ state }: { state: LinkViewerState }) {
   return <LinkDeck payload={state.payload} />;
 }
 
+function deckFromPayload(payload: LinkPayload): Deck {
+  return {
+    version: 1,
+    mode: payload.chatKind,
+    year: payload.year,
+    chatTitle: payload.chatTitle,
+    period: payload.period,
+    privacy: payload.privacy,
+    participants: payload.participants,
+    chapters: [],
+    segments: payload.slides.map((slide, index) => ({
+      id: slide.id || `s${String(index + 1).padStart(2, "0")}`,
+      index,
+      durationSec: 30,
+      slides: [slide],
+    })),
+    tracks: payload.tracks,
+  };
+}
+
 function LinkDeck({ payload }: { payload: LinkPayload }) {
-  const [index, setIndex] = useState(0);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const slides = payload.slides;
-  const count = slides.length;
-  const safeIndex = count === 0 ? 0 : Math.min(index, count - 1);
-  const slide: DeckSlide | null = slides[safeIndex] ?? null;
-  const title = linkChatTitle(payload);
+  const deck = useMemo(() => deckFromPayload(payload), [payload]);
+  const [controller] = useState(() =>
+    createSoundtrackController({
+      segmentCount: Math.max(1, payload.slides.length),
+    }),
+  );
+  const [soundtrack, setSoundtrack] = useState(() => controller.getSnapshot());
 
   useEffect(() => {
-    if (count <= 1) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey
-      ) {
-        return;
-      }
-      let next: number | null = null;
-      if (event.key === "ArrowLeft") {
-        next = stepLinkSlide(safeIndex, -1, count);
-      } else if (event.key === "ArrowRight") {
-        next = stepLinkSlide(safeIndex, 1, count);
-      } else if (event.key === "Home") {
-        next = 0;
-      } else if (event.key === "End") {
-        next = count - 1;
-      }
-      if (next === null) return;
-      event.preventDefault();
-      setIndex(next);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [count, safeIndex]);
-
-  useEffect(() => {
-    if (slide === null) return;
-    let cancelled = false;
-    void ensureFontsLoaded().then(() => {
-      if (cancelled) return;
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      renderSlide(
-        ctx,
-        slide,
-        { width: CANONICAL_WIDTH, height: CANONICAL_HEIGHT },
-        T_END,
-      );
+    const unsubscribe = controller.subscribe((snapshot) => {
+      setSoundtrack(snapshot);
     });
+    controller.setTracks(
+      payload.tracks.map((track) => ({
+        id: track.id,
+        title: track.title,
+        artist: track.artist,
+      })),
+    );
+    void controller.prepare();
+    let cancelled = false;
+    const urls: string[] = [];
+    const seed = payload.musicSeed ?? deckMusicSeed(deck);
+    const segmentCount = Math.max(1, deck.segments.length);
+    void (async () => {
+      for (let segment = 0; segment < segmentCount; segment += 1) {
+        if (cancelled) return;
+        let url: string;
+        try {
+          url = await generateSeededDefaultMusicChunkUrl(seed, segment);
+        } catch {
+          return;
+        }
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        urls.push(url);
+        controller.setDefaultMusicUrlForSegment(segment, url);
+      }
+    })();
     return () => {
       cancelled = true;
+      unsubscribe();
+      for (const url of urls) URL.revokeObjectURL(url);
+      controller.dispose();
     };
-  }, [slide]);
+  }, [controller, deck, payload.musicSeed, payload.tracks]);
 
-  if (slide === null) {
+  if (deck.segments.length === 0) {
     return (
       <main class="link-viewer">
         <p class="link-status link-error" role="alert">
@@ -205,41 +214,15 @@ function LinkDeck({ payload }: { payload: LinkPayload }) {
   }
 
   return (
-    <main class="link-viewer">
-      <header class="link-header">
-        <p class="link-brand">{linkTexts.brand}</p>
-        {title !== null && <h1 class="link-title">{title}</h1>}
-      </header>
-      <div class="link-canvas-frame">
-        <canvas
-          ref={canvasRef}
-          width={CANONICAL_WIDTH}
-          height={CANONICAL_HEIGHT}
-          aria-label={linkTexts.canvasLabel}
-        />
-      </div>
-      <p class="sr-only">{slideToText(slide)}</p>
-      <nav class="link-nav" aria-label={linkTexts.navLabel}>
-        <button
-          type="button"
-          aria-label={linkTexts.previous}
-          disabled={safeIndex <= 0}
-          onClick={() => setIndex(stepLinkSlide(safeIndex, -1, count))}
-        >
-          ←
-        </button>
-        <span class="link-counter" aria-live="polite">
-          {linkTexts.counter(safeIndex + 1, count)}
-        </span>
-        <button
-          type="button"
-          aria-label={linkTexts.next}
-          disabled={safeIndex >= count - 1}
-          onClick={() => setIndex(stepLinkSlide(safeIndex, 1, count))}
-        >
-          →
-        </button>
-      </nav>
+    <main class="link-viewer link-viewer--deck">
+      <DeckPlayer
+        deck={deck}
+        controller={controller}
+        soundtrack={soundtrack}
+        variant="shared"
+      />
     </main>
   );
 }
+
+export type { DeckSlide };

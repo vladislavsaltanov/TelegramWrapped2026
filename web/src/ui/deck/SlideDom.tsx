@@ -21,12 +21,10 @@ import {
   GradientASCII,
   GradientText,
   Heatwave,
-  HoloCard,
   LightTunnel,
   LineSpiral,
   NeonGlyphs,
   PixelCard,
-  ProfileCard,
   ReflectiveCard,
   RotatingText,
   ShinyText,
@@ -113,9 +111,9 @@ function PrologueSlide({
   return (
     <div class="slide-inner slide-prologue">
       <NeonGlyphs
-        className="slide-prologue__glyphs"
-        colors={[accentA, accentB, PALETTE.gold]}
-        opacity={0.24}
+        className="slide-bg"
+        colors={[accentA, accentB, PALETTE.gold, PALETTE.ice]}
+        opacity={0.62}
         depth={4}
         cellSize={24}
       />
@@ -131,11 +129,11 @@ function PrologueSlide({
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
 
-      <div class="slide-prologue__hero">
+      <div class="prologue-hero">
         <p class="slide-kicker anim-rise" style={rise(60)}>
           {slide.title}
         </p>
-        <div class="slide-year anim-pop" style={rise(120)}>
+        <div class="prologue-year anim-pop" style={rise(120)}>
           <ShinyText
             text={String(deck.year)}
             color={PALETTE.ink}
@@ -143,10 +141,10 @@ function PrologueSlide({
             speed={3.5}
           />
         </div>
-        <h2 class="slide-chat-title anim-rise" style={rise(180)}>
+        <h2 class="prologue-title anim-rise" style={rise(180)}>
           {chatTitle}
         </h2>
-        <p class="slide-rotating anim-rise" style={rise(240)}>
+        <p class="prologue-rotating anim-rise" style={rise(240)}>
           <RotatingText texts={rotating} rotationInterval={2400} />
         </p>
       </div>
@@ -159,10 +157,7 @@ function PrologueSlide({
                 key={person.participantId}
                 class={`prologue-person prologue-person--${i === 0 ? "a" : "b"}`}
               >
-                <div class="prologue-person__head">
-                  <span class="prologue-person__avatar" aria-hidden="true">
-                    {person.initials}
-                  </span>
+                <div class="prologue-person__top">
                   <span class="prologue-person__name">{person.label}</span>
                   <strong class="prologue-person__share">
                     {formatPercent(person.msgShare)}
@@ -187,14 +182,14 @@ function PrologueSlide({
               curveAmount={18}
               speed={0.9}
               color={PALETTE.ink}
-              fontSize={21}
+              fontSize={23}
             />
           </div>
         </>
       ) : (
         topVoices.length > 0 && (
           <div class="prologue-voices anim-rise" style={rise(300)}>
-            <p class="prologue-voices__label">{texts.deck.topVoice}</p>
+            <p class="panel-label">{texts.deck.topVoice}</p>
             <div class="prologue-voices__list">
               {topVoices.map((person, i) => (
                 <span
@@ -210,29 +205,31 @@ function PrologueSlide({
         )
       )}
 
-      <div class="slide-prologue__numbers">
-        <div class="slide-hero-stat anim-rise" style={rise(360)}>
-          <span class="slide-hero-stat__value">
+      <div class="prologue-numbers">
+        <div class="prologue-total anim-rise" style={rise(360)}>
+          <span class="prologue-total__value">
             <Counter value={data.msgCount} locale="ru-RU" duration={1.35} />
           </span>
-          <span class="slide-stat-label">{texts.slides.messages}</span>
+          <span class="prologue-total__label">{texts.slides.messages}</span>
         </div>
-        <div class="slide-stat-grid anim-rise" style={rise(440)}>
-          <div class="slide-stat">
-            <span class="slide-stat__value">
+        <div class="prologue-stats anim-rise" style={rise(440)}>
+          <div class="prologue-stat">
+            <span class="prologue-stat__value">
               <CountUp to={data.activeDays} duration={1.6} />
             </span>
-            <span class="slide-stat-label">{texts.slides.activeDays}</span>
+            <span class="prologue-stat__label">{texts.slides.activeDays}</span>
           </div>
-          <div class="slide-stat">
-            <span class="slide-stat__value">
+          <div class="prologue-stat">
+            <span class="prologue-stat__value">
               <CountUp to={data.participantCount} duration={1.6} />
             </span>
-            <span class="slide-stat-label">{texts.slides.participants}</span>
+            <span class="prologue-stat__label">
+              {texts.slides.participants}
+            </span>
           </div>
         </div>
         {data.firstMessage !== null && (
-          <p class="slide-prologue__foot anim-rise" style={rise(520)}>
+          <p class="prologue-foot anim-rise" style={rise(520)}>
             <span>{texts.deck.firstMessage}</span>
             <strong>{fmtDay(data.firstMessage.day)}</strong>
           </p>
@@ -244,18 +241,18 @@ function PrologueSlide({
 
 /* ---------- Chapter ---------- */
 
+function formatDayCount(from: string, to: string): string {
+  return `${fmtDay(from)} — ${fmtDay(to)}`;
+}
+
 function ChapterSlide({
   slide,
   deck,
   index,
-  accentA,
-  accentB,
 }: {
   slide: DeckSlide & { kind: "chapter" };
   deck: Deck;
   index: number;
-  accentA: string;
-  accentB: string;
 }) {
   const data: ChapterData = slide.data;
   const roman =
@@ -265,22 +262,20 @@ function ChapterSlide({
   const isDm = deck.mode === "dm";
   const topWords = data.topWords.slice(0, 4);
   const maxTopCount = topWords.reduce((max, word) => Math.max(max, word.c), 1);
-  const cardStyle = {
-    "--chapter-a": accentA,
-    "--chapter-b": accentB,
-  } as CSSProperties;
   return (
     <div class="slide-inner slide-chapter">
       <Topography
-        className="slide-bg"
-        color={accentA}
-        secondaryColor={accentB}
-        lineCount={15}
-        lineWidth={0.16}
-        speed={0.18}
-        opacity={0.85}
+        className="slide-bg chapter-contours"
+        color={PALETTE.darkInk}
+        secondaryColor={PALETTE.darkInk}
+        lineCount={18}
+        lineWidth={0.22}
+        speed={0.2}
+        opacity={0.26}
       />
-      <div class="slide-scrim" aria-hidden="true" />
+      <span class="chapter-ghost" aria-hidden="true">
+        {roman}
+      </span>
       <div class="slide-topline" style={rise(0)}>
         <span class="slide-brand">
           <span class="slide-brand__dot" aria-hidden="true" />
@@ -292,61 +287,51 @@ function ChapterSlide({
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
 
-      <div class="chapter-heading anim-rise" style={rise(60)}>
-        <p class="slide-kicker">
+      <div class="chapter-lead">
+        <p class="slide-kicker anim-rise" style={rise(60)}>
           {isDm ? texts.deck.chapterNumber(roman) : texts.slides.chapterKicker}
         </p>
-        <h2 class="chapter-title">{title}</h2>
+        <h2 class="chapter-title anim-rise" style={rise(90)}>
+          {title}
+        </h2>
+        <p class="chapter-period anim-rise" style={rise(120)}>
+          {fmtDay(data.period.from)} — {fmtDay(data.period.to)}
+        </p>
       </div>
 
-      <div class="chapter-card-wrap anim-pop" style={rise(120)}>
-        <TiltedCard className="chapter-tilt" gyroscope={false} maxTiltDeg={10}>
-          <div class="chapter-card" style={cardStyle}>
-            <div class="chapter-card__head">
-              <span class="chapter-card__roman">{roman}</span>
-              <span class="chapter-card__period">
-                {fmtDay(data.period.from)} — {fmtDay(data.period.to)}
-              </span>
-            </div>
-            <div class="chapter-card__body">
-              <div>
-                <span class="chapter-card__value">
-                  <CountUp to={data.msgCount} duration={1.4} separator=" " />
-                </span>
-                <span class="chapter-card__label">
-                  {texts.deck.chapterMessages}
-                </span>
-              </div>
-              <div class="chapter-card__leader">
-                <span class="chapter-card__leader-avatar" aria-hidden="true">
-                  {leader.initials}
-                </span>
-                <div>
-                  <span class="chapter-card__label">
-                    {texts.slides.topParticipant}
-                  </span>
-                  <strong>{leader.label}</strong>
-                </div>
-              </div>
-            </div>
-            <span class="chapter-card__glow" aria-hidden="true" />
-          </div>
-        </TiltedCard>
-      </div>
-
-      <div class="chapter-details">
-        <div
-          class="chapter-panel chapter-panel--words anim-rise"
-          style={rise(240)}
+      <div class="chapter-hero anim-pop" style={rise(140)}>
+        <span
+          class="chapter-hero__value"
+          data-digits={String(data.msgCount).length}
         >
+          <CountUp to={data.msgCount} duration={1.4} separator=" " />
+        </span>
+        <span class="chapter-hero__label">{texts.deck.chapterMessages}</span>
+      </div>
+
+      <div class="chapter-leader anim-rise" style={rise(190)}>
+        <span class="chapter-leader__avatar" aria-hidden="true">
+          {leader.initials}
+        </span>
+        <span class="chapter-leader__label">{texts.slides.topParticipant}</span>
+        <strong class="chapter-leader__name">{leader.label}</strong>
+      </div>
+
+      <div
+        class={`chapter-data${data.record === null ? " chapter-data--single" : ""}`}
+      >
+        <div class="chapter-words anim-rise" style={rise(240)}>
           <p class="panel-label">{texts.deck.chapterWord}</p>
           {topWords.length > 0 ? (
-            <div class="chapter-words">
+            <div class="chapter-word-list">
               {topWords.map((word, wordIndex) => (
                 <div
                   key={word.w}
                   class={`chapter-word${wordIndex === 0 ? " is-top" : ""}`}
                 >
+                  <span class="chapter-word__rank" aria-hidden="true">
+                    0{wordIndex + 1}
+                  </span>
                   <span class="chapter-word__name">{word.w}</span>
                   <span class="chapter-word__count">
                     {formatNumber(word.c)}
@@ -366,10 +351,7 @@ function ChapterSlide({
           )}
         </div>
         {data.record !== null && (
-          <div
-            class="chapter-panel chapter-panel--record anim-rise"
-            style={rise(300)}
-          >
+          <div class="chapter-record anim-rise" style={rise(300)}>
             <p class="panel-label">{texts.deck.chapterRecord}</p>
             <strong class="chapter-record__value">
               {formatScalar(data.record.value)}
@@ -406,10 +388,6 @@ function ChapterSlide({
   );
 }
 
-function formatDayCount(from: string, to: string): string {
-  return `${fmtDay(from)} — ${fmtDay(to)}`;
-}
-
 /* ---------- Riddle ---------- */
 
 function RiddleSlideView({
@@ -441,10 +419,17 @@ function RiddleSlideView({
       <LineSpiral
         className="slide-bg"
         colors={[accentA, accentB, PALETTE.lilac]}
-        opacity={0.72}
+        opacity={0.9}
         speed={1}
       />
-      <div class="slide-scrim" aria-hidden="true" />
+      <PixelCard
+        className="riddle-field"
+        colors={[accentA, accentB, PALETTE.ink]}
+        gap={11}
+        speed={0.9}
+        opacity={0.65}
+      />
+      <div class="slide-scrim slide-scrim--soft" aria-hidden="true" />
       <div class="slide-topline" style={rise(0)}>
         <span class="slide-brand">
           <span class="slide-brand__dot" aria-hidden="true" />
@@ -453,84 +438,80 @@ function RiddleSlideView({
         <span class="slide-tag">{slide.title}</span>
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
-      <PixelCard
-        className="riddle-card anim-pop"
-        colors={[accentA, accentB, PALETTE.ink]}
-        gap={10}
-        speed={0.9}
-        opacity={0.55}
-      >
-        <div class="riddle-card__inner">
-          <p class="slide-kicker">{slide.title}</p>
-          <h2 class="riddle-question">{data.question}</h2>
-          <div
-            class={`riddle-options ${
-              data.options.length <= 2 ? "riddle-options--wide" : ""
-            }`}
-          >
-            {data.options.map((option, optionIndex) => {
-              const correct = revealed && option.id === data.correctOptionId;
-              const dimmed = revealed && option.id !== data.correctOptionId;
-              return (
-                <div
-                  key={option.id}
-                  class={[
-                    "riddle-option",
-                    correct ? "is-correct" : "",
-                    dimmed ? "is-dimmed" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <span class="riddle-option__letter" aria-hidden="true">
-                    {String.fromCharCode(65 + optionIndex)}
-                  </span>
-                  <span class="riddle-option__label">{option.label}</span>
-                  {correct && (
-                    <span class="riddle-option__check" aria-hidden="true">
-                      ✓
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
 
-          {revealed ? (
-            <div class="riddle-reveal" role="status">
-              <p class="riddle-reveal__label">{texts.slides.riddleAnswer}</p>
-              <p class="riddle-reveal__text">{data.reveal}</p>
-            </div>
-          ) : (
-            <div class="riddle-wait">
-              <div class="riddle-timer">
-                <div class="riddle-timer__row">
-                  <span class="riddle-timer__count">
-                    {texts.deck.riddleNextIn(seconds)}
-                  </span>
-                  <span class="riddle-timer__hint">
-                    {texts.deck.riddleRevealHint}
-                  </span>
-                </div>
-                <div class="riddle-timer__track">
-                  <span
-                    class="riddle-timer__fill"
-                    style={{ width: `${(progress * 100).toFixed(1)}%` }}
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                class="riddle-reveal-button"
-                data-nav-ignore="true"
-                onClick={onReveal}
+      <div class="riddle-content">
+        <p class="slide-kicker anim-rise" style={rise(60)}>
+          {slide.title}
+        </p>
+        <h2 class="riddle-question anim-rise" style={rise(100)}>
+          {data.question}
+        </h2>
+        <div
+          class={`riddle-options ${data.options.length <= 2 ? "riddle-options--wide" : ""} anim-rise`}
+          style={rise(170)}
+        >
+          {data.options.map((option, optionIndex) => {
+            const correct = revealed && option.id === data.correctOptionId;
+            const dimmed = revealed && option.id !== data.correctOptionId;
+            return (
+              <div
+                key={option.id}
+                class={[
+                  "riddle-option",
+                  correct ? "is-correct" : "",
+                  dimmed ? "is-dimmed" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
-                {texts.deck.riddleReveal}
-              </button>
-            </div>
-          )}
+                <span class="riddle-option__letter" aria-hidden="true">
+                  {String.fromCharCode(65 + optionIndex)}
+                </span>
+                <span class="riddle-option__label">{option.label}</span>
+                {correct && (
+                  <span class="riddle-option__check" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
-      </PixelCard>
+
+        {revealed ? (
+          <div class="riddle-reveal anim-rise" role="status" style={rise(220)}>
+            <p class="riddle-reveal__label">{texts.slides.riddleAnswer}</p>
+            <p class="riddle-reveal__text">{data.reveal}</p>
+          </div>
+        ) : (
+          <div class="riddle-wait anim-rise" style={rise(220)}>
+            <div class="riddle-timer">
+              <div class="riddle-timer__row">
+                <span class="riddle-timer__count">
+                  {texts.deck.riddleNextIn(seconds)}
+                </span>
+                <span class="riddle-timer__hint">
+                  {texts.deck.riddleRevealHint}
+                </span>
+              </div>
+              <div class="riddle-timer__track">
+                <span
+                  class="riddle-timer__fill"
+                  style={{ width: `${(progress * 100).toFixed(1)}%` }}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              class="riddle-reveal-button"
+              data-nav-ignore="true"
+              onClick={onReveal}
+            >
+              {texts.deck.riddleReveal}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -562,9 +543,17 @@ function SpikeDaySlide({
   return (
     <div class="slide-inner slide-spike">
       <Heatwave
-        className="slide-bg slide-bg--full"
-        colors={[PALETTE.bg2, accentA, accentB, PALETTE.gold, PALETTE.bg]}
-        opacity={0.92}
+        className="slide-bg heatwave-field"
+        colors={[
+          PALETTE.bg2,
+          accentA,
+          accentB,
+          PALETTE.rose,
+          PALETTE.lilac,
+          PALETTE.gold,
+          PALETTE.bg,
+        ]}
+        opacity={0.98}
         speed={0.9}
       />
       <div class="slide-scrim slide-scrim--soft" aria-hidden="true" />
@@ -580,30 +569,31 @@ function SpikeDaySlide({
         </span>
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
-      <div class="spike-hero anim-rise" style={rise(120)}>
-        <div class="spike-heading">
-          <p class="slide-kicker">{slide.title}</p>
-          <div class="spike-date anim-pop" style={rise(180)}>
-            <GradientText
-              colors={[accentA, PALETTE.ink, accentB, accentA]}
-              animationSpeed={5}
-            >
-              {fmtDay(data.day)}
-            </GradientText>
-          </div>
-        </div>
-        <div class="spike-hero__core">
-          <span
-            class="spike-hero__value"
-            data-digits={String(data.msgCount).length}
+
+      <div class="spike-heading anim-rise" style={rise(60)}>
+        <p class="slide-kicker">{slide.title}</p>
+        <div class="spike-date anim-pop" style={rise(100)}>
+          <GradientText
+            colors={[PALETTE.ink, accentA, PALETTE.gold, accentB, PALETTE.ink]}
+            animationSpeed={5}
           >
-            <Counter value={data.msgCount} locale="ru-RU" duration={1.5} />
-          </span>
-          <span class="spike-hero__label">{texts.deck.spikeDayCaption}</span>
+            {fmtDay(data.day)}
+          </GradientText>
         </div>
       </div>
-      <div class="spike-grid">
-        <div class="spike-panel anim-rise" style={rise(300)}>
+
+      <div class="spike-hero anim-pop" style={rise(160)}>
+        <span
+          class="spike-hero__value"
+          data-digits={String(data.msgCount).length}
+        >
+          <Counter value={data.msgCount} locale="ru-RU" duration={1.5} />
+        </span>
+        <span class="spike-hero__label">{texts.deck.spikeDayCaption}</span>
+      </div>
+
+      <div class="spike-meta">
+        <div class="spike-meta__row anim-rise" style={rise(320)}>
           <p class="panel-label">{texts.deck.spikeParticipants}</p>
           <div class="spike-people">
             {people.map((person) => (
@@ -614,13 +604,13 @@ function SpikeDaySlide({
             ))}
           </div>
         </div>
-        <div class="spike-panel anim-rise" style={rise(360)}>
+        <div class="spike-meta__row anim-rise" style={rise(370)}>
           <p class="panel-label">{texts.deck.spikeWords}</p>
           <div class="word-chips">
             {data.unusualWords.length > 0 ? (
               data.unusualWords.slice(0, 4).map((word) => (
-                <span key={word.w} class="word-chip word-chip--warm">
-                  {word.w} <i>{word.c}</i>
+                <span key={word.w} class="word-chip">
+                  {word.w} <i>{formatNumber(word.c)}</i>
                 </span>
               ))
             ) : (
@@ -668,7 +658,7 @@ function YoyBlock({
 }) {
   if (cards.length === 0) return null;
   return (
-    <div class="words-panel words-panel--yoy anim-rise" style={rise(460)}>
+    <div class="words-block words-block--yoy anim-rise" style={rise(460)}>
       <p class="panel-label">{title}</p>
       <div class="yoy-cards">
         {cards.slice(0, 3).map((card) => (
@@ -711,12 +701,12 @@ function WordsSlide({
     <div class="slide-inner slide-words">
       <GradientASCII
         className="slide-bg"
-        colors={[accentA, accentB, PALETTE.lilac, PALETTE.peach]}
-        opacity={0.52}
-        fontSize={19}
+        colors={[accentA, accentB, PALETTE.lilac, PALETTE.ice]}
+        opacity={0.85}
+        fontSize={20}
         speed={0.8}
       />
-      <div class="slide-scrim" aria-hidden="true" />
+      <div class="slide-scrim slide-scrim--soft" aria-hidden="true" />
       <div class="slide-topline" style={rise(0)}>
         <span class="slide-brand">
           <span class="slide-brand__dot" aria-hidden="true" />
@@ -727,11 +717,12 @@ function WordsSlide({
         </span>
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
+
       <div class="words-hero">
         <p class="slide-kicker anim-rise" style={rise(60)}>
           {texts.slides.topWord}
         </p>
-        <div class="words-rotator anim-pop" style={rise(120)}>
+        <div class="words-rotator anim-pop" style={rise(100)}>
           {words.length > 0 ? (
             <RotatingText texts={words} rotationInterval={2200} />
           ) : (
@@ -739,28 +730,35 @@ function WordsSlide({
           )}
         </div>
       </div>
-      <div class="words-loop anim-rise" style={rise(180)}>
+      <div class="words-loop anim-rise" style={rise(160)}>
         <CurvedLoop
           marqueeText={marquee || texts.slides.noWords}
-          curveAmount={22}
+          curveAmount={24}
           speed={1.15}
           color={PALETTE.ink}
-          fontSize={25}
+          fontSize={27}
         />
       </div>
 
       {data.topWords.length > 0 && (
-        <div class="words-top-strip anim-rise" style={rise(210)}>
-          {data.topWords.slice(0, 5).map((word) => (
-            <span key={word.w} class="words-top-chip">
-              {word.w} <i>{word.c}</i>
+        <div class="words-rank anim-rise" style={rise(200)}>
+          {data.topWords.slice(0, 5).map((word, wordIndex) => (
+            <span
+              key={word.w}
+              class={`words-rank__item${wordIndex === 0 ? " is-top" : ""}`}
+            >
+              {word.w} <i>{formatNumber(word.c)}</i>
             </span>
           ))}
         </div>
       )}
-      <div class="words-grid">
+
+      <div class="words-body">
         {hasPair && data.pairWords !== null ? (
-          <div class="words-panel anim-rise" style={rise(240)}>
+          <div
+            class="words-block words-block--pair anim-rise"
+            style={rise(240)}
+          >
             <p class="panel-label">{texts.slides.pairWords}</p>
             <div class="pair-words">
               <div>
@@ -768,7 +766,7 @@ function WordsSlide({
                 <div class="word-chips">
                   {data.pairWords.shared.slice(0, 4).map((word) => (
                     <span key={word.w} class="word-chip">
-                      {word.w} <i>{word.c}</i>
+                      {word.w} <i>{formatNumber(word.c)}</i>
                     </span>
                   ))}
                 </div>
@@ -784,7 +782,7 @@ function WordsSlide({
                         key={`${entry.participantId}-${word.w}`}
                         class="word-chip"
                       >
-                        {word.w} <i>{word.c}</i>
+                        {word.w} <i>{formatNumber(word.c)}</i>
                       </span>
                     )),
                   )}
@@ -793,14 +791,17 @@ function WordsSlide({
             </div>
           </div>
         ) : (
-          <div class="words-pair-grid">
-            <div class="words-panel anim-rise" style={rise(240)}>
+          <div
+            class="words-block words-block--life anim-rise"
+            style={rise(240)}
+          >
+            <div>
               <p class="panel-label">{texts.slides.born}</p>
               <div class="word-chips">
                 {data.born.length > 0 ? (
                   data.born.slice(0, 4).map((word) => (
-                    <span key={word.w} class="word-chip word-chip--mint">
-                      {word.w} <i>{word.c}</i>
+                    <span key={word.w} class="word-chip">
+                      {word.w} <i>{formatNumber(word.c)}</i>
                     </span>
                   ))
                 ) : (
@@ -808,13 +809,13 @@ function WordsSlide({
                 )}
               </div>
             </div>
-            <div class="words-panel anim-rise" style={rise(280)}>
+            <div>
               <p class="panel-label">{texts.slides.died}</p>
               <div class="word-chips">
                 {data.died.length > 0 ? (
                   data.died.slice(0, 3).map((word) => (
                     <span key={word.w} class="word-chip word-chip--muted">
-                      {word.w} <i>{word.c}</i>
+                      {word.w} <i>{formatNumber(word.c)}</i>
                     </span>
                   ))
                 ) : (
@@ -827,8 +828,8 @@ function WordsSlide({
 
         {data.thenNow !== null && (
           <div
-            class="words-panel words-panel--then anim-rise"
-            style={rise(320)}
+            class="words-block words-block--then anim-rise"
+            style={rise(300)}
           >
             <p class="panel-label">{texts.slides.thenNow}</p>
             <div class="then-now">
@@ -849,8 +850,8 @@ function WordsSlide({
 
         {data.tilt !== null && (
           <div
-            class="words-panel words-panel--tilt anim-rise"
-            style={rise(380)}
+            class="words-block words-block--tilt anim-rise"
+            style={rise(360)}
           >
             <p class="panel-label">{texts.slides.tilt}</p>
             <div class="tilt-row">
@@ -920,8 +921,7 @@ function MirrorSlide({
     if (id === null) return texts.slides.unknownPerson;
     const found = names.get(id);
     if (typeof found === "string" && found.trim() !== "") return found;
-    const meta = participantMeta(deckLike, id);
-    return meta.label;
+    return participantMeta(deckLike, id).label;
   };
   const initialsForId = (id: string | null, fallback: string): string => {
     if (id === null) return fallback;
@@ -933,30 +933,29 @@ function MirrorSlide({
   };
   const profileOf = (card: MirrorCard) => {
     const label = labelFor(card.participantId);
-    const stats: Array<{ label: string; value: string }> = [
-      {
-        label: texts.slides.fpEmojiPer100,
-        value: formatScalar(card.fingerprint.emojiPer100),
-      },
-      {
-        label: texts.slides.fpMedianReply,
-        value: formatMedianReply(card.fingerprint.medianReplySec),
-      },
-      {
-        label: texts.slides.fpInitiated,
-        value: formatPercent(card.fingerprint.initiatedShare),
-      },
-      {
-        label: texts.slides.fpNight,
-        value: formatPercent(card.fingerprint.nightShare),
-      },
-    ];
     return {
       label,
       initials: initialsForId(card.participantId, label.slice(0, 1) || "•"),
       typeLabel: card.type.label,
       words: (card.favoriteWords ?? []).slice(0, 5).map((word) => word.w),
-      stats,
+      stats: [
+        {
+          label: texts.slides.fpEmojiPer100,
+          value: formatScalar(card.fingerprint.emojiPer100),
+        },
+        {
+          label: texts.slides.fpMedianReply,
+          value: formatMedianReply(card.fingerprint.medianReplySec),
+        },
+        {
+          label: texts.slides.fpInitiated,
+          value: formatPercent(card.fingerprint.initiatedShare),
+        },
+        {
+          label: texts.slides.fpNight,
+          value: formatPercent(card.fingerprint.nightShare),
+        },
+      ],
       axes: card.axes.map((axis) => ({
         code: axis.code,
         label: axisLabel(axis.code),
@@ -969,12 +968,12 @@ function MirrorSlide({
     <div class="slide-inner slide-mirror">
       <NeonGlyphs
         className="slide-bg"
-        colors={[accentA, accentB, PALETTE.gold]}
-        opacity={0.25}
+        colors={[accentA, accentB, PALETTE.gold, PALETTE.ice]}
+        opacity={0.62}
         depth={5}
         cellSize={22}
       />
-      <div class="slide-scrim" aria-hidden="true" />
+      <div class="slide-scrim slide-scrim--soft" aria-hidden="true" />
       <div class="slide-topline" style={rise(0)}>
         <span class="slide-brand">
           <span class="slide-brand__dot" aria-hidden="true" />
@@ -994,97 +993,116 @@ function MirrorSlide({
         <>
           <div class="mirror-heading anim-rise" style={rise(60)}>
             <p class="slide-kicker">{texts.deck.profileLabel}</p>
-            <h2 class="mirror-title">
-              {isDm ? "Вы вдвоём" : "Вы в этом чате"}
-            </h2>
-          </div>
-          <div class="mirror-card-wrap anim-pop" style={rise(120)}>
-            <ProfileCard
-              name={profileOf(primary).label}
-              initials={profileOf(primary).initials}
-              typeLabel={profileOf(primary).typeLabel}
-              status={
-                primary.superpower === null
-                  ? texts.slides.noSuperpower
-                  : `${texts.slides.superpower}: ${primary.superpower.label}`
-              }
-              words={profileOf(primary).words}
-              stats={profileOf(primary).stats}
-              axes={profileOf(primary).axes}
-              accentA={accentA}
-              accentB={accentB}
-            >
-              {primary.became !== null && (
-                <div class="mirror-became">
-                  <span class="mirror-became__label">
-                    {texts.slides.became}
-                  </span>
-                  <span>
-                    {formatScalar(primary.became.before.medianLength)}
-                    {texts.slides.charsShort} →{" "}
-                    {formatScalar(primary.became.after.medianLength)}
-                    {texts.slides.charsShort}
-                  </span>
-                  {primary.became.after.newWord !== null && (
-                    <span>
-                      {texts.slides.newWord}: «{primary.became.after.newWord}»
-                    </span>
-                  )}
-                </div>
-              )}
-            </ProfileCard>
+            <h2 class="mirror-title">{isDm ? "Вы вдвоём" : "Портрет года"}</h2>
           </div>
 
-          <div class="mirror-bottom">
-            {secondary !== undefined ? (
-              <div class="mirror-holo anim-pop" style={rise(300)}>
-                <HoloCard
-                  initials={profileOf(secondary).initials}
-                  name={profileOf(secondary).label}
-                  label={texts.deck.superpowerOf(profileOf(secondary).label)}
-                  hint={
-                    secondary.superpower === null
-                      ? texts.slides.noSuperpower
-                      : `${secondary.superpower.label} · ${formatPercent(secondary.superpower.evidence)}`
-                  }
-                  accentA={accentA}
-                  accentB={accentB}
-                >
-                  <p class="holo-card__type">
-                    {profileOf(secondary).typeLabel}
-                  </p>
-                </HoloCard>
-              </div>
-            ) : (
-              <div class="mirror-holo anim-pop" style={rise(300)}>
-                <HoloCard
-                  initials={profileOf(primary).initials}
-                  name={profileOf(primary).label}
-                  label={texts.deck.superpowerOf(profileOf(primary).label)}
-                  hint={
-                    primary.superpower === null
-                      ? texts.slides.noSuperpower
-                      : `${primary.superpower.label} · ${formatPercent(primary.superpower.evidence)}`
-                  }
-                  accentA={accentB}
-                  accentB={accentA}
-                />
+          <div class="mirror-primary anim-rise" style={rise(120)}>
+            <div class="mirror-person">
+              <span class="mirror-person__name">
+                {profileOf(primary).label}
+              </span>
+              <span class="mirror-person__type">
+                {profileOf(primary).typeLabel}
+              </span>
+            </div>
+            <p class="mirror-superpower">
+              <span class="mirror-superpower__label">
+                {texts.slides.superpower}
+              </span>
+              <strong>
+                {primary.superpower === null
+                  ? texts.slides.noSuperpower
+                  : primary.superpower.label}
+              </strong>
+            </p>
+            {profileOf(primary).words.length > 0 && (
+              <div class="mirror-words">
+                {profileOf(primary).words.map((word) => (
+                  <span key={word}>{word}</span>
+                ))}
               </div>
             )}
-            <div class="mirror-side anim-rise" style={rise(360)}>
-              {otherCards(others, profileOf, labelFor, initialsForId)}
-              {data.pairRoles !== null && data.pairRoles.length > 0 && (
-                <div class="mirror-roles">
-                  <p class="panel-label">{texts.slides.pairRoles}</p>
-                  {data.pairRoles.slice(0, 2).map((role) => (
-                    <p key={role.participantId} class="mirror-role">
-                      <strong>{labelFor(role.participantId)}</strong>
-                      <span>{role.role}</span>
-                    </p>
-                  ))}
+            <dl class="mirror-stats">
+              {profileOf(primary).stats.map((stat) => (
+                <div key={stat.label} class="mirror-stat">
+                  <dt>{stat.label}</dt>
+                  <dd>{stat.value}</dd>
                 </div>
-              )}
+              ))}
+            </dl>
+            <div class="mirror-axes">
+              {profileOf(primary)
+                .axes.slice(0, 7)
+                .map((axis) => {
+                  const percent = Math.round(
+                    Math.min(1, Math.max(0, axis.value)) * 100,
+                  );
+                  return (
+                    <div key={axis.code} class="mirror-axis">
+                      <span class="mirror-axis__label">{axis.label}</span>
+                      <span class="mirror-axis__track">
+                        <i style={{ width: `${percent}%` }} />
+                      </span>
+                      <span class="mirror-axis__value">{percent}</span>
+                    </div>
+                  );
+                })}
             </div>
+            {primary.became !== null && (
+              <div class="mirror-became">
+                <span class="mirror-became__label">{texts.slides.became}</span>
+                <span>
+                  {formatScalar(primary.became.before.medianLength)}
+                  {texts.slides.charsShort} →{" "}
+                  {formatScalar(primary.became.after.medianLength)}
+                  {texts.slides.charsShort}
+                </span>
+                {primary.became.after.newWord !== null && (
+                  <span>
+                    {texts.slides.newWord}: «{primary.became.after.newWord}»
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div class="mirror-rest">
+            {secondary !== undefined && (
+              <div class="mirror-secondary anim-rise" style={rise(300)}>
+                <div class="mirror-person mirror-person--small">
+                  <span class="mirror-person__name">
+                    {profileOf(secondary).label}
+                  </span>
+                  <span class="mirror-person__type">
+                    {profileOf(secondary).typeLabel}
+                  </span>
+                </div>
+                <p class="mirror-secondary__super">
+                  {secondary.superpower === null
+                    ? texts.slides.noSuperpower
+                    : `${secondary.superpower.label} · ${formatPercent(secondary.superpower.evidence)}`}
+                </p>
+                {profileOf(secondary).words.length > 0 && (
+                  <div class="mirror-words mirror-words--small">
+                    {profileOf(secondary).words.map((word) => (
+                      <span key={word}>{word}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {otherCards(others, profileOf, labelFor, initialsForId)}
+            {data.pairRoles !== null && data.pairRoles.length > 0 && (
+              <div class="mirror-roles anim-rise" style={rise(360)}>
+                <p class="panel-label">{texts.slides.pairRoles}</p>
+                {data.pairRoles.slice(0, 2).map((role) => (
+                  <p key={role.participantId} class="mirror-role">
+                    <strong>{labelFor(role.participantId)}</strong>
+                    <span>{role.role}</span>
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -1102,7 +1120,6 @@ function otherCards(
   cards: readonly MirrorCard[],
   profileOf: (card: MirrorCard) => {
     label: string;
-    initials: string;
     typeLabel: string;
   },
   labelFor: (id: string | null) => string,
@@ -1110,29 +1127,27 @@ function otherCards(
 ) {
   if (cards.length === 0) return null;
   return (
-    <div class="mirror-more">
+    <div class="mirror-more anim-rise" style={rise(340)}>
       <p class="panel-label">{texts.deck.mirrorMore}</p>
-      {cards.map((card) => {
-        const profile = profileOf(card);
-        return (
-          <div key={card.participantId} class="mirror-mini">
-            <span class="mirror-mini__avatar" aria-hidden="true">
-              {initialsForId(card.participantId, profile.initials)}
+      <div class="mirror-more__list">
+        {cards.map((card) => {
+          const profile = profileOf(card);
+          return (
+            <span key={card.participantId} class="mirror-more__item">
+              <i aria-hidden="true">
+                {initialsForId(card.participantId, profile.label.slice(0, 1))}
+              </i>
+              <strong>{labelFor(card.participantId)}</strong>
+              <span>{profile.typeLabel}</span>
             </span>
-            <div>
-              <span class="mirror-mini__name">
-                {labelFor(card.participantId)}
-              </span>
-              <span class="mirror-mini__type">{card.type.label}</span>
-            </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-/* ---------- Finale ---------- */
+/* ---------- Finale / award ---------- */
 
 function LazyPass({
   name,
@@ -1176,15 +1191,17 @@ function LazyPass({
   if (LanyardComponent !== null && !useFallback) {
     const Pass = LanyardComponent;
     return (
-      <Pass
-        name={name}
-        subtitle={subtitle}
-        initials={initials}
-        badge={texts.deck.finalePass}
-        stats={stats}
-        accentA={accentA}
-        accentB={accentB}
-      />
+      <TiltedCard className="award-tilt" maxTiltDeg={7}>
+        <Pass
+          name={name}
+          subtitle={subtitle}
+          initials={initials}
+          badge={texts.deck.finalePass}
+          stats={stats}
+          accentA={accentA}
+          accentB={accentB}
+        />
+      </TiltedCard>
     );
   }
   return (
@@ -1237,12 +1254,12 @@ function FinaleSlide({
   return (
     <div class="slide-inner slide-finale">
       <LightTunnel
-        className="slide-bg slide-bg--full"
-        colors={[accentA, accentB, PALETTE.gold]}
-        opacity={0.75}
+        className="slide-bg"
+        colors={[accentA, accentB, PALETTE.rose, PALETTE.gold]}
+        opacity={0.94}
         speed={1}
       />
-      <div class="slide-scrim" aria-hidden="true" />
+      <div class="slide-scrim slide-scrim--top" aria-hidden="true" />
       <div class="slide-topline" style={rise(0)}>
         <span class="slide-brand">
           <span class="slide-brand__dot" aria-hidden="true" />
@@ -1251,9 +1268,13 @@ function FinaleSlide({
         <span class="slide-tag">{String(deck.year)}</span>
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
-      <div class="finale-heading anim-rise" style={rise(60)}>
-        <p class="slide-kicker">{texts.deck.finalePass}</p>
-        <h2 class="finale-title">{chatTitle}</h2>
+      <div class="finale-heading">
+        <p class="slide-kicker anim-rise" style={rise(60)}>
+          {texts.deck.awardKicker}
+        </p>
+        <h2 class="finale-title anim-rise" style={rise(90)}>
+          {chatTitle}
+        </h2>
       </div>
 
       <div class="finale-pass anim-pop" style={rise(140)}>
@@ -1261,23 +1282,22 @@ function FinaleSlide({
           name={passName}
           subtitle={passSubtitle}
           initials={initials}
-          stats={summaryStats.map((item) => ({
-            label: item.label,
-            value: item.value,
-          }))}
+          stats={summaryStats}
           accentA={accentA}
           accentB={accentB}
         />
       </div>
+      <p class="finale-hint anim-rise" style={rise(280)}>
+        {texts.deck.lanyardHint}
+      </p>
 
       <div class="finale-meta anim-rise" style={rise(320)}>
-        <p class="finale-hint">{texts.deck.lanyardHint}</p>
         {tracks.length > 0 ? (
           <div class="finale-tracks">
             <p class="panel-label">{texts.slides.finaleTracks}</p>
-            <div class="track-chips">
+            <div class="finale-track-list">
               {tracks.map((track) => (
-                <span key={track.id} class="track-chip">
+                <span key={track.id} class="finale-track">
                   {track.artist} — {track.title}
                 </span>
               ))}
@@ -1328,11 +1348,11 @@ function RecordSlide({
       <GradientASCII
         className="slide-bg"
         colors={[accentA, accentB, PALETTE.lilac]}
-        opacity={0.42}
+        opacity={0.66}
         fontSize={21}
         speed={0.7}
       />
-      <div class="slide-scrim" aria-hidden="true" />
+      <div class="slide-scrim slide-scrim--soft" aria-hidden="true" />
       <div class="slide-topline" style={rise(0)}>
         <span class="slide-brand">
           <span class="slide-brand__dot" aria-hidden="true" />
@@ -1340,9 +1360,11 @@ function RecordSlide({
         </span>
         <span class="slide-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
-      <div class="record-heading anim-rise" style={rise(60)}>
-        <p class="slide-kicker">{texts.slides.recordKicker}</p>
-        <h2 class="record-title">
+      <div class="record-heading">
+        <p class="slide-kicker anim-rise" style={rise(60)}>
+          {texts.slides.recordKicker}
+        </p>
+        <h2 class="record-title anim-rise" style={rise(90)}>
           <GradientText
             colors={[accentA, PALETTE.ink, accentB, accentA]}
             animationSpeed={5}
@@ -1351,7 +1373,7 @@ function RecordSlide({
           </GradientText>
         </h2>
       </div>
-      <div class="record-grid">
+      <div class="record-list">
         {data.records.slice(0, 4).map((record, i) => (
           <div
             key={`${record.code}-${i}`}
@@ -1421,13 +1443,7 @@ export function SlideDom({
           accentB={accentB}
         />
       ) : slide.kind === "chapter" ? (
-        <ChapterSlide
-          slide={slide}
-          deck={deck}
-          index={index}
-          accentA={accentA}
-          accentB={accentB}
-        />
+        <ChapterSlide slide={slide} deck={deck} index={index} />
       ) : slide.kind === "riddle" ? (
         <RiddleSlideView
           slide={slide}
@@ -1473,14 +1489,14 @@ export function SlideDom({
           canShare={canShare}
           shareBusy={shareBusy}
         />
-      ) : (
+      ) : slide.kind === "record" ? (
         <RecordSlide
           slide={slide}
           index={index}
           accentA={accentA}
           accentB={accentB}
         />
-      )}
+      ) : null}
     </div>
   );
 }

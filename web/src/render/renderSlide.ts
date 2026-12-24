@@ -62,64 +62,64 @@ interface Palette {
 
 const PALETTES: Record<SlideKind, Palette> = {
   prologue: {
-    top: "#1c1424",
-    mid: "#2a1b2a",
+    top: "#2e142d",
+    mid: "#1c1022",
     bottom: "#120d16",
     blobA: "#ffc7a0",
     blobB: "#f7a6c1",
     accent: "#ffc7a0",
   },
   chapter: {
-    top: "#1c1424",
-    mid: "#2c1d2c",
-    bottom: "#120d16",
-    blobA: "#b9b4ff",
-    blobB: "#a9e4f0",
-    accent: "#b9b4ff",
+    top: "#3a1a31",
+    mid: "#251226",
+    bottom: "#150d19",
+    blobA: "#ffd48a",
+    blobB: "#f7a6c1",
+    accent: "#ffd48a",
   },
   riddle: {
-    top: "#221522",
-    mid: "#331f2c",
+    top: "#2f162c",
+    mid: "#1e1026",
     bottom: "#120d16",
     blobA: "#f7a6c1",
-    blobB: "#ffd48a",
+    blobB: "#b9b4ff",
     accent: "#f7a6c1",
   },
   spikeDay: {
-    top: "#221622",
-    mid: "#3a2030",
+    top: "#341521",
+    mid: "#22101c",
     bottom: "#120d16",
-    blobA: "#ffd48a",
-    blobB: "#ffc7a0",
+    blobA: "#ffc7a0",
+    blobB: "#ffd48a",
     accent: "#ffd48a",
   },
   words: {
-    top: "#1a1322",
-    mid: "#2a1e30",
+    top: "#2b142c",
+    mid: "#1c1023",
     bottom: "#120d16",
-    blobA: "#bdefc7",
-    blobB: "#b9b4ff",
-    accent: "#bdefc7",
+    blobA: "#b9b4ff",
+    blobB: "#a9e4f0",
+    accent: "#ffc7a0",
   },
   mirror: {
-    top: "#1d1528",
-    mid: "#2a1d37",
+    top: "#2c1530",
+    mid: "#1f1129",
     bottom: "#120d16",
-    blobA: "#f7a6c1",
-    blobB: "#b9b4ff",
-    accent: "#f7a6c1",
+    blobA: "#b9b4ff",
+    blobB: "#bdefc7",
+    accent: "#bdefc7",
   },
   finale: {
-    top: "#1d1626",
-    mid: "#2c1e34",
+    top: "#30162c",
+    mid: "#201024",
     bottom: "#120d16",
-    blobA: "#ffd48a",
-    blobB: "#ffc7a0",
+    blobA: "#ffc7a0",
+    blobB: "#f7a6c1",
     accent: "#ffd48a",
   },
   record: {
-    top: "#181422",
-    mid: "#261c2c",
+    top: "#2a152c",
+    mid: "#1c1023",
     bottom: "#120d16",
     blobA: "#a9e4f0",
     blobB: "#b9b4ff",
@@ -463,6 +463,15 @@ function fillPanel(
   stroke?: string,
 ): void {
   if (width <= 0 || height <= 0) return;
+  // Card-free slides: only bars, checks and highlights draw shapes in PNG.
+  if (
+    fill === PANEL ||
+    fill === PANEL_SOFT ||
+    fill === PANEL_STRONG ||
+    fill === "rgba(255,244,226,0.1)"
+  ) {
+    return;
+  }
   roundRectPath(ctx, x, y, width, height, radius);
   ctx.fillStyle = fill;
   ctx.fill();
@@ -534,19 +543,20 @@ function drawBackground(
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
-  ctx.globalAlpha = 0.16;
+  ctx.globalAlpha = 0.3;
   ctx.fillStyle = palette.blobA;
   ctx.beginPath();
-  ctx.arc(width * 0.82, height * 0.16, width * 0.34, 0, Math.PI * 2);
+  ctx.arc(width * 0.82, height * 0.16, width * 0.4, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = 0.24;
   ctx.fillStyle = palette.blobB;
   ctx.beginPath();
-  ctx.arc(width * 0.12, height * 0.84, width * 0.28, 0, Math.PI * 2);
+  ctx.arc(width * 0.12, height * 0.84, width * 0.34, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.08;
+  ctx.globalAlpha = 0.14;
   ctx.fillStyle = palette.blobA;
   ctx.beginPath();
-  ctx.arc(width * 0.18, height * 0.3, width * 0.2, 0, Math.PI * 2);
+  ctx.arc(width * 0.2, height * 0.32, width * 0.24, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   ctx.globalAlpha = 1;
@@ -600,11 +610,9 @@ function drawChips(
   if (items.length === 0) return 0;
   const size = opts.size ?? 28;
   const chipHeight = opts.chipHeight ?? 48;
-  const gapX = opts.gapX ?? 10;
-  const gapY = opts.gapY ?? 10;
+  const gapX = Math.max(22, opts.gapX ?? 0);
+  const gapY = opts.gapY ?? 12;
   const maxRows = opts.maxRows ?? 2;
-  const padX = Math.round(size * 0.6);
-  const fill = opts.fill ?? PANEL_STRONG;
   const color = opts.color ?? WHITE;
   const subColor = opts.subColor ?? "rgba(255,244,226,0.65)";
   const subSize = Math.max(12, size - 6);
@@ -624,7 +632,7 @@ function drawChips(
       subWidth = ctx.measureText(subText).width;
     }
     const subGap = subText === "" ? 0 : 8;
-    const maxLabelWidth = maxWidth - padX * 2 - subWidth - subGap;
+    const maxLabelWidth = maxWidth - subWidth - subGap;
     if (labelWidth > maxLabelWidth && maxLabelWidth > 10) {
       setFont(ctx, size, 600);
       labelText = ellipsize(ctx, labelText, maxLabelWidth);
@@ -632,7 +640,7 @@ function drawChips(
     }
     const chipWidth = Math.min(
       maxWidth,
-      Math.ceil(padX * 2 + labelWidth + subWidth + subGap),
+      Math.ceil(labelWidth + subWidth + subGap),
     );
     if (drewInRow && cursorX + chipWidth > x + maxWidth) {
       cursorX = x;
@@ -641,23 +649,18 @@ function drawChips(
       if (row >= maxRows) break;
     }
     const chipY = y + row * (chipHeight + gapY);
-    fillPanel(ctx, cursorX, chipY, chipWidth, chipHeight, chipHeight / 2, fill);
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
     setFont(ctx, size, 600);
     ctx.fillStyle = color;
-    ctx.fillText(
-      labelText,
-      cursorX + padX,
-      chipY + chipHeight / 2 + size * 0.35,
-    );
+    ctx.fillText(labelText, cursorX, chipY + chipHeight / 2 + size * 0.35);
     if (subText !== "") {
-      ctx.textAlign = "right";
+      ctx.textAlign = "left";
       setFont(ctx, subSize, 500);
       ctx.fillStyle = subColor;
       ctx.fillText(
         subText,
-        cursorX + chipWidth - padX,
+        cursorX + labelWidth + subGap,
         chipY + chipHeight / 2 + size * 0.32,
       );
     }
@@ -1220,30 +1223,22 @@ function renderRiddle(
     if (!option) continue;
     const isCorrect = option.id === data.correctOptionId;
     const highlighted = revealed && isCorrect;
-    fillPanel(
-      ctx,
-      MARGIN,
-      cardTop,
-      width - MARGIN * 2,
-      optionHeight,
-      24,
-      highlighted ? GREEN_FILL : PANEL,
-      highlighted ? GREEN : revealed ? "rgba(255,244,226,0.08)" : STROKE,
-    );
+    if (highlighted) {
+      fillPanel(
+        ctx,
+        MARGIN,
+        cardTop + optionHeight - 10,
+        140,
+        6,
+        3,
+        GREEN_FILL,
+      );
+    }
     const badgeSize = 52;
     const badgeX = MARGIN + 24;
     const badgeY = cardTop + (optionHeight - badgeSize) / 2;
-    fillPanel(
-      ctx,
-      badgeX,
-      badgeY,
-      badgeSize,
-      badgeSize,
-      badgeSize / 2,
-      highlighted ? GREEN : PANEL_STRONG,
-    );
     const letter = letters[index] ?? String(index + 1);
-    ctx.fillStyle = highlighted ? "#052e16" : WHITE;
+    ctx.fillStyle = highlighted ? GREEN : WHITE;
     setFont(ctx, 28, 700);
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";

@@ -200,6 +200,7 @@ export const texts = {
     after: "Сейчас",
     mirrorMore: "Ещё голоса чата",
     finalePass: "Пропуск года",
+    awardKicker: "Награждение",
     lanyardHint: "Потяните пропуск за ленту",
     trackFallback: "Трек-настроение",
     sharedWithYou: "Открытый Wrapped",

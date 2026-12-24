@@ -1134,3 +1134,79 @@ p {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Wrapped 2026 direction: card-free start/processing ---------- */
+
+.start-shell {
+  background:
+    radial-gradient(72% 55% at 86% 2%, rgba(255, 199, 160, 0.42), transparent 60%),
+    radial-gradient(58% 50% at 4% 34%, rgba(247, 166, 193, 0.3), transparent 64%),
+    radial-gradient(78% 60% at 32% 102%, rgba(185, 180, 255, 0.36), transparent 64%),
+    linear-gradient(160deg, #2a1330 0%, #170f20 50%, #120d16 100%);
+}
+.start-topography {
+  opacity: 0.82;
+}
+.start-aurora--a {
+  background: radial-gradient(circle, rgba(255, 199, 160, 0.62), transparent 66%);
+}
+.start-aurora--b {
+  background: radial-gradient(circle, rgba(247, 166, 193, 0.46), transparent 66%);
+}
+.upload-drop {
+  width: min(100%, 620px);
+  padding: 1.05rem 0 1.15rem;
+  border: 0;
+  border-top: 1px solid rgba(255, 244, 226, 0.24);
+  border-bottom: 1px solid rgba(255, 244, 226, 0.24);
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.upload-drop:hover,
+.upload-drop:focus-within,
+.upload-drop.is-dragging {
+  border-color: #ffc7a0;
+  background: transparent;
+  box-shadow: none;
+}
+.upload-drop__icon {
+  width: auto;
+  height: auto;
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #ffc7a0;
+  font-size: 1.45rem;
+}
+.upload-drop__note {
+  color: rgba(255, 244, 226, 0.56);
+}
+.flow-shell {
+  background:
+    radial-gradient(78% 58% at 86% 6%, rgba(255, 199, 160, 0.34), transparent 60%),
+    radial-gradient(62% 54% at 6% 78%, rgba(185, 180, 255, 0.32), transparent 64%),
+    radial-gradient(54% 48% at 48% 46%, rgba(247, 166, 193, 0.16), transparent 68%),
+    linear-gradient(160deg, #2a1330 0%, #170f20 52%, #120d16 100%);
+}
+.processing-shade {
+  background: radial-gradient(
+    68% 56% at 50% 50%,
+    rgba(18, 13, 22, 0.1),
+    rgba(18, 13, 22, 0.56) 100%
+  );
+}
+.processing-panel,
+.processing-chooser {
+  width: min(100%, 440px);
+  margin-top: clamp(1rem, 3vh, 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}

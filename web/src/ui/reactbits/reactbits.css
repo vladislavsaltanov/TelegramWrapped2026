@@ -909,14 +909,15 @@
 .reflective-card__stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.8cqw;
+  gap: 0 2.4cqw;
   margin: auto 0 0;
 }
 .reflective-card__stats div {
-  padding: 2.2cqw 2.4cqw;
-  border-radius: 3cqw;
-  background: rgba(18, 13, 22, 0.3);
-  border: 1px solid rgba(255, 244, 226, 0.12);
+  padding: 1.6cqw 0 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 244, 226, 0.24);
+  border-radius: 0;
+  background: transparent;
 }
 .reflective-card__stats dt {
   font-size: 2.1cqw;
@@ -1081,15 +1082,16 @@
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 1.3cqw;
+  gap: 0 2.4cqw;
   width: 100%;
-  margin: 1.4cqw 0 0;
+  margin: 1.8cqw 0 0;
 }
 .lanyard__stats div {
-  padding: 1.8cqw 2cqw;
-  border-radius: 2.6cqw;
-  background: rgba(255, 244, 226, 0.08);
-  border: 1px solid rgba(255, 244, 226, 0.12);
+  padding: 1.5cqw 0 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 244, 226, 0.24);
+  border-radius: 0;
+  background: transparent;
 }
 .lanyard__stats dt {
   font-size: 1.95cqw;

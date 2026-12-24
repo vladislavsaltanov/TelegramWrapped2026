@@ -131,9 +131,16 @@ test("personal chat demo uses DM content, transitions and fits desktop", async (
     }
     if (index === 8) {
       await expect(slide.locator(".mirror-roles")).toBeVisible();
+      await expect(slide.locator(".profile-card, .holo-card")).toHaveCount(0);
+    }
+    if (index < 9) {
+      await expect(
+        slide.locator(".lanyard, .reflective-card, .profile-card, .holo-card"),
+      ).toHaveCount(0);
     }
     if (index === 9) {
       await expect(slide.locator(".finale-title")).toHaveText("Аня и Миша");
+      await expect(slide.locator(".slide-kicker")).toHaveText("Награждение");
       await expect(slide.locator(".lanyard")).toBeVisible({ timeout: 10_000 });
       await expect(slide.locator(".lanyard__stats")).toContainText("15 600");
     }
@@ -187,6 +194,11 @@ test("personal chat demo fits mobile 390x844 on all slides", async ({
     );
     if (index === 9) {
       await expect(page.locator(".reflective-card")).toBeVisible();
+      await expect(page.locator(".slide-kicker")).toHaveText("Награждение");
+    } else {
+      await expect(
+        page.locator(".lanyard, .reflective-card, .profile-card, .holo-card"),
+      ).toHaveCount(0);
     }
     if (index < 9) {
       await page.getByRole("button", { name: "Следующий слайд" }).click();

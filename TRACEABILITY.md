@@ -101,3 +101,12 @@
 | T11 | Изменение в пределах `NOISE_BAND`: «примерно так же», без стрелок | Vitest | пройдено (`web/test/yoy.test.ts`) |
 | T12 | Все строки слайдов: ни одного запрещённого слова | Vitest | пройдено (`web/test/yoy.test.ts`) |
 | T13 | Режим «скрыть имена»: в payload нет имён и слов-имён, в слайдах «Person N» | Vitest | пройдено (`web/test/yoy.test.ts`) |
+
+## Редизайн шага 2 (2026-12-24)
+
+| Критерий | Проверка | Статус |
+|---|---|---|
+| Тёплая палитра, 2 акцента на слайд (соседи различаются), переходы `wipe → rise → zoom → circle`, reduced motion | `web/test/design.test.ts`, `e2e/redesign.spec.ts`, скриншоты `docs/screenshots/step2-*` | пройдено в headless Chromium 1440×900 и 390×844; другие браузеры и устройства — нет |
+| Все 10 слайдов и общий просмотр ссылки на DOM-плеере; PNG из canvas в той же палитре; начальный JS ≤150 KB gzip | `e2e/redesign.spec.ts`, `scripts/check-csp.mjs`, `web/test/render.test.ts`, `pnpm check` | пройдено на синтетике |
+| Демо личного чата (DM): 10×30 с, 2 варианта в загадках, pairWords/pairRoles; кнопки демо с фоном | `web/test/demo.deck.test.ts`, `web/test/format.test.ts`, `e2e/redesign.spec.ts` | пройдено |
+| Lanyard ленивый, без three.js; fallback на узких экранах / reduced motion | e2e `redesign.spec.ts`, отдельный чанк `Lanyard-*.js`, `pnpm check` | пройдено; нужен ли реальный three.js-Lanyard — вопрос владельцу |

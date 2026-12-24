@@ -4,6 +4,10 @@ export interface HeatwaveProps {
   colors?: readonly string[];
   opacity?: number;
   speed?: number;
+  /** 0.4–1.2: амплитуда волн от громкости дня (например msgCount/500). */
+  intensity?: number;
+  /** 0–1: горизонт теплового свечения = позиция дня в году. */
+  focusX?: number;
   className?: string;
 }
 
@@ -11,12 +15,14 @@ export function Heatwave({
   colors = ["#3B2942", "#B9B4FF", "#FFC7A0", "#F7A6C1", "#FFD48A"],
   opacity = 0.85,
   speed = 1,
+  intensity = 1,
+  focusX = 0.72,
   className,
 }: HeatwaveProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const settingsRef = useRef({ colors, opacity, speed });
-  settingsRef.current = { colors, opacity, speed };
+  const settingsRef = useRef({ colors, opacity, speed, intensity, focusX });
+  settingsRef.current = { colors, opacity, speed, intensity, focusX };
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -57,9 +63,10 @@ export function Heatwave({
 
       ctx.globalCompositeOperation = "screen";
       const layers = 5;
+      const gain = 0.55 + 0.65 * Math.max(0.3, Math.min(1.3, s.intensity));
       for (let layer = 0; layer < layers; layer += 1) {
         const color = palette[(layer + 1) % palette.length] ?? "#FFC7A0";
-        const amp = height * (0.06 + layer * 0.018);
+        const amp = height * (0.06 + layer * 0.018) * gain;
         const yBase = height * (0.24 + layer * 0.115);
         const freq = 0.006 + layer * 0.0013;
         const phase = time * (0.18 + layer * 0.07) * s.speed + layer * 1.4;
@@ -91,10 +98,10 @@ export function Heatwave({
       }
       // Soft thermal bloom near the top.
       const bloom = ctx.createRadialGradient(
-        width * 0.72,
+        width * Math.max(0.1, Math.min(0.9, s.focusX)),
         height * 0.12,
         0,
-        width * 0.72,
+        width * Math.max(0.1, Math.min(0.9, s.focusX)),
         height * 0.12,
         width * 0.8,
       );

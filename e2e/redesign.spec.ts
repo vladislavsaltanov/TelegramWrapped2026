@@ -78,14 +78,26 @@ test("personal chat demo uses DM content, transitions and fits desktop", async (
     "mirror",
     "finale",
   ];
-  const transitions = ["wipe", "rise", "zoom", "circle"];
+  // У каждого из 10 сегментов свой физический переход (theme.ts).
+  const transitions = [
+    "bloom",
+    "wipe",
+    "iris",
+    "bands",
+    "impact",
+    "flip",
+    "unfold",
+    "rise",
+    "split",
+    "drop",
+  ];
   for (const [index, kind] of kinds.entries()) {
     await expect(page.locator(".deck-counter")).toHaveText(`${index + 1} / 10`);
     const slide = page.locator(".deck-slide");
     await expect(slide).toHaveAttribute("data-slide-kind", kind);
     if (index > 0) {
       await expect(slide).toHaveClass(
-        new RegExp(`slide-enter--${transitions[index % 4]}`),
+        new RegExp(`slide-enter--${transitions[index]}`),
       );
     }
     await page.waitForTimeout(900);

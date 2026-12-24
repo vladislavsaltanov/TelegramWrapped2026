@@ -6,9 +6,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(120% 90% at 70% 10%, rgba(169, 228, 240, 0.12), transparent 55%),
-    radial-gradient(100% 80% at 15% 85%, rgba(185, 180, 255, 0.16), transparent 60%);
+  background: transparent;
 }
 .topography-canvas {
   display: block;
@@ -86,14 +84,9 @@
   color: var(--sb-text-color, #fff4e2);
   background: color-mix(
     in oklab,
-    var(--sb-tint, #b9b4ff) calc(var(--sb-tint-opacity, 0.12) * 100%),
-    rgba(18, 13, 22, 0.72)
+    var(--sb-tint, #e3b25e) calc(var(--sb-tint-opacity, 0.12) * 100%),
+    rgba(42, 22, 24, 0.72)
   );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 226, 0.16),
-    inset 0 -1px 0 rgba(18, 13, 22, 0.5),
-    0 12px 34px rgba(8, 5, 12, 0.45);
-  backdrop-filter: blur(14px);
   isolation: isolate;
   overflow: hidden;
   transition:
@@ -158,10 +151,6 @@
 .specular-button:focus-visible {
   --sb-hover: 1;
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 226, 0.22),
-    0 16px 40px rgba(8, 5, 12, 0.55),
-    0 0 28px color-mix(in oklab, var(--sb-line-color) 35%, transparent);
 }
 .specular-button:hover:not(:disabled)::after,
 .specular-button:focus-visible::after {
@@ -356,16 +345,10 @@
 /* Pixel Card */
 .pixel-card {
   position: relative;
-  border-radius: 28px;
   overflow: hidden;
   isolation: isolate;
-  background:
-    linear-gradient(165deg, rgba(36, 26, 44, 0.86), rgba(18, 13, 22, 0.72)),
-    radial-gradient(120% 70% at 20% 0%, rgba(185, 180, 255, 0.14), transparent 60%);
-  border: 1px solid rgba(255, 244, 226, 0.13);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 226, 0.1),
-    0 24px 60px rgba(8, 5, 12, 0.5);
+  background: transparent;
+  border: 0;
 }
 .pixel-card__canvas {
   position: absolute;
@@ -443,22 +426,17 @@
 .rotating-text__item {
   display: inline-block;
   max-width: 100%;
-  background: linear-gradient(100deg, #ffc7a0, #f7a6c1 45%, #b9b4ff 85%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #e3b25e;
   animation: rotating-in 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 @keyframes rotating-in {
   from {
     opacity: 0;
-    transform: translateY(0.55em) rotate(1.5deg);
-    filter: blur(4px);
+    transform: translateY(0.4em) rotate(1deg);
   }
   to {
     opacity: 1;
     transform: translateY(0) rotate(0);
-    filter: blur(0);
   }
 }
 
@@ -805,19 +783,16 @@
   background:
     radial-gradient(
       130% 100% at var(--rc-x, 35%) var(--rc-y, 25%),
-      color-mix(in oklab, var(--rc-a, #ffc7a0) 50%, transparent),
+      color-mix(in oklab, var(--rc-a, #e3b25e) 42%, transparent),
       transparent 56%
     ),
     linear-gradient(
       140deg,
-      color-mix(in oklab, var(--rc-b, #b9b4ff) 38%, #1b1422),
-      #1b1422 45%,
-      color-mix(in oklab, var(--rc-a, #ffc7a0) 34%, #1b1422)
+      color-mix(in oklab, var(--rc-b, #c86b4a) 34%, #2a1618),
+      #2a1618 48%,
+      color-mix(in oklab, var(--rc-a, #e3b25e) 28%, #2a1618)
     );
-  border: 1px solid rgba(255, 244, 226, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 226, 0.35),
-    0 22px 46px rgba(8, 5, 12, 0.52);
+  border: 1px solid rgba(251, 242, 228, 0.34);
 }
 .reflective-card__foil {
   position: absolute;
@@ -967,7 +942,7 @@
   width: 4.2cqw;
   height: 17cqw;
   border-radius: 0 0 3cqw 3cqw;
-  background: linear-gradient(180deg, #ffc7a0, #f7a6c1 55%, #b9b4ff);
+  background: linear-gradient(180deg, #e3b25e, #c86b4a 55%, #9c432c);
   box-shadow: 0 4px 18px rgba(8, 5, 12, 0.35);
   position: relative;
   display: grid;
@@ -1007,13 +982,9 @@
   gap: 1.3cqw;
   color: #fff4e2;
   background:
-    radial-gradient(130% 100% at 20% 0%, rgba(255, 199, 160, 0.42), transparent 58%),
-    radial-gradient(100% 90% at 92% 100%, rgba(185, 180, 255, 0.42), transparent 55%),
-    linear-gradient(150deg, #241a2e 0%, #18101e 55%, #1c1424 100%);
-  border: 1px solid rgba(255, 244, 226, 0.26);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 226, 0.3),
-    0 22px 44px rgba(8, 5, 12, 0.52);
+    radial-gradient(130% 100% at 20% 0%, rgba(227, 178, 94, 0.32), transparent 58%),
+    linear-gradient(150deg, #4a2827 0%, #2a1618 55%, #3e2325 100%);
+  border: 1px solid rgba(251, 242, 228, 0.32);
 }
 .lanyard__badge-foil {
   position: absolute;
@@ -1033,13 +1004,13 @@
   display: flex;
   align-items: center;
   gap: 1.2cqw;
-  font-size: 2.1cqw;
-  letter-spacing: 0.14em;
-  color: rgba(255, 244, 226, 0.72);
+  font-size: 2.2cqw;
+  letter-spacing: 0;
+  color: rgba(251, 242, 228, 0.82);
   font-weight: 600;
 }
 .lanyard__badge-mark {
-  color: #ffc7a0;
+  color: #e3b25e;
 }
 .lanyard__portrait {
   position: relative;

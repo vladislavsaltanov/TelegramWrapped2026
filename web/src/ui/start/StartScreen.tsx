@@ -56,14 +56,13 @@ export function StartScreen({
     <main class="start-shell">
       <Topography
         className="start-topography"
-        color="#FFC7A0"
-        secondaryColor="#B9B4FF"
+        color="#EDB98C"
+        secondaryColor="#C86B4A"
         lineCount={17}
         lineWidth={0.18}
-        opacity={0.85}
+        opacity={0.62}
       />
-      <div class="start-aurora start-aurora--a" aria-hidden="true" />
-      <div class="start-aurora start-aurora--b" aria-hidden="true" />
+      <div class="start-guide" aria-hidden="true" />
 
       <header class="start-top">
         <div class="brand-mark">
@@ -91,14 +90,14 @@ export function StartScreen({
             idle="wave"
             maxFontSize={132}
             minFontSize={32}
-            textColor="#FFF4E2"
-            pressureColor="#A9E4F0"
+            textColor="#FBF2E4"
+            pressureColor="#E3B25E"
           />
           <span class="start-title__year">
             <ShinyText
               text="2026"
-              color="#FFF4E2"
-              shineColor="#FFC7A0"
+              color="#FBF2E4"
+              shineColor="#E3B25E"
               speed={3.4}
             />
           </span>
@@ -110,11 +109,11 @@ export function StartScreen({
             size="lg"
             autoAnimate
             className="specular-button--solid"
-            lineColor="#FFF4E2"
-            tint="#FFC7A0"
-            tintOpacity={0.95}
-            textColor="#1A1213"
-            baseColor="rgba(26,18,19,0.25)"
+            lineColor="#FBF2E4"
+            tint="#E3B25E"
+            tintOpacity={0.96}
+            textColor="#251718"
+            baseColor="rgba(37,23,24,0.25)"
             onClick={() => inputRef.current?.click()}
           >
             {texts.start.primary}
@@ -230,7 +229,12 @@ export function ProcessingScreen({
   const elapsedSec = Math.max(0.4, (safePercent + 6) * 0.08);
   return (
     <main class="flow-shell flow-shell--processing">
-      <LightTunnel className="processing-tunnel" cableCount={50} speed={0.16} />
+      <LightTunnel
+        className="processing-tunnel"
+        colors={["#E3B25E", "#C86B4A", "#EDB98C"]}
+        cableCount={50}
+        speed={0.16}
+      />
       <div class="processing-shade" aria-hidden="true" />
       <div class="processing-content">
         <p class="flow-kicker">{texts.processing.kicker}</p>
@@ -316,8 +320,7 @@ export interface VerifyShellProps {
 export function FlowShell({ children }: VerifyShellProps) {
   return (
     <main class="flow-shell flow-shell--verify">
-      <div class="flow-aurora flow-aurora--a" aria-hidden="true" />
-      <div class="flow-aurora flow-aurora--b" aria-hidden="true" />
+      <div class="flow-aurora" aria-hidden="true" />
       <div class="flow-verify-inner">{children}</div>
       <div class="app-grain" aria-hidden="true" />
     </main>

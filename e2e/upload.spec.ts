@@ -260,15 +260,13 @@ test("background canvas is mounted behind the deck", async ({ page }) => {
   const background = page.locator(".background-canvas");
   await expect(background).toBeVisible({ timeout: 15_000 });
   const info = await background.evaluate((element) => {
-    const canvas = element as HTMLCanvasElement;
     return {
-      width: canvas.width,
-      height: canvas.height,
-      cssBackground: canvas.style.background,
+      // Фон-слой статичный (градиент + зерно), без анимации и канваса.
+      isCanvas: element instanceof HTMLCanvasElement,
+      cssBackground: getComputedStyle(element).backgroundImage,
     };
   });
-  expect(info.width).toBeGreaterThan(0);
-  expect(info.height).toBeGreaterThan(0);
+  expect(info.isCanvas).toBe(false);
   expect(info.cssBackground.length).toBeGreaterThan(0);
 });
 

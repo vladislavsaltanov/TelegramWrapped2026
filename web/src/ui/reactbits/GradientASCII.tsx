@@ -5,23 +5,25 @@ export interface GradientASCIIProps {
   opacity?: number;
   speed?: number;
   fontSize?: number;
+  /** Поток глифов из данных чата (слова, значения); пусто — служебные символы. */
+  characters?: string;
   className?: string;
 }
 
 const GLYPHS = "·+×✦∙•~01/\\<>=";
-const GLYPH_LIST = Array.from(GLYPHS);
 
 export function GradientASCII({
   colors = ["#B9B4FF", "#FFC7A0", "#A9E4F0", "#F7A6C1"],
   opacity = 0.7,
   speed = 1,
   fontSize = 20,
+  characters = "",
   className,
 }: GradientASCIIProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const settingsRef = useRef({ colors, opacity, speed, fontSize });
-  settingsRef.current = { colors, opacity, speed, fontSize };
+  const settingsRef = useRef({ colors, opacity, speed, fontSize, characters });
+  settingsRef.current = { colors, opacity, speed, fontSize, characters };
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -63,6 +65,7 @@ export function GradientASCII({
       canvas.style.height = `${height}px`;
       cells.length = 0;
       const step = Math.max(14, s.fontSize * 1.55);
+      const glyphList = s.characters.trim() !== "" ? s.characters : GLYPHS;
       seed = 1337;
       for (let y = step * 0.6; y < height + step; y += step) {
         for (let x = step * 0.5; x < width + step; x += step) {
@@ -73,7 +76,7 @@ export function GradientASCII({
             phase: rand() * Math.PI * 2,
             rate: 0.5 + rand() * 1.6,
             color: Math.floor(rand() * 4),
-            glyph: Math.floor(rand() * GLYPH_LIST.length),
+            glyph: Math.floor(rand() * Math.max(1, glyphList.length)),
           });
         }
       }
@@ -81,6 +84,9 @@ export function GradientASCII({
 
     const draw = () => {
       const s = settingsRef.current;
+      const glyphList = Array.from(
+        s.characters.trim() !== "" ? s.characters : GLYPHS,
+      );
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
       const fontPx = Math.max(10, Math.round(s.fontSize));
@@ -104,9 +110,9 @@ export function GradientASCII({
         ctx.globalAlpha = Math.min(1, alpha);
         ctx.fillStyle = colorList[cell.color % colorList.length] ?? "#FFC7A0";
         const glyph =
-          GLYPH_LIST[
+          glyphList[
             (cell.glyph + Math.floor(time * 0.25 + cell.phase)) %
-              GLYPH_LIST.length
+              glyphList.length
           ] ?? "·";
         ctx.fillText(
           glyph,

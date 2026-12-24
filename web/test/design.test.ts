@@ -46,13 +46,45 @@ describe("design system tokens and assets", () => {
     }
   });
 
-  it("cycles four slide transitions so neighbours differ", () => {
-    const transitions = ["wipe", "rise", "zoom", "circle"] as const;
-    for (let index = 0; index < 20; index += 1) {
-      expect(transitionForSlide(index)).toBe(transitions[index % 4]);
-      expect(transitionForSlide(index)).not.toBe(transitionForSlide(index + 1));
-    }
-    expect(transitionForSlide(0)).toBe(transitionForSlide(-4));
+  it("assigns a distinct physical transition to each of the 10 segments", () => {
+    const kinds = [
+      "prologue",
+      "chapter",
+      "riddle",
+      "chapter",
+      "spikeDay",
+      "riddle",
+      "chapter",
+      "words",
+      "mirror",
+      "finale",
+    ];
+    const transitions = kinds.map((kind, index) =>
+      transitionForSlide(kind, index),
+    );
+    expect(new Set(transitions).size).toBe(10);
+    expect(transitions).toEqual([
+      "bloom",
+      "wipe",
+      "iris",
+      "bands",
+      "impact",
+      "flip",
+      "unfold",
+      "rise",
+      "split",
+      "drop",
+    ]);
+  });
+
+  it("keeps the warm card-free palette free of violet glows and tracked uppercase kickers", () => {
+    const styles = readText("../src/styles.css");
+    const slides = readText("../src/ui/deck/slides.css");
+    expect(styles).not.toContain("start-aurora");
+    expect(styles).not.toContain("letter-spacing: 0.14em");
+    expect(styles).not.toContain("rgba(157, 140, 255");
+    expect(slides).not.toContain("text-transform: uppercase");
+    expect(slides).not.toContain("box-shadow");
   });
 
   it("records the adapted React Bits license in NOTICE.md", () => {

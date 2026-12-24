@@ -40,8 +40,8 @@ const MARGIN = 88;
 const WHITE = "#fff4e2";
 const MUTED = "rgba(255,244,226,0.7)";
 const FAINT = "rgba(255,244,226,0.5)";
-const PANEL = "rgba(36,26,44,0.62)";
-const PANEL_SOFT = "rgba(36,26,44,0.42)";
+const PANEL = "rgba(42,31,29,0.62)";
+const PANEL_SOFT = "rgba(42,31,29,0.42)";
 const PANEL_STRONG = "rgba(255,244,226,0.12)";
 const STROKE = "rgba(255,244,226,0.14)";
 const TRACK = "rgba(255,244,226,0.14)";
@@ -62,68 +62,68 @@ interface Palette {
 
 const PALETTES: Record<SlideKind, Palette> = {
   prologue: {
-    top: "#2e142d",
-    mid: "#1c1022",
-    bottom: "#120d16",
-    blobA: "#ffc7a0",
-    blobB: "#f7a6c1",
-    accent: "#ffc7a0",
+    top: "#4a2827",
+    mid: "#3e2325",
+    bottom: "#2a1618",
+    blobA: "#edb98c",
+    blobB: "#e3b25e",
+    accent: "#e3b25e",
   },
   chapter: {
-    top: "#3a1a31",
-    mid: "#251226",
-    bottom: "#150d19",
-    blobA: "#ffd48a",
-    blobB: "#f7a6c1",
-    accent: "#ffd48a",
+    top: "#4a2827",
+    mid: "#3e2325",
+    bottom: "#2a1618",
+    blobA: "#c86b4a",
+    blobB: "#e3b25e",
+    accent: "#e3b25e",
   },
   riddle: {
-    top: "#2f162c",
-    mid: "#1e1026",
-    bottom: "#120d16",
-    blobA: "#f7a6c1",
-    blobB: "#b9b4ff",
-    accent: "#f7a6c1",
+    top: "#2a1618",
+    mid: "#3e2325",
+    bottom: "#2a1618",
+    blobA: "#e3b25e",
+    blobB: "#c86b4a",
+    accent: "#e3b25e",
   },
   spikeDay: {
-    top: "#341521",
-    mid: "#22101c",
-    bottom: "#120d16",
-    blobA: "#ffc7a0",
-    blobB: "#ffd48a",
-    accent: "#ffd48a",
+    top: "#2a1618",
+    mid: "#5e2e27",
+    bottom: "#2a1618",
+    blobA: "#e3b25e",
+    blobB: "#edb98c",
+    accent: "#e3b25e",
   },
   words: {
-    top: "#2b142c",
-    mid: "#1c1023",
-    bottom: "#120d16",
-    blobA: "#b9b4ff",
-    blobB: "#a9e4f0",
-    accent: "#ffc7a0",
+    top: "#2a1618",
+    mid: "#4a2827",
+    bottom: "#2a1618",
+    blobA: "#e3b25e",
+    blobB: "#edb98c",
+    accent: "#e3b25e",
   },
   mirror: {
-    top: "#2c1530",
-    mid: "#1f1129",
-    bottom: "#120d16",
-    blobA: "#b9b4ff",
-    blobB: "#bdefc7",
-    accent: "#bdefc7",
+    top: "#3e2325",
+    mid: "#2a1618",
+    bottom: "#251516",
+    blobA: "#e3b25e",
+    blobB: "#df9ba6",
+    accent: "#e3b25e",
   },
   finale: {
-    top: "#30162c",
-    mid: "#201024",
-    bottom: "#120d16",
-    blobA: "#ffc7a0",
-    blobB: "#f7a6c1",
-    accent: "#ffd48a",
+    top: "#2a1618",
+    mid: "#5e2e27",
+    bottom: "#2a1618",
+    blobA: "#e3b25e",
+    blobB: "#edb98c",
+    accent: "#e3b25e",
   },
   record: {
-    top: "#2a152c",
-    mid: "#1c1023",
-    bottom: "#120d16",
-    blobA: "#a9e4f0",
-    blobB: "#b9b4ff",
-    accent: "#a9e4f0",
+    top: "#2a1618",
+    mid: "#3e2325",
+    bottom: "#251516",
+    blobA: "#edb98c",
+    blobB: "#e3b25e",
+    accent: "#edb98c",
   },
 };
 
@@ -542,21 +542,24 @@ function drawBackground(
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
+  // Термальные диагональные полосы вместо размытых пятен.
   ctx.save();
-  ctx.globalAlpha = 0.3;
+  ctx.globalAlpha = 0.22;
   ctx.fillStyle = palette.blobA;
   ctx.beginPath();
-  ctx.arc(width * 0.82, height * 0.16, width * 0.4, 0, Math.PI * 2);
+  ctx.moveTo(width * 0.28, 0);
+  ctx.lineTo(width, 0);
+  ctx.lineTo(width, height * 0.58);
+  ctx.closePath();
   ctx.fill();
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.18;
   ctx.fillStyle = palette.blobB;
   ctx.beginPath();
-  ctx.arc(width * 0.12, height * 0.84, width * 0.34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 0.14;
-  ctx.fillStyle = palette.blobA;
-  ctx.beginPath();
-  ctx.arc(width * 0.2, height * 0.32, width * 0.24, 0, Math.PI * 2);
+  ctx.moveTo(0, height * 0.62);
+  ctx.lineTo(width, height * 0.3);
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
   ctx.globalAlpha = 1;

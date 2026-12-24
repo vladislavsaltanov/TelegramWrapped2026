@@ -6,6 +6,8 @@ export interface NeonGlyphsProps {
   cellSize?: number;
   depth?: number;
   opacity?: number;
+  /** Фиксированный seed: одинаковый мозаичный узор при каждом рендере. */
+  seed?: number;
   className?: string;
 }
 
@@ -18,12 +20,27 @@ export function NeonGlyphs({
   cellSize = 22,
   depth = 5,
   opacity = 0.55,
+  seed,
   className,
 }: NeonGlyphsProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const settingsRef = useRef({ colors, characters, cellSize, depth, opacity });
-  settingsRef.current = { colors, characters, cellSize, depth, opacity };
+  const settingsRef = useRef({
+    colors,
+    characters,
+    cellSize,
+    depth,
+    opacity,
+    seed,
+  });
+  settingsRef.current = {
+    colors,
+    characters,
+    cellSize,
+    depth,
+    opacity,
+    seed,
+  };
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -55,7 +72,19 @@ export function NeonGlyphs({
       cols = Math.ceil(width / (s.cellSize * 1.5)) + 2;
       rows = Math.ceil(height / s.cellSize) + 2;
       seeds = new Float32Array(cols * rows);
-      for (let i = 0; i < seeds.length; i += 1) seeds[i] = Math.random();
+      if (s.seed === undefined) {
+        for (let i = 0; i < seeds.length; i += 1) seeds[i] = Math.random();
+      } else {
+        // mulberry32: детерминированный, с нормальным распределением.
+        let state = s.seed >>> 0 || 1;
+        for (let i = 0; i < seeds.length; i += 1) {
+          state = (state + 0x6d2b79f5) >>> 0;
+          let t = state;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          seeds[i] = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+      }
     };
 
     const draw = () => {

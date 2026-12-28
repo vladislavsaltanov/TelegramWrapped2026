@@ -16,6 +16,8 @@ export interface PeopleAnalysisInput {
   messages: readonly MessageRecord[];
   participants: readonly DeckParticipant[];
   meta: Pick<ChatMeta, "chatKind" | "tz">;
+  /** Optional deterministic chat seed key (chatId|year) for seeded highlight kinds. */
+  seedKey?: string;
   period: PeoplePeriod;
   rng?: () => number;
   cache?: WordCache;

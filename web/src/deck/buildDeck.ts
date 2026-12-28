@@ -6,6 +6,7 @@ import type {
   DeckParticipant,
   DeckSegment,
   DeckSlide,
+  DeckTrack,
   FinaleData,
   Fingerprint,
   MirrorCard,
@@ -14,6 +15,7 @@ import type {
   PrologueData,
   RecordData,
   RiddleData,
+  RiddleKind,
   SpikeDayData,
   WordsData,
 } from "@tgwrapped/contracts";
@@ -21,8 +23,15 @@ import type { TelegramChatSummary } from "../parser/parseTelegram.ts";
 import { createNameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
+import { type DmSceneAggregates, withDmSceneSlides } from "./dmScenes.ts";
 import { mapParticipants } from "./participants.ts";
 import { scrubDeckSlidesForHideNames } from "./scrubDeck.ts";
+import {
+  SEEDED_RIDDLE_EXTRA_IDS,
+  selectSeededRiddles,
+  splitSeededRiddles,
+  TOP_AUTHOR_SLIDE_ID,
+} from "./seededRiddles.ts";
 import { buildComparison } from "./yoy.ts";
 
 export interface ProbeDeck {
@@ -42,6 +51,10 @@ export interface BuildDeckOptions {
   period?: { year?: number; from: string; to: string };
   /** Raw participant id chosen as "you"; its mirror card goes first. */
   meId?: string | null;
+  /** Selected soundtrack tracks (max 10); mirrored into finale and links. */
+  tracks?: readonly DeckTrack[];
+  /** Verify toggle: omit typo-of-year local record slide when true. */
+  hideTypoOfYear?: boolean;
 }
 
 const DEFAULT_PRIVACY: PrivacyToggles = {
@@ -49,12 +62,6 @@ const DEFAULT_PRIVACY: PrivacyToggles = {
   hideQuotes: true,
   hideDates: false,
 };
-
-const STUB_MARK = "заглушка";
-
-function stubTitle(title: string): string {
-  return `${title} — ${STUB_MARK}`;
-}
 
 type SlotKind =
   | "prologue"
@@ -165,19 +172,25 @@ function makeParticipantLabel(
 function makeRecordSlide(
   id: string,
   title: string,
-  records: Array<{ code: string; label: string; value: number | string }>,
-  stub = true,
+  records: Array<{
+    code: string;
+    label: string;
+    value: number | string;
+    participantId?: string | null;
+  }>,
 ): DeckSlide {
   const data: RecordData = {
     records: records.map((record) => ({
-      ...record,
-      participantId: null,
+      code: record.code,
+      label: record.label,
+      value: record.value,
+      participantId: record.participantId ?? null,
     })),
   };
   return {
     id,
     kind: "record",
-    title: stub ? stubTitle(title) : title,
+    title,
     data,
   };
 }
@@ -226,55 +239,52 @@ function buildRecordPool(
   ];
 }
 
-function makeRiddleOrRecord(
+function makeRiddleSlide(
   id: string,
-  riddle: "crownWord" | "nightOwl",
-  mode: ChatKind,
-  participants: DeckParticipant[],
-  hideNames: boolean,
-  analysis: DeckAnalysis | null,
-  fallbackSlide: DeckSlide | null = null,
+  riddleKind: RiddleKind,
+  data: RiddleData,
 ): DeckSlide {
-  const real = analysis?.riddles[riddle] ?? null;
-  if (real && !hideNames) {
-    return {
-      id,
-      kind: "riddle",
-      title: texts.slides.riddleKinds[riddle],
-      data: real,
-    };
-  }
-  if (fallbackSlide !== null) {
-    return fallbackSlide;
-  }
-  if (participants.length < 2) {
-    return makeRecordSlide(id, texts.slides.recordsKicker, [
-      { code: `fallback-${id}`, label: texts.slides.recordKicker, value: 0 },
-    ]);
-  }
-  const count = mode === "dm" ? 2 : Math.min(4, participants.length);
-  const options = participants.slice(0, count).map((participant, index) => ({
-    id: participant.id,
-    label: makeParticipantLabel(participant, index, hideNames),
-  }));
-  const correct = options[0];
-  const correctLabel = correct?.label ?? texts.slides.unknownPerson;
-  const correctId = correct?.id ?? participants[0]?.id ?? "p1";
-  const data: RiddleData = {
-    riddle,
-    question: texts.slides.riddleKinds[riddle],
-    options,
-    correctOptionId: correctId,
-    reveal: `${texts.slides.riddleAnswer}: ${correctLabel}`,
-    detail: { placeholder: true },
-    revealAfterSec: 15,
-  };
   return {
     id,
     kind: "riddle",
-    title: stubTitle(texts.slides.riddleKinds[riddle]),
+    title: texts.slides.riddleKinds[riddleKind],
     data,
   };
+}
+
+function makeTopAuthorRecordSlide(
+  participants: readonly DeckParticipant[],
+  hideNames: boolean,
+): DeckSlide | null {
+  let topIndex = -1;
+  for (let i = 0; i < participants.length; i += 1) {
+    const p = participants[i];
+    if (!p) continue;
+    if (topIndex < 0 || p.msgCount > (participants[topIndex]?.msgCount ?? 0)) {
+      topIndex = i;
+    }
+  }
+  const top = topIndex >= 0 ? participants[topIndex] : undefined;
+  if (!top || top.msgCount <= 0) return null;
+  const label = makeParticipantLabel(top, topIndex, hideNames);
+  const total = participants.reduce(
+    (sum, p) => sum + Math.max(0, p.msgCount),
+    0,
+  );
+  return makeRecordSlide(TOP_AUTHOR_SLIDE_ID, texts.slides.topAuthorTitle, [
+    {
+      code: "topAuthor",
+      label,
+      value: top.msgCount,
+      participantId: top.id,
+    },
+    {
+      code: "topAuthorShare",
+      label: texts.scenes.shareMessages,
+      value: total > 0 ? Math.round((top.msgCount / total) * 100) : 0,
+      participantId: top.id,
+    },
+  ]);
 }
 
 function orderByParticipant<T>(
@@ -356,7 +366,7 @@ function makeMirrorSlide(
   return {
     id,
     kind: "mirror",
-    title: stubTitle(texts.slides.mirrorKicker),
+    title: texts.slides.mirrorKicker,
     data,
   };
 }
@@ -417,7 +427,8 @@ export function buildDeck(
             authorId:
               firstAuthor === null ? null : (idMap.get(firstAuthor) ?? null),
           },
-    balance: null,
+    balance:
+      summary.chat.kind === "dm" ? (analysis?.prologueBalance ?? null) : null,
   };
 
   const realChapters = analysis?.chapters.chapters ?? null;
@@ -513,6 +524,29 @@ export function buildDeck(
     return batch;
   };
 
+  const tracks: DeckTrack[] = (options.tracks ?? [])
+    .slice(0, 10)
+    .map((track) => ({
+      id: track.id,
+      title: track.title,
+      artist: track.artist,
+    }));
+  const seedKey = `${summary.chat.id ?? ""}|${year}`;
+  const canShowRiddles =
+    analysis !== null &&
+    !privacy.hideNames &&
+    (summary.chat.kind === "group" || summary.chat.kind === "dm");
+  const placement = canShowRiddles
+    ? splitSeededRiddles(
+        selectSeededRiddles(analysis.riddles, seedKey, 3),
+        seedKey,
+      )
+    : { s03: [], s06: [] };
+  const recordFallback = (id: string) =>
+    makeRecordSlide(id, texts.slides.recordsKicker, takeRecordBatch());
+  const chapterRecordPool = [5, 3, 4].map(
+    (idx) => recordPool[idx % recordPool.length],
+  );
   const plan = PLANS[summary.chat.kind] ?? PLANS.group;
   let chapterCursor = 0;
   const slides: DeckSlide[] = plan.map((slot, index) => {
@@ -558,7 +592,11 @@ export function buildDeck(
             msgCount: real.msgCount,
             topParticipantId: real.topParticipantId,
             topWords: real.topWords,
-            record: real.record,
+            record:
+              real.record ??
+              (chapterRecordPool[chapterIndex]
+                ? { ...chapterRecordPool[chapterIndex], participantId: null }
+                : null),
             spikeMemory,
           }
         : {
@@ -569,35 +607,24 @@ export function buildDeck(
             msgCount: chapter?.msgCount ?? 0,
             topParticipantId: participants[0]?.id ?? null,
             topWords: [],
-            record: null,
+            record: chapterRecordPool[chapterIndex]
+              ? { ...chapterRecordPool[chapterIndex], participantId: null }
+              : null,
             spikeMemory: null,
           };
       return {
         id,
         kind: "chapter",
-        title: real ? chapterName : stubTitle(chapterName),
+        title: chapterName,
         data,
       };
     }
     if (slot === "riddle") {
-      const fallback =
-        analysis === null
-          ? null
-          : makeRecordSlide(
-              id,
-              texts.slides.recordsKicker,
-              takeRecordBatch(),
-              false,
-            );
-      return makeRiddleOrRecord(
-        id,
-        index === 2 ? "crownWord" : "nightOwl",
-        summary.chat.kind,
-        participants,
-        privacy.hideNames,
-        analysis,
-        fallback,
-      );
+      const chosen = index === 2 ? placement.s03[0] : placement.s06[0];
+      const real =
+        chosen !== undefined ? (analysis?.riddles[chosen] ?? null) : null;
+      if (real && chosen) return makeRiddleSlide(id, chosen, real);
+      return recordFallback(id);
     }
     if (slot === "spikeDay") {
       const realSpike = analysis?.spikeDay ?? null;
@@ -617,11 +644,9 @@ export function buildDeck(
       return {
         id,
         kind: "spikeDay",
-        title: realSpike
-          ? realSpike.isFallback
-            ? texts.slides.spikeFallbackKicker
-            : texts.slides.spikeKicker
-          : stubTitle(texts.slides.spikeFallbackKicker),
+        title: realSpike?.isFallback
+          ? texts.slides.spikeFallbackKicker
+          : texts.slides.spikeKicker,
         data,
       };
     }
@@ -632,15 +657,17 @@ export function buildDeck(
         died: analysis?.wordLifecycle.died ?? [],
         thenNow: analysis?.thenNow ?? null,
         tilt: analysis?.tilt.summary ?? null,
-        pairWords: null,
+        pairWords:
+          summary.chat.kind === "dm" ? (analysis?.pairWords ?? null) : null,
         ...(yoy ? { yoy } : {}),
+        ...(analysis?.monthlyTop && analysis.monthlyTop.length > 0
+          ? { monthlyTop: analysis.monthlyTop }
+          : {}),
       };
       return {
         id,
         kind: "words",
-        title: analysis
-          ? texts.slides.wordsKicker
-          : stubTitle(texts.slides.wordsKicker),
+        title: texts.slides.wordsKicker,
         data,
       };
     }
@@ -654,37 +681,37 @@ export function buildDeck(
           { label: texts.slides.activeDays, value: summary.activeDays },
           { label: texts.slides.participants, value: summary.participantCount },
         ],
-        hasTracks: false,
+        hasTracks: tracks.length > 0,
       };
       return { id, kind: "finale", title: texts.slides.finaleKicker, data };
     }
-    return analysis
-      ? makeRecordSlide(
-          id,
-          texts.slides.recordsKicker,
-          takeRecordBatch(),
-          false,
-        )
-      : makeRecordSlide(id, texts.slides.recordsKicker, [
-          {
-            code: `placeholder-${id}`,
-            label: `${texts.slides.recordKicker} ${index + 1}`,
-            value: 0,
-          },
-        ]);
+    return recordFallback(id);
   });
 
-  const finalSlides = privacy.hideNames
-    ? scrubDeckSlidesForHideNames(slides, hiddenNames)
-    : slides;
-  const segments: DeckSegment[] = finalSlides.map((slide, index) => ({
+  const rawSegments: DeckSegment[] = slides.map((slide, index) => ({
     id: `s${String(index + 1).padStart(2, "0")}`,
     index,
     durationSec: 30,
     slides: [slide],
   }));
 
-  const deck: Deck = {
+  const dmAgg: DmSceneAggregates | null =
+    summary.chat.kind === "dm" && yearAgg !== null
+      ? {
+          byDay: yearAgg.byDay,
+          hourHist: yearAgg.hourHist,
+          initiators: Object.fromEntries(
+            Object.entries(yearAgg.initiators).flatMap(([rawId, count]) => {
+              const mapped = idMap.get(rawId);
+              return mapped ? [[mapped, count]] : [];
+            }),
+          ),
+          replyLatency: yearAgg.replyLatency,
+          maxStreakDays: yearAgg.maxStreakDays,
+        }
+      : null;
+
+  const baseDeck: Deck = {
     version: 1,
     mode: summary.chat.kind,
     year,
@@ -693,8 +720,90 @@ export function buildDeck(
     privacy,
     participants,
     chapters,
+    segments: rawSegments,
+    tracks,
+  };
+
+  const withExtras = withDmSceneSlides(baseDeck, dmAgg);
+  const extraBySegment = new Map<number, DeckSlide[]>();
+  const addExtra = (segmentIndex: number, slide: DeckSlide | null) => {
+    if (!slide) return;
+    const list = extraBySegment.get(segmentIndex) ?? [];
+    list.push(slide);
+    extraBySegment.set(segmentIndex, list);
+  };
+  addExtra(0, makeTopAuthorRecordSlide(participants, privacy.hideNames));
+  const typo = analysis?.typoOfYear ?? null;
+  if (typo && !options.hideTypoOfYear) {
+    addExtra(
+      7,
+      makeRecordSlide("s21", texts.typoOfYearTitle, [
+        {
+          code: "typoOfYear",
+          label: typo.typo,
+          value: typo.correct,
+          participantId: null,
+        },
+        {
+          code: "typoOfYearCount",
+          label: texts.typoOfYearRepeatsLabel,
+          value: `${typo.repeatCount} / ${typo.correctCount}`,
+          participantId: null,
+        },
+      ]),
+    );
+  }
+  const s03ExtraKind = placement.s03[1];
+  const s03Extra =
+    s03ExtraKind !== undefined
+      ? (analysis?.riddles[s03ExtraKind] ?? null)
+      : null;
+  if (s03Extra && s03ExtraKind) {
+    addExtra(
+      2,
+      makeRiddleSlide(SEEDED_RIDDLE_EXTRA_IDS.s03, s03ExtraKind, s03Extra),
+    );
+  }
+  const s06ExtraKind = placement.s06[1];
+  const s06Extra =
+    s06ExtraKind !== undefined
+      ? (analysis?.riddles[s06ExtraKind] ?? null)
+      : null;
+  if (s06Extra && s06ExtraKind) {
+    addExtra(
+      5,
+      makeRiddleSlide(SEEDED_RIDDLE_EXTRA_IDS.s06, s06ExtraKind, s06Extra),
+    );
+  }
+
+  const mergedSegments: DeckSegment[] = withExtras.segments.map(
+    (segment, segmentIndex) => {
+      const extras = extraBySegment.get(segmentIndex) ?? [];
+      if (extras.length === 0) return segment;
+      const ids = new Set(segment.slides.map((item) => item.id));
+      const slides = [...segment.slides];
+      for (const extra of extras) {
+        if (slides.length >= 5) break;
+        if (ids.has(extra.id)) continue;
+        ids.add(extra.id);
+        slides.push(extra);
+      }
+      return { ...segment, slides };
+    },
+  );
+  const segments: DeckSegment[] = privacy.hideNames
+    ? mergedSegments.map((segment) => ({
+        ...segment,
+        slides: scrubDeckSlidesForHideNames(segment.slides, hiddenNames),
+      }))
+    : mergedSegments;
+  const finalSlides: DeckSlide[] = segments
+    .map((segment) => segment.slides[0])
+    .filter((slide): slide is DeckSlide => slide !== undefined);
+
+  const deck: Deck = {
+    ...withExtras,
     segments,
-    tracks: [],
   };
 
   return { deck, slides: finalSlides };

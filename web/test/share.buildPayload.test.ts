@@ -9,7 +9,6 @@ import type {
   PrivacyToggles,
 } from "@tgwrapped/contracts";
 import { describe, expect, it } from "vitest";
-import { deckMusicSeed } from "../src/background/deckSource.ts";
 import {
   assertPayloadSize,
   buildLinkPayload,
@@ -20,6 +19,7 @@ import {
   measureEncryptedPayloadSize,
   PayloadTooLargeError,
 } from "../src/share/buildPayload.ts";
+import { deckMusicSeed, fnv1a32, mulberry32 } from "../src/shared/seed.ts";
 
 const NAMES = ["Аня Синтетическая", "Борис Тестов", "Вера Пример"];
 
@@ -862,5 +862,59 @@ describe("encrypted payload size", () => {
     await expect(assertPayloadSize(oversized)).rejects.toBeInstanceOf(
       PayloadTooLargeError,
     );
+  });
+});
+
+describe("deterministic hashes and music seed", () => {
+  it("keeps stable FNV-1a and mulberry32 values", () => {
+    expect(fnv1a32("")).toBe(0x811c9dc5);
+    expect(fnv1a32("a")).toBe(0xe40c292c);
+    const a = mulberry32(12345);
+    const b = mulberry32(12345);
+    for (let i = 0; i < 10; i += 1) {
+      const v = a();
+      expect(v).toBe(b());
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  it("derives music seed from chat title and period without user-specific fields", () => {
+    const input = {
+      chatTitle: "Синтетика",
+      year: 2026,
+      period: { from: "2026-01-01", to: "2026-12-31" },
+    };
+    expect(deckMusicSeed(input)).toBe(
+      fnv1a32("Синтетика||2026-01-01..2026-12-31|"),
+    );
+    expect(deckMusicSeed(input)).toBe(deckMusicSeed({ ...input }));
+  });
+});
+
+describe("deterministic hashes and music seed", () => {
+  it("keeps stable FNV-1a and mulberry32 values", () => {
+    expect(fnv1a32("")).toBe(0x811c9dc5);
+    expect(fnv1a32("a")).toBe(0xe40c292c);
+    const a = mulberry32(12345);
+    const b = mulberry32(12345);
+    for (let i = 0; i < 10; i += 1) {
+      const v = a();
+      expect(v).toBe(b());
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(1);
+    }
+  });
+
+  it("derives music seed from chat title and period without user-specific fields", () => {
+    const input = {
+      chatTitle: "Синтетика",
+      year: 2026,
+      period: { from: "2026-01-01", to: "2026-12-31" },
+    };
+    expect(deckMusicSeed(input)).toBe(
+      fnv1a32("Синтетика||2026-01-01..2026-12-31|"),
+    );
+    expect(deckMusicSeed(input)).toBe(deckMusicSeed({ ...input }));
   });
 });

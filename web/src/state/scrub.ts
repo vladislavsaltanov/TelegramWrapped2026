@@ -184,6 +184,29 @@ function scrubAnalysis(
     riddles: scrubRiddles(scrubber, analysis.riddles),
     tilt: scrubTilt(scrubber, analysis.tilt),
     mirror: scrubMirror(scrubber, analysis.mirror),
+    ...(analysis.monthlyTop === undefined
+      ? {}
+      : {
+          monthlyTop: analysis.monthlyTop
+            .map((entry) => ({
+              month: entry.month,
+              words: scrubber.filterWords(entry.words),
+            }))
+            .filter((entry) => entry.words.length >= 3),
+        }),
+    ...(analysis.pairWords === undefined || analysis.pairWords === null
+      ? {}
+      : {
+          pairWords: {
+            shared: scrubber.filterWords(analysis.pairWords.shared),
+            personal: analysis.pairWords.personal
+              .map((item) => ({
+                participantId: item.participantId,
+                words: scrubber.filterWords(item.words),
+              }))
+              .filter((item) => item.words.length > 0),
+          },
+        }),
   };
 }
 

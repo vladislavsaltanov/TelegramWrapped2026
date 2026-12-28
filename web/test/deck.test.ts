@@ -47,13 +47,15 @@ describe("skeleton deck", () => {
       expect(deck.segments.every((segment) => segment.durationSec === 30)).toBe(
         true,
       );
+      // C5: without precomputed riddle analysis, slots are honest record
+      // fallbacks — fake placeholder riddles were removed (DECISIONS #50).
       expect(kinds(slides)).toEqual([
         "prologue",
         "chapter",
-        "riddle",
+        "record",
         "chapter",
         "spikeDay",
-        "riddle",
+        "record",
         "chapter",
         "words",
         "mirror",
@@ -65,9 +67,21 @@ describe("skeleton deck", () => {
         "s04",
         "s07",
       ]);
-      for (const slide of slides) {
-        if (slide.kind !== "riddle") continue;
-        expect(slide.data.options.length).toBe(kind === "dm" ? 2 : 4);
+      expect(deck.segments).toHaveLength(10);
+      for (const segment of deck.segments) {
+        expect(segment.slides[0]?.id).toBe(segment.id);
+        for (const slide of segment.slides) {
+          expect(slide.id).toMatch(/^s[0-9]{2}$/);
+          if (slide.kind === "record") {
+            const keys = slide.data.records.map(
+              (record) => `${record.code}|${record.participantId ?? ""}`,
+            );
+            expect(new Set(keys).size).toBe(keys.length);
+            for (const record of slide.data.records) {
+              expect(record.code.startsWith("placeholder")).toBe(false);
+            }
+          }
+        }
       }
     }
   });

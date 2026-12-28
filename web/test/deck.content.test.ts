@@ -27,7 +27,11 @@ function buildFromFixture(fixture: unknown) {
   }
   const summary = parser.end();
   const analysis = buildDeckAnalysis(summary, messages);
-  return buildDeck(summary, undefined, analysis);
+  const built = buildDeck(summary, undefined, analysis);
+  return {
+    ...built,
+    allSlides: built.deck.segments.flatMap((segment) => segment.slides),
+  };
 }
 
 function slideOf(slides: ReturnType<typeof buildDeck>["slides"], id: string) {
@@ -37,8 +41,8 @@ function slideOf(slides: ReturnType<typeof buildDeck>["slides"], id: string) {
 }
 
 describe("deck content on synthetic fixtures", () => {
-  it("topics: real chapters with expected boundaries and titles, real crown word riddle", () => {
-    const { slides } = buildFromFixture(topicsFixture);
+  it("topics: real chapters with expected boundaries and titles, seeded real riddles", () => {
+    const { slides, allSlides } = buildFromFixture(topicsFixture);
     const chapterSlides = ["s02", "s04", "s07"].map((id) =>
       slideOf(slides, id),
     );
@@ -65,21 +69,23 @@ describe("deck content on synthetic fixtures", () => {
       238, 252, 240,
     ]);
 
-    const riddle = slideOf(slides, "s03");
-    expect(riddle.kind).toBe("riddle");
-    if (riddle.kind !== "riddle") throw new Error("expected riddle");
-    expect(riddle.data.riddle).toBe("crownWord");
-    expect(riddle.data.question).toContain("лобби");
-    expect(riddle.data.reveal).toContain("Аня");
-    expect(riddle.data.reveal).toContain("79");
-    const correct = riddle.data.options.find(
-      (option) => option.id === riddle.data.correctOptionId,
-    );
-    expect(correct?.label).toBe("Аня");
+    const riddleSlides = allSlides.filter((slide) => slide.kind === "riddle");
+    expect(riddleSlides.length).toBeGreaterThanOrEqual(1);
+    expect(riddleSlides.length).toBeLessThanOrEqual(3);
+    const kindsSeen = new Set<string>();
+    for (const r of riddleSlides) {
+      if (r.kind !== "riddle") continue;
+      kindsSeen.add(r.data.riddle);
+      expect(r.data.detail.placeholder).toBeUndefined();
+      expect(r.data.options.some((o) => o.id === r.data.correctOptionId)).toBe(
+        true,
+      );
+    }
+    expect(kindsSeen.size).toBe(riddleSlides.length);
   });
 
   it("spike: real spike day with expected date, volume and words, not a record", () => {
-    const { slides } = buildFromFixture(spikeFixture);
+    const { slides, allSlides } = buildFromFixture(spikeFixture);
     const spike = slideOf(slides, "s05");
     expect(spike.kind).toBe("spikeDay");
     if (spike.kind !== "spikeDay") throw new Error("expected spikeDay");
@@ -96,34 +102,43 @@ describe("deck content on synthetic fixtures", () => {
       expect(slide.kind).toBe("chapter");
       expect(slide.title.toLowerCase()).not.toContain("заглушка");
     }
-    const riddle = slideOf(slides, "s03");
-    expect(riddle.kind).toBe("riddle");
-    if (riddle.kind === "riddle") {
-      expect(riddle.data.riddle).toBe("crownWord");
+    for (const slide of allSlides) {
+      expect(slide.title.toLowerCase()).not.toContain("заглушка");
     }
+    const riddleSlides = allSlides.filter((slide) => slide.kind === "riddle");
+    expect(riddleSlides.length).toBeLessThanOrEqual(3);
   });
 
-  it("night: real night-owl riddle and real chapter slides, not records", () => {
-    const { slides } = buildFromFixture(nightFixture);
-    const riddle = slideOf(slides, "s06");
-    expect(riddle.kind).toBe("riddle");
-    if (riddle.kind !== "riddle") throw new Error("expected riddle");
-    expect(riddle.data.riddle).toBe("nightOwl");
-    expect(riddle.data.options.length).toBe(4);
-    const correct = riddle.data.options.find(
-      (option) => option.id === riddle.data.correctOptionId,
+  it("night: seeded riddles from pool and real chapter slides, no placeholders", () => {
+    const { slides, allSlides } = buildFromFixture(nightFixture);
+    // night fixture has nightOwl + fingerprint passing thresholds; seed decides 1+1 or 2+0.
+    const riddleSlides = allSlides.filter((slide) => slide.kind === "riddle");
+    expect(riddleSlides.length).toBe(2);
+    const nightRiddle = riddleSlides.find(
+      (slide) => slide.kind === "riddle" && slide.data.riddle === "nightOwl",
     );
-    expect(correct?.label).toBe("Гоша");
-    expect(riddle.data.reveal).toContain("Гоша");
-    expect(riddle.data.reveal).toContain("12");
-    expect(riddle.data.reveal).toContain("18");
-
+    expect(nightRiddle?.kind).toBe("riddle");
+    if (nightRiddle?.kind === "riddle") {
+      expect(nightRiddle.data.options.length).toBe(4);
+      const correct = nightRiddle.data.options.find(
+        (option) => option.id === nightRiddle.data.correctOptionId,
+      );
+      expect(correct?.label).toBe("Гоша");
+      expect(nightRiddle.data.reveal).toContain("Гоша");
+    }
     for (const id of ["s02", "s04", "s07"]) {
       const slide = slideOf(slides, id);
       expect(slide.kind).toBe("chapter");
       expect(slide.title.toLowerCase()).not.toContain("заглушка");
     }
-    // night fixture has too few repeats for crownWord, so s03 is a real record fallback.
-    expect(slideOf(slides, "s03").kind).toBe("record");
+    // Both s03 and s06 primaries are either real riddle or real record — never placeholder.
+    for (const id of ["s03", "s06"]) {
+      const slot = slideOf(slides, id);
+      if (slot.kind === "record") {
+        expect(slot.data.records.length).toBeGreaterThanOrEqual(1);
+      } else {
+        expect(slot.kind).toBe("riddle");
+      }
+    }
   });
 });

@@ -13,10 +13,15 @@ import {
   findWordLifecycle,
   scanStory,
 } from "../categories/story/index.ts";
+import { distinctAuthors } from "../categories/story/scan.ts";
 import type { ParsedChatSummary } from "../parser/parseTelegram.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import type { MessageRecord, Pass1Result } from "../shared/pipeline.ts";
 import { WordCache } from "../text/cache.ts";
+import {
+  buildMonthlyTopWords,
+  computeYearAuthorActivity,
+} from "./monthlyTop.ts";
 import { mapParticipants } from "./participants.ts";
 
 function pickYear(aggregates: ParsedChatSummary["aggregates"]): number {
@@ -136,7 +141,7 @@ export function buildDeckAnalysis(
     becameBefore,
     tiltMasks,
   };
-  const riddles = buildPeopleRiddles(peopleInput, { skipUnused: true });
+  const riddles = buildPeopleRiddles(peopleInput, { skipUnused: false });
   const tilt = analyzeChatTilt({
     ...peopleInput,
     chapters: chapters.chapters.map((chapter) => ({
@@ -146,10 +151,75 @@ export function buildDeckAnalysis(
   });
   const mirror = buildMirror({
     ...peopleInput,
+    seedKey: `${summary.chat.id ?? ""}|${year}`,
     conversationTilts: tilt.conversations.map(
       (conversation) => conversation.code,
     ),
   });
+
+  const excludeWords = [
+    ...summary.participants.map((participant) => participant.name),
+    summary.chat.name,
+  ].filter(
+    (name): name is string => typeof name === "string" && name.trim() !== "",
+  );
+  const monthlyTop = buildMonthlyTopWords(sorted, year, {
+    limit: 10,
+    excludeWords,
+    cache,
+  });
+
+  let pairWords: DeckAnalysis["pairWords"] = null;
+  let prologueBalance: DeckAnalysis["prologueBalance"] = null;
+  if (summary.chat.kind === "dm") {
+    const shared = [];
+    for (let id = 0; id < wordStats.norms.length; id += 1) {
+      const norm = wordStats.norms[id] ?? "";
+      if (!norm || storyScan.nameNorms.has(norm)) continue;
+      if (distinctAuthors(wordStats.authorMasks[id] ?? 0) < 2) continue;
+      shared.push({
+        w: wordStats.surfaces[id] || norm,
+        c: wordStats.counts[id] ?? 0,
+      });
+    }
+    shared.sort((a, b) => b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0));
+    const personal = participants
+      .map((participant) => ({
+        participantId: participant.id,
+        words: (favoriteWords.get(participant.id) ?? []).slice(0, 5),
+      }))
+      .filter((entry) => entry.words.length > 0);
+    pairWords =
+      shared.length > 0 || personal.length > 0
+        ? { shared: shared.slice(0, 12), personal }
+        : null;
+
+    const activity = computeYearAuthorActivity(sorted, year, cache);
+    const two = participants.slice(0, 2);
+    const msg0 = activity.msgCounts[two[0]?.id ?? ""] ?? 0;
+    const msg1 = activity.msgCounts[two[1]?.id ?? ""] ?? 0;
+    const w0 = activity.wordTotals[two[0]?.id ?? ""] ?? 0;
+    const w1 = activity.wordTotals[two[1]?.id ?? ""] ?? 0;
+    const msgSum = msg0 + msg1;
+    const wordSum = w0 + w1;
+    const firstPerson = two[0];
+    const secondPerson = two[1];
+    if (firstPerson && secondPerson && msgSum > 0 && wordSum > 0) {
+      prologueBalance = [
+        {
+          participantId: firstPerson.id,
+          msgShare: msg0 / msgSum,
+          wordShare: w0 / wordSum,
+        },
+        {
+          participantId: secondPerson.id,
+          msgShare: msg1 / msgSum,
+          wordShare: w1 / wordSum,
+        },
+      ];
+    }
+  }
+
   return {
     year,
     chapters,
@@ -160,5 +230,8 @@ export function buildDeckAnalysis(
     riddles,
     tilt,
     mirror,
+    monthlyTop,
+    pairWords,
+    prologueBalance,
   };
 }

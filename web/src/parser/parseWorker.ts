@@ -1,4 +1,6 @@
 import { buildDeckAnalysis } from "../deck/analyzeDeck.ts";
+import { makeNlpNameScrubber } from "../nlp/deidentify.ts";
+import { buildNlpSample } from "../nlp/sampler.ts";
 import type { MessageRecord } from "../shared/pipeline.ts";
 import {
   ChatSelectionRequiredError,
@@ -56,7 +58,27 @@ async function parseFile(request: ParseRequest): Promise<void> {
       summary = parser.end();
     }
     const analysis = buildDeckAnalysis(summary, messages);
-    scope.postMessage({ type: "result", summary, analysis });
+    const names = [
+      ...summary.participants.map((p) => p.name),
+      summary.chat.name,
+    ].filter((n): n is string => typeof n === "string" && n.trim() !== "");
+    const topEmoji =
+      summary.aggregates.years[String(analysis.year)]?.topEmoji ?? [];
+    const nlpSample = buildNlpSample(messages, {
+      chatId: summary.chat.id,
+      year: analysis.year,
+      participantIds: analysis.mirror.participants.map((p) => p.id),
+      topEmoji,
+      scrubber: makeNlpNameScrubber(names),
+      maxItems: 900,
+      perPersonWindows: 48,
+    });
+    scope.postMessage({
+      type: "result",
+      summary,
+      analysis,
+      ...(nlpSample.length > 0 ? { nlpSample } : {}),
+    });
   } catch (error) {
     if (error instanceof ChatSelectionRequiredError) {
       scope.postMessage({ type: "chats", chats: error.chats });

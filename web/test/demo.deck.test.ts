@@ -313,12 +313,28 @@ describe("personal chat demo deck", () => {
       expect(segment.id).toBe(`s${String(index + 1).padStart(2, "0")}`);
       expect(segment.index).toBe(index);
       expect(segment.durationSec).toBe(30);
-      expect(segment.slides).toHaveLength(1);
+      expect(segment.slides.length).toBeGreaterThanOrEqual(1);
+      expect(segment.slides.length).toBeLessThanOrEqual(2);
       expect(segment.slides[0]?.id).toBe(segment.id);
     }
     expect(deck.segments.reduce((sum, s) => sum + s.durationSec, 0)).toBe(300);
+    const primary = deck.segments.map((segment) => segment.slides[0]);
+    expect(primary.map((slide) => slide?.kind)).toEqual(EXPECTED_KINDS);
     const slides = deck.segments.flatMap((segment) => segment.slides);
-    expect(slides.map((slide) => slide.kind)).toEqual(EXPECTED_KINDS);
+    const ids = slides.map((slide) => slide.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) expect(id).toMatch(/^s[0-9]{2}$/);
+    const extras = slides.filter((slide) => !/^s0[1-9]$|^s10$/.test(slide.id));
+    expect(extras.map((slide) => slide.id)).toEqual([
+      "s11",
+      "s12",
+      "s13",
+      "s14",
+      "s15",
+      "s16",
+      "s17",
+    ]);
+    expect(slides.filter((slide) => slide.kind === "riddle")).toHaveLength(2);
     expect(JSON.stringify(deck).toLowerCase()).not.toContain("заглушка");
   });
 

@@ -34,7 +34,7 @@
 
 ## Последние прогоны после #60 (28.12.2026, локально, Windows, Node v22.23.4)
 - `pnpm install --frozen-lockfile` — exit 0 (ни один install-скрипт не выполнен, защиты pnpm целы).
-- `pnpm run check` — exit 0 (typecheck, Biome **252 файла** чисто, Vitest **477/477** в **51 файле**, сборка, **104.6 KB gzip** при лимите 150 KB; `tesseract.js` в отдельном ленивом чанке).
+- `pnpm run check` — exit 0 (typecheck, Biome **253 файла** чисто, Vitest **480/480** в **52 файлах**, сборка, **105.2 KB gzip** при лимите 150 KB; `tesseract.js` в отдельном ленивом чанке).
 - Повторное ревью безопасности отдельным субагентом с чистым контекстом перед пушем — вердикт **CLEAN TO PUSH** (0 Critical/High/Medium); единственный Low по fallback в IndexedDB и маркеру согласия при `done` исправлен и покрыт тестами.
 - `pnpm run test:release` — **1/1 passed**.
 - `cd server && uv run pytest -q` — **98 passed** (exit 0); симуляция GitHub CI без весов `.onnx` — **95 passed, 3 skipped** (exit 0).

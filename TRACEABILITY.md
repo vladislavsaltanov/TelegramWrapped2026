@@ -14,9 +14,9 @@
 
 | Проверка | Как проверяется | Статус |
 |---|---|---|
-| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 records (477 unit, 104.6 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
+| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 records (480 unit, 105.2 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
 | `cd server && uv run pytest` | CI job `server`, локальный прогон | пройдено локально 28.12.2026 после #58: **98 passed** (симуляция CI без `.onnx`: **95 passed, 3 skipped**, exit 0) |
-| Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #60 records: **104.6 KB gzip** (лимит соблюдён) |
+| Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #60 records: **105.2 KB gzip** (лимит соблюдён) |
 | CI: frozen lockfile, check, pytest, `pnpm audit`, actions по SHA, `permissions: contents: read` | `.github/workflows/ci.yml` | создано; не запускалось на GitHub |
 
 ## L1 — ядро (BUILD_SPEC §9)
@@ -116,7 +116,7 @@
 | T12 | Все строки слайдов: ни одного запрещённого слова | Vitest | пройдено (`web/test/yoy.test.ts`) |
 | T13 | Режим «скрыть имена»: в payload нет имён и слов-имён, в слайдах «Person N» | Vitest | пройдено (`web/test/yoy.test.ts`) |
 
-## Текущие механики #49–#60 (27–28.12.2026)
+## Текущие механики #49–#61 (27–28.12.2026)
 
 | Критерий / механика | Проверка | Статус |
 |---|---|---|

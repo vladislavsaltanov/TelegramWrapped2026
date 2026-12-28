@@ -1,0 +1,33 @@
+.neon-sign {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: visible;
+  margin-inline: auto;
+}
+
+.neon-sign__halo {
+  animation: neon-tube-breathe 4.2s ease-in-out infinite;
+}
+
+.neon-sign--paused .neon-sign__halo {
+  animation-play-state: paused;
+}
+
+@keyframes neon-tube-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.46;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neon-sign__halo {
+    animation: none;
+    opacity: 0.38;
+  }
+}

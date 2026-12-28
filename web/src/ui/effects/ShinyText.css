@@ -1,0 +1,13 @@
+.shiny-text {
+  position: relative;
+  display: inline-block;
+}
+
+.shiny-text__sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  white-space: inherit;
+}

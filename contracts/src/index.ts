@@ -7,6 +7,12 @@ export type {
   YearAggregates,
 } from "./aggregates.ts";
 export type {
+  AiJobCreateRequest,
+  AiJobCreateResponse,
+  AiJobEvent,
+  AiJobItem,
+  AiJobState,
+  AiJobStatusResponse,
   ApiError,
   ConfigFlags,
   CreateLinkResponse,
@@ -36,6 +42,7 @@ export type {
   MirrorAxis,
   MirrorCard,
   MirrorData,
+  MirrorHighlight,
   MirrorWindow,
   PairRole,
   PrivacyDate,

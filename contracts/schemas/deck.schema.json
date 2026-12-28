@@ -18,16 +18,33 @@
     "tracks"
   ],
   "properties": {
-    "version": { "const": 1 },
-    "mode": { "enum": ["dm", "group", "solo", "channel"] },
-    "year": { "type": "integer", "minimum": 2000, "maximum": 2100 },
-    "chatTitle": { "type": ["string", "null"], "maxLength": 256 },
-    "period": { "$ref": "#/$defs/period" },
-    "privacy": { "$ref": "#/$defs/privacy" },
+    "version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": ["dm", "group", "solo", "channel"]
+    },
+    "year": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100
+    },
+    "chatTitle": {
+      "type": ["string", "null"],
+      "maxLength": 256
+    },
+    "period": {
+      "$ref": "#/$defs/period"
+    },
+    "privacy": {
+      "$ref": "#/$defs/privacy"
+    },
     "participants": {
       "type": "array",
       "maxItems": 50,
-      "items": { "$ref": "#/$defs/participant" }
+      "items": {
+        "$ref": "#/$defs/participant"
+      }
     },
     "chapters": {
       "type": "array",
@@ -37,11 +54,27 @@
         "additionalProperties": false,
         "required": ["index", "name", "period", "msgCount", "segmentId"],
         "properties": {
-          "index": { "type": "integer", "minimum": 0, "maximum": 2 },
-          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "period": { "$ref": "#/$defs/period" },
-          "msgCount": { "type": "integer", "minimum": 0 },
-          "segmentId": { "type": "string", "pattern": "^s[0-9]{2}$" }
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "period": {
+            "$ref": "#/$defs/period"
+          },
+          "msgCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segmentId": {
+            "type": "string",
+            "pattern": "^s[0-9]{2}$"
+          }
         }
       }
     },
@@ -54,14 +87,27 @@
         "additionalProperties": false,
         "required": ["id", "index", "durationSec", "slides"],
         "properties": {
-          "id": { "type": "string", "pattern": "^s[0-9]{2}$" },
-          "index": { "type": "integer", "minimum": 0, "maximum": 9 },
-          "durationSec": { "type": "integer", "minimum": 1, "maximum": 300 },
+          "id": {
+            "type": "string",
+            "pattern": "^s[0-9]{2}$"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          },
           "slides": {
             "type": "array",
             "minItems": 1,
             "maxItems": 5,
-            "items": { "$ref": "#/$defs/slide" }
+            "items": {
+              "$ref": "#/$defs/slide"
+            }
           }
         }
       }
@@ -69,39 +115,37 @@
     "tracks": {
       "type": "array",
       "maxItems": 10,
-      "items": { "$ref": "#/$defs/track" }
+      "items": {
+        "$ref": "#/$defs/track"
+      }
     }
   },
   "allOf": [
     {
       "if": {
         "properties": {
-          "privacy": { "properties": { "hideNames": { "const": true } } }
-        },
-        "required": ["privacy"]
-      },
-      "then": {
-        "properties": {
-          "chatTitle": { "type": "null" },
-          "participants": {
-            "items": { "properties": { "name": { "type": "null" } } }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "privacy": { "properties": { "hideDates": { "const": true } } }
-        },
-        "required": ["privacy"]
-      },
-      "then": {
-        "properties": {
-          "period": {
+          "privacy": {
             "properties": {
-              "from": { "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
-              "to": { "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" }
+              "hideNames": {
+                "const": true
+              }
+            }
+          }
+        },
+        "required": ["privacy"]
+      },
+      "then": {
+        "properties": {
+          "chatTitle": {
+            "type": "null"
+          },
+          "participants": {
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "null"
+                }
+              }
             }
           }
         }
@@ -109,7 +153,39 @@
     },
     {
       "if": {
-        "properties": { "mode": { "const": "dm" } },
+        "properties": {
+          "privacy": {
+            "properties": {
+              "hideDates": {
+                "const": true
+              }
+            }
+          }
+        },
+        "required": ["privacy"]
+      },
+      "then": {
+        "properties": {
+          "period": {
+            "properties": {
+              "from": {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              },
+              "to": {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "dm"
+          }
+        },
         "required": ["mode"]
       },
       "then": {
@@ -120,14 +196,21 @@
                 "slides": {
                   "items": {
                     "if": {
-                      "properties": { "kind": { "const": "riddle" } },
+                      "properties": {
+                        "kind": {
+                          "const": "riddle"
+                        }
+                      },
                       "required": ["kind"]
                     },
                     "then": {
                       "properties": {
                         "data": {
                           "properties": {
-                            "options": { "minItems": 2, "maxItems": 2 }
+                            "options": {
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
                           }
                         }
                       }
@@ -151,8 +234,12 @@
       "additionalProperties": false,
       "required": ["from", "to"],
       "properties": {
-        "from": { "$ref": "#/$defs/privacyDate" },
-        "to": { "$ref": "#/$defs/privacyDate" }
+        "from": {
+          "$ref": "#/$defs/privacyDate"
+        },
+        "to": {
+          "$ref": "#/$defs/privacyDate"
+        }
       }
     },
     "privacy": {
@@ -160,9 +247,15 @@
       "additionalProperties": false,
       "required": ["hideNames", "hideQuotes", "hideDates"],
       "properties": {
-        "hideNames": { "type": "boolean" },
-        "hideQuotes": { "type": "boolean" },
-        "hideDates": { "type": "boolean" }
+        "hideNames": {
+          "type": "boolean"
+        },
+        "hideQuotes": {
+          "type": "boolean"
+        },
+        "hideDates": {
+          "type": "boolean"
+        }
       }
     },
     "wordCount": {
@@ -170,8 +263,15 @@
       "additionalProperties": false,
       "required": ["w", "c"],
       "properties": {
-        "w": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "c": { "type": "integer", "minimum": 1 }
+        "w": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "c": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "emojiCount": {
@@ -179,8 +279,15 @@
       "additionalProperties": false,
       "required": ["e", "c"],
       "properties": {
-        "e": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "c": { "type": "integer", "minimum": 1 }
+        "e": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "c": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "participant": {
@@ -188,9 +295,18 @@
       "additionalProperties": false,
       "required": ["id", "name", "msgCount"],
       "properties": {
-        "id": { "type": "string", "pattern": "^p[0-9]{1,3}$" },
-        "name": { "type": ["string", "null"], "maxLength": 128 },
-        "msgCount": { "type": "integer", "minimum": 0 }
+        "id": {
+          "type": "string",
+          "pattern": "^p[0-9]{1,3}$"
+        },
+        "name": {
+          "type": ["string", "null"],
+          "maxLength": 128
+        },
+        "msgCount": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "track": {
@@ -198,9 +314,20 @@
       "additionalProperties": false,
       "required": ["id", "title", "artist"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[0-9]+$" },
-        "title": { "type": "string", "minLength": 1, "maxLength": 256 },
-        "artist": { "type": "string", "minLength": 1, "maxLength": 256 }
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
       }
     },
     "recordFact": {
@@ -208,9 +335,19 @@
       "additionalProperties": false,
       "required": ["code", "label", "value", "participantId"],
       "properties": {
-        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "value": { "type": ["string", "number"] },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "value": {
+          "type": ["string", "number"]
+        },
         "participantId": {
           "type": ["string", "null"],
           "pattern": "^p[0-9]{1,3}$"
@@ -228,15 +365,26 @@
         "balance"
       ],
       "properties": {
-        "msgCount": { "type": "integer", "minimum": 0 },
-        "activeDays": { "type": "integer", "minimum": 0 },
-        "participantCount": { "type": "integer", "minimum": 0 },
+        "msgCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "participantCount": {
+          "type": "integer",
+          "minimum": 0
+        },
         "firstMessage": {
           "type": ["object", "null"],
           "additionalProperties": false,
           "required": ["day", "authorId"],
           "properties": {
-            "day": { "$ref": "#/$defs/privacyDate" },
+            "day": {
+              "$ref": "#/$defs/privacyDate"
+            },
             "authorId": {
               "type": ["string", "null"],
               "pattern": "^p[0-9]{1,3}$"
@@ -251,9 +399,20 @@
             "additionalProperties": false,
             "required": ["participantId", "msgShare", "wordShare"],
             "properties": {
-              "participantId": { "type": "string", "pattern": "^p[0-9]{1,3}$" },
-              "msgShare": { "type": "number", "minimum": 0, "maximum": 1 },
-              "wordShare": { "type": "number", "minimum": 0, "maximum": 1 }
+              "participantId": {
+                "type": "string",
+                "pattern": "^p[0-9]{1,3}$"
+              },
+              "msgShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "wordShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
             }
           }
         }
@@ -273,10 +432,23 @@
         "spikeMemory"
       ],
       "properties": {
-        "chapterIndex": { "type": "integer", "minimum": 0, "maximum": 2 },
-        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "period": { "$ref": "#/$defs/period" },
-        "msgCount": { "type": "integer", "minimum": 0 },
+        "chapterIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "msgCount": {
+          "type": "integer",
+          "minimum": 0
+        },
         "topParticipantId": {
           "type": ["string", "null"],
           "pattern": "^p[0-9]{1,3}$"
@@ -284,10 +456,19 @@
         "topWords": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/wordCount" }
+          "items": {
+            "$ref": "#/$defs/wordCount"
+          }
         },
         "record": {
-          "oneOf": [{ "$ref": "#/$defs/recordFact" }, { "type": "null" }]
+          "oneOf": [
+            {
+              "$ref": "#/$defs/recordFact"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "spikeMemory": {
           "oneOf": [
@@ -296,11 +477,18 @@
               "additionalProperties": false,
               "required": ["day", "msgCount"],
               "properties": {
-                "day": { "$ref": "#/$defs/privacyDate" },
-                "msgCount": { "type": "integer", "minimum": 0 }
+                "day": {
+                  "$ref": "#/$defs/privacyDate"
+                },
+                "msgCount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -327,7 +515,11 @@
             "fingerprint"
           ]
         },
-        "question": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
         "options": {
           "type": "array",
           "minItems": 2,
@@ -337,8 +529,16 @@
             "additionalProperties": false,
             "required": ["id", "label"],
             "properties": {
-              "id": { "type": "string", "minLength": 1, "maxLength": 32 },
-              "label": { "type": "string", "minLength": 1, "maxLength": 200 }
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
             }
           }
         },
@@ -347,14 +547,22 @@
           "minLength": 1,
           "maxLength": 32
         },
-        "reveal": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "reveal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
         "detail": {
           "type": "object",
           "additionalProperties": {
             "type": ["string", "number", "boolean", "null"]
           }
         },
-        "revealAfterSec": { "type": "integer", "minimum": 1, "maximum": 300 }
+        "revealAfterSec": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+        }
       }
     },
     "spikeDayData": {
@@ -368,19 +576,31 @@
         "isFallback"
       ],
       "properties": {
-        "day": { "$ref": "#/$defs/privacyDate" },
-        "msgCount": { "type": "integer", "minimum": 0 },
+        "day": {
+          "$ref": "#/$defs/privacyDate"
+        },
+        "msgCount": {
+          "type": "integer",
+          "minimum": 0
+        },
         "participantIds": {
           "type": "array",
           "maxItems": 50,
-          "items": { "type": "string", "pattern": "^p[0-9]{1,3}$" }
+          "items": {
+            "type": "string",
+            "pattern": "^p[0-9]{1,3}$"
+          }
         },
         "unusualWords": {
           "type": "array",
           "maxItems": 10,
-          "items": { "$ref": "#/$defs/wordCount" }
+          "items": {
+            "$ref": "#/$defs/wordCount"
+          }
         },
-        "isFallback": { "type": "boolean" }
+        "isFallback": {
+          "type": "boolean"
+        }
       }
     },
     "windowSnapshot": {
@@ -399,18 +619,28 @@
           "minimum": 0,
           "maximum": 23
         },
-        "medianLength": { "type": ["number", "null"], "minimum": 0 },
+        "medianLength": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
         "topEmoji": {
           "type": "array",
           "maxItems": 20,
-          "items": { "$ref": "#/$defs/emojiCount" }
+          "items": {
+            "$ref": "#/$defs/emojiCount"
+          }
         },
         "topWords": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/wordCount" }
+          "items": {
+            "$ref": "#/$defs/wordCount"
+          }
         },
-        "activePeople": { "type": "integer", "minimum": 0 }
+        "activePeople": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "wordsData": {
@@ -421,19 +651,27 @@
         "topWords": {
           "type": "array",
           "maxItems": 100,
-          "items": { "$ref": "#/$defs/wordCount" }
+          "items": {
+            "$ref": "#/$defs/wordCount"
+          }
         },
         "born": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/wordCount" }
+          "items": {
+            "$ref": "#/$defs/wordCount"
+          }
         },
         "died": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/wordCount" }
+          "items": {
+            "$ref": "#/$defs/wordCount"
+          }
         },
-        "yoy": { "$ref": "#/$defs/yoyData" },
+        "yoy": {
+          "$ref": "#/$defs/yoyData"
+        },
         "thenNow": {
           "oneOf": [
             {
@@ -441,11 +679,17 @@
               "additionalProperties": false,
               "required": ["before", "after"],
               "properties": {
-                "before": { "$ref": "#/$defs/windowSnapshot" },
-                "after": { "$ref": "#/$defs/windowSnapshot" }
+                "before": {
+                  "$ref": "#/$defs/windowSnapshot"
+                },
+                "after": {
+                  "$ref": "#/$defs/windowSnapshot"
+                }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         },
         "tilt": {
@@ -458,21 +702,46 @@
                 "code": {
                   "enum": ["work", "study", "friendly", "gaming", "smalltalk"]
                 },
-                "label": { "type": "string", "minLength": 1, "maxLength": 100 },
-                "share": { "type": "number", "minimum": 0, "maximum": 1 },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
                 "signs": {
                   "type": "array",
                   "maxItems": 20,
-                  "items": { "type": "string", "maxLength": 100 }
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
                 },
                 "confidenceNote": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 100
+                },
+                "shares": {
+                  "type": "object",
+                  "maxProperties": 5,
+                  "propertyNames": {
+                    "enum": ["work", "study", "friendly", "gaming", "smalltalk"]
+                  },
+                  "additionalProperties": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
                 }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         },
         "pairWords": {
@@ -485,7 +754,9 @@
                 "shared": {
                   "type": "array",
                   "maxItems": 50,
-                  "items": { "$ref": "#/$defs/wordCount" }
+                  "items": {
+                    "$ref": "#/$defs/wordCount"
+                  }
                 },
                 "personal": {
                   "type": "array",
@@ -502,15 +773,45 @@
                       "words": {
                         "type": "array",
                         "maxItems": 50,
-                        "items": { "$ref": "#/$defs/wordCount" }
+                        "items": {
+                          "$ref": "#/$defs/wordCount"
+                        }
                       }
                     }
                   }
                 }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
+        },
+        "monthlyTop": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["month", "words"],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              },
+              "words": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 20,
+                "items": {
+                  "$ref": "#/$defs/wordCount"
+                }
+              }
+            }
+          }
+        },
+        "mood": {
+          "$ref": "#/$defs/emotionsData"
         }
       }
     },
@@ -531,21 +832,60 @@
         "initiatedShare"
       ],
       "properties": {
-        "emojiPer100": { "type": "number", "minimum": 0 },
+        "emojiPer100": {
+          "type": "number",
+          "minimum": 0
+        },
         "topEmoji": {
           "type": "array",
           "maxItems": 20,
-          "items": { "$ref": "#/$defs/emojiCount" }
+          "items": {
+            "$ref": "#/$defs/emojiCount"
+          }
         },
-        "medianLength": { "type": "number", "minimum": 0 },
-        "parenthesesShare": { "type": "number", "minimum": 0, "maximum": 1 },
-        "capsShare": { "type": "number", "minimum": 0, "maximum": 1 },
-        "questionShare": { "type": "number", "minimum": 0, "maximum": 1 },
-        "voiceShare": { "type": "number", "minimum": 0, "maximum": 1 },
-        "stickerShare": { "type": "number", "minimum": 0, "maximum": 1 },
-        "nightShare": { "type": "number", "minimum": 0, "maximum": 1 },
-        "medianReplySec": { "type": ["number", "null"], "minimum": 0 },
-        "initiatedShare": { "type": "number", "minimum": 0, "maximum": 1 }
+        "medianLength": {
+          "type": "number",
+          "minimum": 0
+        },
+        "parenthesesShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "capsShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "questionShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "voiceShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "stickerShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "nightShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "medianReplySec": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "initiatedShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "mirrorWindow": {
@@ -553,7 +893,10 @@
       "additionalProperties": false,
       "required": ["medianLength", "peakHour", "topEmoji", "newWord"],
       "properties": {
-        "medianLength": { "type": ["number", "null"], "minimum": 0 },
+        "medianLength": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
         "peakHour": {
           "type": ["integer", "null"],
           "minimum": 0,
@@ -562,9 +905,14 @@
         "topEmoji": {
           "type": "array",
           "maxItems": 10,
-          "items": { "$ref": "#/$defs/emojiCount" }
+          "items": {
+            "$ref": "#/$defs/emojiCount"
+          }
         },
-        "newWord": { "type": ["string", "null"], "maxLength": 64 }
+        "newWord": {
+          "type": ["string", "null"],
+          "maxLength": 64
+        }
       }
     },
     "mirrorAxis": {
@@ -572,8 +920,14 @@
       "additionalProperties": false,
       "required": ["code", "value"],
       "properties": {
-        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "value": { "type": "number" }
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "value": {
+          "type": "number"
+        }
       }
     },
     "yoyRow": {
@@ -581,10 +935,23 @@
       "additionalProperties": false,
       "required": ["label", "current", "previous", "delta"],
       "properties": {
-        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "current": { "type": "string", "maxLength": 100 },
-        "previous": { "type": "string", "maxLength": 100 },
-        "delta": { "type": "string", "maxLength": 100 }
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "current": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "previous": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "delta": {
+          "type": "string",
+          "maxLength": 100
+        }
       }
     },
     "yoyCard": {
@@ -595,11 +962,17 @@
         "code": {
           "enum": ["volume", "chronotype", "words", "initiators", "records"]
         },
-        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
         "rows": {
           "type": "array",
           "maxItems": 10,
-          "items": { "$ref": "#/$defs/yoyRow" }
+          "items": {
+            "$ref": "#/$defs/yoyRow"
+          }
         }
       }
     },
@@ -608,13 +981,24 @@
       "additionalProperties": false,
       "required": ["windowLabel", "footnote", "cards"],
       "properties": {
-        "windowLabel": { "type": "string", "maxLength": 200 },
-        "footnote": { "type": "string", "maxLength": 300 },
-        "anomalyNote": { "type": "string", "maxLength": 300 },
+        "windowLabel": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "footnote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "anomalyNote": {
+          "type": "string",
+          "maxLength": 300
+        },
         "cards": {
           "type": "array",
           "maxItems": 3,
-          "items": { "$ref": "#/$defs/yoyCard" }
+          "items": {
+            "$ref": "#/$defs/yoyCard"
+          }
         }
       }
     },
@@ -623,8 +1007,15 @@
       "additionalProperties": false,
       "required": ["sampleSize", "note", "labels"],
       "properties": {
-        "sampleSize": { "type": "integer", "minimum": 0 },
-        "note": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "sampleSize": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
         "labels": {
           "type": "array",
           "maxItems": 28,
@@ -633,8 +1024,16 @@
             "additionalProperties": false,
             "required": ["label", "value"],
             "properties": {
-              "label": { "type": "string", "minLength": 1, "maxLength": 64 },
-              "value": { "type": "number", "minimum": 0, "maximum": 1 }
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
             }
           }
         }
@@ -655,7 +1054,10 @@
         "twinId"
       ],
       "properties": {
-        "participantId": { "type": "string", "pattern": "^p[0-9]{1,3}$" },
+        "participantId": {
+          "type": "string",
+          "pattern": "^p[0-9]{1,3}$"
+        },
         "superpower": {
           "oneOf": [
             {
@@ -675,11 +1077,19 @@
                     "universal"
                   ]
                 },
-                "label": { "type": "string", "minLength": 1, "maxLength": 100 },
-                "evidence": { "type": "number" }
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "evidence": {
+                  "type": "number"
+                }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         },
         "fastestReplyToId": {
@@ -693,11 +1103,17 @@
               "additionalProperties": false,
               "required": ["before", "after"],
               "properties": {
-                "before": { "$ref": "#/$defs/mirrorWindow" },
-                "after": { "$ref": "#/$defs/mirrorWindow" }
+                "before": {
+                  "$ref": "#/$defs/mirrorWindow"
+                },
+                "after": {
+                  "$ref": "#/$defs/mirrorWindow"
+                }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         },
         "favoriteWords": {
@@ -705,16 +1121,24 @@
             {
               "type": "array",
               "maxItems": 5,
-              "items": { "$ref": "#/$defs/wordCount" }
+              "items": {
+                "$ref": "#/$defs/wordCount"
+              }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         },
-        "fingerprint": { "$ref": "#/$defs/fingerprint" },
+        "fingerprint": {
+          "$ref": "#/$defs/fingerprint"
+        },
         "axes": {
           "type": "array",
           "maxItems": 10,
-          "items": { "$ref": "#/$defs/mirrorAxis" }
+          "items": {
+            "$ref": "#/$defs/mirrorAxis"
+          }
         },
         "type": {
           "type": "object",
@@ -731,16 +1155,59 @@
                 "silenceKeeper"
               ]
             },
-            "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
             "evidence": {
               "type": "array",
               "maxItems": 10,
-              "items": { "$ref": "#/$defs/mirrorAxis" }
+              "items": {
+                "$ref": "#/$defs/mirrorAxis"
+              }
             }
           }
         },
-        "twinId": { "type": ["string", "null"], "pattern": "^p[0-9]{1,3}$" },
-        "emotions": { "$ref": "#/$defs/emotionsData" }
+        "twinId": {
+          "type": ["string", "null"],
+          "pattern": "^p[0-9]{1,3}$"
+        },
+        "emotions": {
+          "$ref": "#/$defs/emotionsData"
+        },
+        "highlights": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "label", "value"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-zA-Z][a-zA-Z0-9:_-]*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            }
+          }
+        }
       }
     },
     "mirrorData": {
@@ -748,18 +1215,26 @@
       "additionalProperties": false,
       "required": ["selectable", "participants", "cards", "pairRoles"],
       "properties": {
-        "selectable": { "type": "boolean" },
+        "selectable": {
+          "type": "boolean"
+        },
         "participants": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/participant" }
+          "items": {
+            "$ref": "#/$defs/participant"
+          }
         },
         "cards": {
           "type": "array",
           "maxItems": 50,
-          "items": { "$ref": "#/$defs/mirrorCard" }
+          "items": {
+            "$ref": "#/$defs/mirrorCard"
+          }
         },
-        "emotions": { "$ref": "#/$defs/emotionsData" },
+        "emotions": {
+          "$ref": "#/$defs/emotionsData"
+        },
         "pairRoles": {
           "oneOf": [
             {
@@ -787,7 +1262,9 @@
                 }
               }
             },
-            { "type": "null" }
+            {
+              "type": "null"
+            }
           ]
         }
       }
@@ -805,12 +1282,20 @@
             "additionalProperties": false,
             "required": ["label", "value"],
             "properties": {
-              "label": { "type": "string", "minLength": 1, "maxLength": 200 },
-              "value": { "type": ["string", "number"] }
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "value": {
+                "type": ["string", "number"]
+              }
             }
           }
         },
-        "hasTracks": { "type": "boolean" }
+        "hasTracks": {
+          "type": "boolean"
+        }
       }
     },
     "recordData": {
@@ -822,20 +1307,38 @@
           "type": "array",
           "minItems": 1,
           "maxItems": 3,
-          "items": { "$ref": "#/$defs/recordFact" }
+          "items": {
+            "$ref": "#/$defs/recordFact"
+          }
         }
       }
     },
     "slide": {
       "oneOf": [
-        { "$ref": "#/$defs/slidePrologue" },
-        { "$ref": "#/$defs/slideChapter" },
-        { "$ref": "#/$defs/slideRiddle" },
-        { "$ref": "#/$defs/slideSpikeDay" },
-        { "$ref": "#/$defs/slideWords" },
-        { "$ref": "#/$defs/slideMirror" },
-        { "$ref": "#/$defs/slideFinale" },
-        { "$ref": "#/$defs/slideRecord" }
+        {
+          "$ref": "#/$defs/slidePrologue"
+        },
+        {
+          "$ref": "#/$defs/slideChapter"
+        },
+        {
+          "$ref": "#/$defs/slideRiddle"
+        },
+        {
+          "$ref": "#/$defs/slideSpikeDay"
+        },
+        {
+          "$ref": "#/$defs/slideWords"
+        },
+        {
+          "$ref": "#/$defs/slideMirror"
+        },
+        {
+          "$ref": "#/$defs/slideFinale"
+        },
+        {
+          "$ref": "#/$defs/slideRecord"
+        }
       ]
     },
     "slideBase": {
@@ -843,97 +1346,157 @@
       "additionalProperties": false,
       "required": ["id", "kind", "title", "data"],
       "properties": {
-        "id": { "type": "string", "pattern": "^s[0-9]{2}$" },
-        "kind": { "type": "string" },
-        "title": { "type": "string", "minLength": 1, "maxLength": 500 },
-        "subtitle": { "type": "string", "maxLength": 500 },
+        "id": {
+          "type": "string",
+          "pattern": "^s[0-9]{2}$"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 500
+        },
         "data": {}
       }
     },
     "slidePrologue": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "prologue" },
-            "data": { "$ref": "#/$defs/prologueData" }
+            "kind": {
+              "const": "prologue"
+            },
+            "data": {
+              "$ref": "#/$defs/prologueData"
+            }
           }
         }
       ]
     },
     "slideChapter": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "chapter" },
-            "data": { "$ref": "#/$defs/chapterData" }
+            "kind": {
+              "const": "chapter"
+            },
+            "data": {
+              "$ref": "#/$defs/chapterData"
+            }
           }
         }
       ]
     },
     "slideRiddle": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "riddle" },
-            "data": { "$ref": "#/$defs/riddleData" }
+            "kind": {
+              "const": "riddle"
+            },
+            "data": {
+              "$ref": "#/$defs/riddleData"
+            }
           }
         }
       ]
     },
     "slideSpikeDay": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "spikeDay" },
-            "data": { "$ref": "#/$defs/spikeDayData" }
+            "kind": {
+              "const": "spikeDay"
+            },
+            "data": {
+              "$ref": "#/$defs/spikeDayData"
+            }
           }
         }
       ]
     },
     "slideWords": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "words" },
-            "data": { "$ref": "#/$defs/wordsData" }
+            "kind": {
+              "const": "words"
+            },
+            "data": {
+              "$ref": "#/$defs/wordsData"
+            }
           }
         }
       ]
     },
     "slideMirror": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "mirror" },
-            "data": { "$ref": "#/$defs/mirrorData" }
+            "kind": {
+              "const": "mirror"
+            },
+            "data": {
+              "$ref": "#/$defs/mirrorData"
+            }
           }
         }
       ]
     },
     "slideFinale": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "finale" },
-            "data": { "$ref": "#/$defs/finaleData" }
+            "kind": {
+              "const": "finale"
+            },
+            "data": {
+              "$ref": "#/$defs/finaleData"
+            }
           }
         }
       ]
     },
     "slideRecord": {
       "allOf": [
-        { "$ref": "#/$defs/slideBase" },
+        {
+          "$ref": "#/$defs/slideBase"
+        },
         {
           "properties": {
-            "kind": { "const": "record" },
-            "data": { "$ref": "#/$defs/recordData" }
+            "kind": {
+              "const": "record"
+            },
+            "data": {
+              "$ref": "#/$defs/recordData"
+            }
           }
         }
       ]

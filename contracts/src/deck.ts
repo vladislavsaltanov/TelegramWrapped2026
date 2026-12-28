@@ -155,6 +155,8 @@ export interface TiltSummary {
   share: number;
   signs: string[];
   confidenceNote: string;
+  /** Optional per-tilt shares (NLP probabilities or local shares). */
+  shares?: Partial<Record<TiltCode, number>>;
 }
 
 export interface WordsData {
@@ -166,6 +168,10 @@ export interface WordsData {
   tilt: TiltSummary | null;
   /** Optional L5 YoY block (segment 8). */
   yoy?: YoyData;
+  /** Top words per month after cross-month dedup (only months with >=3 unique words). */
+  monthlyTop?: Array<{ month: string; words: WordCount[] }>;
+  /** Optional chat mood from server NLP sample, "по выборке из N". */
+  mood?: EmotionsData;
   /** Only for DM. */
   pairWords: {
     shared: WordCount[];
@@ -199,6 +205,13 @@ export interface MirrorAxis {
   value: number;
 }
 
+export interface MirrorHighlight {
+  code: string;
+  label: string;
+  value: string;
+  detail?: string;
+}
+
 export interface MirrorCard {
   participantId: string;
   superpower: { code: SuperpowerCode; label: string; evidence: number } | null;
@@ -212,6 +225,8 @@ export interface MirrorCard {
   twinId: string | null;
   /** Optional L4 server tone, "по выборке из N". */
   emotions?: EmotionsData;
+  /** Up to 5 seeded highlight kinds shown for this participant. */
+  highlights?: MirrorHighlight[];
 }
 
 export interface PairRole {

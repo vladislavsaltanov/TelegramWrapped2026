@@ -1,0 +1,330 @@
+import type {
+  Deck,
+  EmotionsData,
+  MirrorHighlight,
+  TiltCode,
+  TiltSummary,
+} from "@tgwrapped/contracts";
+
+export interface NlpScoredItem {
+  i: number;
+  participantId: string;
+  scores: Record<string, number>;
+  /** Local emoji tag for emoji-context windows (not from server). */
+  emoji?: string;
+}
+
+export interface NlpPersonAggregate {
+  emotions?: EmotionsData;
+  styleLabel?: string;
+  styleDetail?: string;
+  topicLabel?: string;
+  emojiVibe?: MirrorHighlight;
+}
+
+export interface NlpAggregate {
+  sampleSize: number;
+  tilt: TiltSummary;
+  mood: EmotionsData;
+  persons: Record<string, NlpPersonAggregate>;
+}
+
+const EMOTION_RU: Record<string, string> = {
+  admiration: "Восхищение",
+  amusement: "Юмор и смех",
+  anger: "Злость",
+  annoyance: "Раздражение",
+  approval: "Одобрение",
+  caring: "Забота",
+  confusion: "Растерянность",
+  curiosity: "Любопытство",
+  desire: "Желание",
+  disappointment: "Разочарование",
+  disapproval: "Неодобрение",
+  disgust: "Отвращение",
+  embarrassment: "Неловкость",
+  excitement: "Восторг",
+  fear: "Тревога",
+  gratitude: "Благодарность",
+  grief: "Скорбь",
+  joy: "Радость",
+  love: "Любовь",
+  nervousness: "Нервозность",
+  optimism: "Оптимизм",
+  pride: "Гордость",
+  realization: "Осознание",
+  relief: "Облегчение",
+  remorse: "Сожаление",
+  sadness: "Грусть",
+  surprise: "Удивление",
+  neutral: "Спокойный тон",
+};
+
+export const TILT_CODES: readonly TiltCode[] = [
+  "work",
+  "study",
+  "friendly",
+  "gaming",
+  "smalltalk",
+];
+
+const TILT_RU: Record<TiltCode, string> = {
+  work: "Работа и дела",
+  study: "Учёба",
+  friendly: "Дружеское общение",
+  gaming: "Игры",
+  smalltalk: "Повседневная болтовня",
+};
+
+const STYLE_RU: Record<string, string> = {
+  warm_supporter: "Тёплая поддержка",
+  witty_joker: "Шутки и ирония",
+  dry_planner: "Планы и организация",
+  deep_philosopher: "Размышления и смыслы",
+  anxious_venter: "Эмоциональная разгрузка",
+  energetic_driver: "Заводила и движ",
+  storyteller: "Рассказчик историй",
+  laconic_replier: "Лаконичные ответы",
+};
+
+const TOPIC_RU: Record<string, string> = {
+  travel: "Поездки и дорога",
+  food: "Еда и рестораны",
+  work_career: "Работа и карьера",
+  games: "Игры",
+  movies_series: "Фильмы и сериалы",
+  music: "Музыка",
+  relationships: "Отношения и чувства",
+  tech: "Техника и технологии",
+  health_sport: "Спорт и здоровье",
+  money_shopping: "Покупки и деньги",
+};
+
+function round(value: number, digits: number): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function meanScores(
+  items: readonly NlpScoredItem[],
+  prefix: string,
+  keys: readonly string[],
+): Record<string, number> {
+  const sums: Record<string, number> = {};
+  for (const key of keys) sums[key] = 0;
+  const n = items.length;
+  if (n === 0) return sums;
+  for (const item of items) {
+    for (const key of keys) {
+      const raw = item.scores[`${prefix}${key}`];
+      if (typeof raw === "number" && Number.isFinite(raw)) {
+        sums[key] = (sums[key] ?? 0) + Math.max(0, Math.min(1, raw));
+      }
+    }
+  }
+  for (const key of keys) sums[key] = round((sums[key] ?? 0) / n, 4);
+  return sums;
+}
+
+function topKeys(
+  means: Record<string, number>,
+  count: number,
+  excludeNeutral = false,
+): Array<{ key: string; value: number }> {
+  const entries = Object.entries(means)
+    .filter(([key]) => !excludeNeutral || key !== "neutral")
+    .map(([key, value]) => ({ key, value }))
+    .sort((a, b) => b.value - a.value || (a.key < b.key ? -1 : 1));
+  return entries.slice(0, count);
+}
+
+function buildMood(
+  items: readonly NlpScoredItem[],
+  topN: number,
+): EmotionsData | undefined {
+  const allKeys = Object.keys(EMOTION_RU);
+  if (items.length === 0) return undefined;
+  const means = meanScores(items, "emo:", allKeys);
+  let top = topKeys(means, topN, true).filter((entry) => entry.value >= 0.05);
+  if (top.length === 0) top = topKeys(means, 1, false);
+  return {
+    sampleSize: items.length,
+    note: `по выборке из ${items.length}`,
+    labels: top.map((entry) => ({
+      label: (EMOTION_RU[entry.key] ?? entry.key).slice(0, 64),
+      value: Math.max(0, Math.min(1, round(entry.value, 3))),
+    })),
+  };
+}
+
+export function aggregateNlpResults(
+  items: readonly NlpScoredItem[],
+): NlpAggregate {
+  const conversational = items.filter((item) => item.emoji === undefined);
+  const chatWindows = conversational.length > 0 ? conversational : items;
+
+  const tiltMeans = meanScores(chatWindows, "tilt:", TILT_CODES) as Record<
+    TiltCode,
+    number
+  >;
+  let bestCode: TiltCode = "smalltalk";
+  for (const code of TILT_CODES) {
+    if ((tiltMeans[code] ?? 0) > (tiltMeans[bestCode] ?? 0)) bestCode = code;
+  }
+  const shares: Partial<Record<TiltCode, number>> = {};
+  for (const code of TILT_CODES) shares[code] = tiltMeans[code] ?? 0;
+
+  const topicMeans = meanScores(chatWindows, "topic:", Object.keys(TOPIC_RU));
+  const topTopics = topKeys(topicMeans, 2).map((t) => TOPIC_RU[t.key] ?? t.key);
+
+  const tilt: TiltSummary = {
+    code: bestCode,
+    label: TILT_RU[bestCode],
+    share: Math.max(0, Math.min(1, tiltMeans[bestCode] ?? 0)),
+    shares,
+    signs: topTopics.length > 0 ? [`Темы: ${topTopics.join(", ")}`] : [],
+    confidenceNote: `Оценка System 1 на сервере по выборке из ${chatWindows.length} окон (с согласия пользователя)`,
+  };
+  const mood = buildMood(chatWindows, 5) ?? {
+    sampleSize: chatWindows.length,
+    note: `по выборке из ${chatWindows.length}`,
+    labels: [{ label: "Спокойный тон", value: 0.5 }],
+  };
+
+  const personIds = new Set<string>();
+  for (const item of items) personIds.add(item.participantId);
+  const persons: Record<string, NlpPersonAggregate> = {};
+
+  for (const pid of personIds) {
+    const allOfPerson = items.filter((item) => item.participantId === pid);
+    const convOfPerson = allOfPerson.filter((item) => item.emoji === undefined);
+    const windowItems = convOfPerson.length > 0 ? convOfPerson : allOfPerson;
+    const personAgg: NlpPersonAggregate = {};
+
+    const emo = buildMood(windowItems, 3);
+    if (emo) personAgg.emotions = emo;
+
+    const styleMeans = meanScores(windowItems, "style:", Object.keys(STYLE_RU));
+    const topStyle = topKeys(styleMeans, 1)[0];
+    const styleLabel = topStyle ? STYLE_RU[topStyle.key] : undefined;
+    if (topStyle && styleLabel) {
+      personAgg.styleLabel = styleLabel;
+      personAgg.styleDetail = `NLP по ${windowItems.length} окнам`;
+    }
+
+    const personTopicMeans = meanScores(
+      windowItems,
+      "topic:",
+      Object.keys(TOPIC_RU),
+    );
+    const topTopic = topKeys(personTopicMeans, 1)[0];
+    const topicLabel = topTopic ? TOPIC_RU[topTopic.key] : undefined;
+    if (topTopic && topicLabel) {
+      personAgg.topicLabel = topicLabel;
+    }
+
+    // Emoji vibe from this person's own emoji-context windows.
+    const byEmoji = new Map<string, NlpScoredItem[]>();
+    for (const item of allOfPerson) {
+      if (!item.emoji) continue;
+      const bucket = byEmoji.get(item.emoji) ?? [];
+      bucket.push(item);
+      byEmoji.set(item.emoji, bucket);
+    }
+    let bestEmoji: { emoji: string; list: NlpScoredItem[] } | null = null;
+    for (const [emoji, list] of byEmoji) {
+      if (!bestEmoji || list.length > bestEmoji.list.length) {
+        bestEmoji = { emoji, list };
+      }
+    }
+    if (bestEmoji && bestEmoji.list.length > 0) {
+      const means = meanScores(bestEmoji.list, "emo:", Object.keys(EMOTION_RU));
+      const topEmo = topKeys(means, 1, true)[0] ?? topKeys(means, 1, false)[0];
+      if (topEmo) {
+        const emotionLabel = EMOTION_RU[topEmo.key] ?? topEmo.key;
+        personAgg.emojiVibe = {
+          code: "emojiVibe",
+          label: "Эмодзи-вайб",
+          value: `${bestEmoji.emoji} — ${emotionLabel}`.slice(0, 200),
+          detail: `Контекст ${bestEmoji.list.length} окон · System 1`.slice(
+            0,
+            200,
+          ),
+        };
+      }
+    }
+
+    persons[pid] = personAgg;
+  }
+
+  return {
+    sampleSize: items.length,
+    tilt,
+    mood,
+    persons,
+  };
+}
+
+/** Pure immutable merge of NLP aggregates into a Deck (keeps seeded 5 highlight slots). */
+export function applyNlpToDeck(deck: Deck, agg: NlpAggregate): Deck {
+  const segments = deck.segments.map((segment) => ({
+    ...segment,
+    slides: segment.slides.map((slide) => {
+      if (slide.kind === "words") {
+        return {
+          ...slide,
+          data: {
+            ...slide.data,
+            tilt: agg.tilt,
+            mood: agg.mood,
+          },
+        };
+      }
+      if (slide.kind === "mirror") {
+        const cards = slide.data.cards.map((card) => {
+          const person = agg.persons[card.participantId];
+          if (!person) return card;
+          const highlights = card.highlights
+            ? card.highlights.map((h) => {
+                if (h.code === "style" && person.styleLabel) {
+                  return {
+                    ...h,
+                    value: person.styleLabel.slice(0, 200),
+                    detail: (
+                      person.styleDetail ?? "Стилевая модель System 1"
+                    ).slice(0, 200),
+                  };
+                }
+                if (h.code === "topic" && person.topicLabel) {
+                  return {
+                    ...h,
+                    value: person.topicLabel.slice(0, 200),
+                    detail: "Тематическая модель System 1".slice(0, 200),
+                  };
+                }
+                if (h.code === "emojiVibe" && person.emojiVibe) {
+                  return person.emojiVibe;
+                }
+                return h;
+              })
+            : undefined;
+          return {
+            ...card,
+            ...(person.emotions ? { emotions: person.emotions } : {}),
+            ...(highlights !== undefined ? { highlights } : {}),
+          };
+        });
+        return {
+          ...slide,
+          data: {
+            ...slide.data,
+            cards,
+            ...(agg.mood ? { emotions: agg.mood } : {}),
+          },
+        };
+      }
+      return slide;
+    }),
+  }));
+  return { ...deck, segments };
+}

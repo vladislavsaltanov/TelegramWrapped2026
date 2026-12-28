@@ -1,6 +1,6 @@
 # Telegram Wrapped 2026
 
-Сайт (SPA + API для звука, ссылок и опционального серверного NLP): из `result.json` Telegram Desktop строит «итоги года» чата — колоду слайдов с музыкой, PNG и ссылку на 7 дней. Релиз 31.12.2026, заморозка кода 28.12.2026. Сейчас интерфейс — временная функциональная разметка, выводящая все данные рубрик; механики рубрик (включая скретч-раскрытия) работают, внешнее оформление появится позже отдельной задачей.
+Сайт (SPA + API для звука, ссылок и опционального серверного NLP): из `result.json` Telegram Desktop строит «итоги года» чата — колоду слайдов с музыкой, PNG и ссылку на 7 дней. Релиз 31.12.2026, заморозка кода 30.12.2026 (сдвинута с 28.12 по #58). Сейчас интерфейс — временная функциональная разметка, выводящая все данные рубрик; механики рубрик (включая скретч-раскрытия) работают, внешнее оформление появится позже отдельной задачей.
 
 ## Документы
 
@@ -16,7 +16,7 @@
 - Node.js 26 LTS (`engines.node >= 26` в `package.json`, в Dockerfile `node:26.15.1`; локальные проверки в сессии 28.12 запускались также на Node v22.23.4 с предупреждением pnpm по engine — все гейты прошли, целевая версия остаётся 26)
 - pnpm 12.30.1 (`packageManager` в `package.json`)
 - Python 3.11+ и uv 0.12.5
-- `pnpm-workspace.yaml` задаёт `minimumReleaseAge: 4320` (3 дня), `trustPolicy: no-downgrade`, `strictDepBuilds: true`, `blockExoticSubdeps: true` — не ослаблять.
+- `pnpm-workspace.yaml` задаёт `minimumReleaseAge: 4320` (3 дня), `trustPolicy: no-downgrade`, `strictDepBuilds: true`, `blockExoticSubdeps: true` — не ослаблять. Для `tesseract.js` в `allowBuilds` стоит `false`: явно запрещает его рекламный `postinstall` (`opencollective`) — это усиление запрета скриптов, а не ослабление.
 
 ## Установка и запуск
 
@@ -34,7 +34,8 @@ pnpm dev
 |---|---|
 | `pnpm dev` | клиент и сервер локально |
 | `pnpm check` | typecheck, Biome, Vitest, build, гейт initial JS ≤ 150 KB gzip |
-| `pnpm test:e2e` | Playwright (нужны установленные браузеры: `pnpm exec playwright install chromium`) |
+| `pnpm test:e2e` | Playwright (нужны установленные браузеры: `pnpm exec playwright install chromium`); перед сборкой автоматически запускает `ocr:assets` |
+| `pnpm ocr:assets` | подготовка self-host файлов OCR в `web/public/tesseract` и `web/public/tessdata` (копируются из `node_modules` и скачиваются по SHA-256, в git не попадают) |
 | `pnpm fixtures` | синтетические экспорты в `fixtures/synthetic/` |
 | `pnpm fixture:100mb` | синтетический экспорт ~100 MiB в `fixtures/synthetic/100mb/` (в git не попадает) |
 | `pnpm bench:parse` | замер парсера на 100 MiB (или путь к файлу аргументом; `--passes` — оба прохода) |
@@ -70,6 +71,12 @@ scripts/    dev, гейт размера, замер 1 млн слов
 2. Воспроизвести/проверить головы kNN: `cd server && uv run python scripts/train_tilt_head.py` (пишет `server/model_heads.json` и печатает метрики на held-out).
 3. Включить `"serverNlp": true` в локальном `flags.json` (`FLAGS_PATH` — путь к нему) и перезапустить `pnpm dev`.
 4. В Docker builder веса скачиваются автоматически (`server/Dockerfile`), в рантайме сеть для загрузки моделей не нужна. **VPS обязан иметь x86_64 с AVX2** (`quint8_avx2` MiniLM) и ≥2 ГБ свободной RAM для процесса с двумя ONNX-сессиями (RSS замерен ~0,85 ГБ).
+
+## OCR скриншотов треков (локально)
+
+- Движок — `tesseract.js@7.0.0` (`rus` + `eng`), подключён по решению владельца #58. Пакет подгружается динамически (`import("tesseract.js")`) только при нажатии «Распознать текст на устройстве» — в initial JS его нет.
+- `node scripts/prepare-ocr-assets.mjs` копирует `worker.min.js` и LSTM WASM-ядра из `node_modules` в `web/public/tesseract/` и скачивает официальные `rus.traineddata`/`eng.traineddata` из `tessdata_fast` (зафиксированный коммит, проверка SHA-256 распакованных данных в `scripts/ocr-assets-manifest.json`) в `web/public/tessdata/*.traineddata.gz`. Обе папки в `.gitignore` и `.dockerignore`. В Docker-сборке скрипт запускается слоем builder до `vite build`. Локально после `pnpm install` выполни `pnpm ocr:assets` (для `test:e2e` это делается автоматически).
+- Картинки читаются локально (`FileReader` → память браузера) и **никогда не отправляются в сеть**; IndexedDB-кэш языковых файлов выключен (`cacheMethod: "none"`). CSP не менялась (`wasm-unsafe-eval` и `worker-src 'self' blob:` уже были). Перед любыми поисковыми запросами пользователь видит редактируемый список распознанных строк и сам нажимает «Найти выбранные в Deezer»; в колоду попадает не больше 10 выбранных треков.
 
 ## Лицензия и Deezer
 

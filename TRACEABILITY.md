@@ -7,16 +7,16 @@
 - `pnpm run check` → exit 0: typecheck (`contracts`, `fixtures`, `web`), Biome (234 файла, 0 ошибок), Vitest **445/445 passed** (46 файлов), `vite build`, гейт размера **90.8 KB gzip** (лимит 150 KB).
 - `pnpm run test:release` → 1/1 passed (гейт отсутствия заглушек в релизе).
 - `cd server && uv run pytest -q` → **98 passed** (реальные ONNX Thymos + MiniLM, `manner` kNN, очередь). В режиме GitHub CI без `.onnx` весов (симуляция отсутствия файлов, явный exit 0) → **95 passed, 3 skipped**. Примечание: тест с реальными весами использует контролируемый `load_monitor`, чтобы не зависеть от фоновой нагрузки RAM самой машины разработчика (при RAM хоста >85% реальный гейт штатно держит задачу в очереди — это проверено отдельными тестами гейта).
-- `pnpm run test:e2e` → **28/28 passed** в Chromium (6 workers, включая 2 теста `e2e/ocr.spec.ts` с реальным WASM `tesseract.js` под продовой CSP: однострочный и нумерованный двухстрочный списки с перекрытием). `pnpm audit` → **0 известных уязвимостей**.
+- `pnpm run test:e2e` → **30/30 passed** в Chromium (6 workers, включая 2 теста `e2e/ocr.spec.ts` с реальным WASM `tesseract.js` под продовой CSP: однострочный и нумерованный двухстрочный списки с перекрытием). `pnpm audit` → **0 известных уязвимостей**.
 - `node scripts/check-csp.mjs` → **3/3 PASS** (demo deck, upload+preview+PNG, share link+viewer) с настоящей CSP из `Caddyfile`; прогон с `pipefail`, exit code 0.
 
 ## L0 — готовность основы
 
 | Проверка | Как проверяется | Статус |
 |---|---|---|
-| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 OCR (457 unit, 95.4 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
+| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 records (474 unit, 104.6 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
 | `cd server && uv run pytest` | CI job `server`, локальный прогон | пройдено локально 28.12.2026 после #58: **98 passed** (симуляция CI без `.onnx`: **95 passed, 3 skipped**, exit 0) |
-| Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #60 OCR: **95.4 KB gzip** (лимит соблюдён) |
+| Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #60 records: **104.6 KB gzip** (лимит соблюдён) |
 | CI: frozen lockfile, check, pytest, `pnpm audit`, actions по SHA, `permissions: contents: read` | `.github/workflows/ci.yml` | создано; не запускалось на GitHub |
 
 ## L1 — ядро (BUILD_SPEC §9)
@@ -116,7 +116,7 @@
 | T12 | Все строки слайдов: ни одного запрещённого слова | Vitest | пройдено (`web/test/yoy.test.ts`) |
 | T13 | Режим «скрыть имена»: в payload нет имён и слов-имён, в слайдах «Person N» | Vitest | пройдено (`web/test/yoy.test.ts`) |
 
-## Текущие механики #49–#59 (27–28.12.2026)
+## Текущие механики #49–#60 (27–28.12.2026)
 
 | Критерий / механика | Проверка | Статус |
 |---|---|---|
@@ -129,3 +129,14 @@
 | `s21` опечатка года + чекбокс `#verify-hide-typo` на экране проверки | `web/test/schema.conformance.test.ts` (`s21` есть/скрыт и валиден по схеме), `verify.test.ts` (дефолтный `VerifiedSettings` неизменен) | пройдено локально (unit; отдельного клика по `#verify-hide-typo` в Playwright нет) |
 | Функциональная разметка (#52, #57): DOM-разметка всех 8 типов слайдов и всех полей рубрик без визуального оформления, PNG на нейтральном canvas; `hideNames`, навигация, звук, PNG, ссылки работают | `e2e/smoke.spec.ts`, `e2e/shell.spec.ts`, `e2e/deck-visibility.spec.ts`, `e2e/upload.spec.ts` (25/25), `mechanics.new.test.ts` (все поля `SlideDom`), `pnpm run test:release` (нет заглушек), `check-csp.mjs` (3/3) | пройдено локально в Chromium; внешнее оформление — следующая отдельная задача владельца |
 | Серверная сборка Docker (`server/Dockerfile` с весами и `model_heads.json`, root `Dockerfile` Caddy) | статическая сверка путей манифестов (`thymos/`, `system1/`), `model_heads.json`, `.dockerignore`, `MODELS_DIR` и UID 10001 (чтение весов) | не запускалось: Docker CLI 29.6.1 установлен, но Docker Desktop daemon не запущен (`docker info` падает с отсутствием pipe); собирать/запускать Docker daemon без просьбы владельца не стали |
+
+## Библиотека 46 рекордов (#60, решение владельца 28.12.2026)
+
+| Критерий / инвариант | Проверка | Статус |
+|---|---|---|
+| Все 46 пунктов `§8.2` рассчитываются локально, выдаются ровно 46 в порядке `num` 1..46 и проходят JSON Schema `deck.schema.json` | `web/test/records.ab.test.ts`, `records.cd.test.ts`, `records.efg.test.ts` (субсхема `recordsLibraryItem` и полная схема `recordsLibrary` через `validateAgainstSchema`), `web/test/schema.conformance.test.ts` (весь реальный `buildDeck` с `recordsLibrary` при всех вариантах `privacy`) | пройдено локально (`pnpm check` exit 0) |
+| В основную подборку по сиду чата доступно ровно 20 (из доступных, без повторов), детерминированно на чат и различно между разными сидами | `records.efg.test.ts` (детерминизм, чувствительность к `chatId`, подмножество доступных), `recordsIntegration.test.ts` (реальные `buildDeckAnalysis`+`buildDeck` group/dm) | пройдено локально |
+| «Остальная статистика» в конце на финале показывает оставшиеся доступные рекорды и честные причины недоступных, не пересекаясь с 20 по сиду | `e2e/records.spec.ts` (реальный Worker `minimalRecords: false`, 38 доступных на group → 20 по сиду + 18 остальных, перекрытия нет, причины 8 недоступных) | пройдено локально (Chromium) |
+| Пункт 44: угадайка перед reveal скрывает значение до ответа/кнопки, при открытии блока музыка и слайды на паузе; пункт 45: топ-20 и помесячно в карточках и в `explore` Receipts; пункт 46: `context` у рекордов | `e2e/records.spec.ts` (`data-revealed="false"`, 0 элементов `data-record-value` до ответа, вердикт после клика, пауза `.deck-pause` = «пуск» и восстановление после закрытия/Escape, Receipts `details`, контекст) | пройдено локально |
+| `LinkPayload` и 7-дневные ссылки не содержат `recordsLibrary`; сеть при просмотре рекордов не используется | `schema.conformance.test.ts` (`expect("recordsLibrary" in plain).toBe(false)` + `validateLinkPayload`), `recordsIntegration.test.ts`, `e2e/records.spec.ts` (0 запросов `/api/*` после загрузки колоды при всём просмотре рекордов) | пройдено локально |
+| Приватность `hideNames`/`hideDates`: в DOM и строках библиотеки нет имён участников и полных дат `YYYY-MM-DD` при включённых тумблерах; тексты сообщений не цитируются | `e2e/records.spec.ts` (второй тест — `hideNames` в реальном DOM панели и карточки), `records.efg.test.ts` (санитайзер `hideNames`+`hideDates` и проверка схемы), `records.cd.test.ts` (canary-тест: текст длинных сообщений не встречается ни в одном поле библиотеки) | пройдено локально |

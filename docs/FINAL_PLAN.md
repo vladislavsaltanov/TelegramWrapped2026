@@ -22,7 +22,7 @@
 - Защиты pnpm в `pnpm-workspace.yaml` (`minimumReleaseAge: 4320`, `trustPolicy: no-downgrade`, `strictDepBuilds: true`, `blockExoticSubdeps: true`) не ослаблять. Новая npm/pip-зависимость — только с одобрения владельца (согласованные: `tokenizers==1.0.0` в #50 и `tesseract.js@7.0.0` по прямому приказу внедрить OCR в #58). Для `tesseract.js` явно запрещён `postinstall` через `allowBuilds: { tesseract.js: false }` при сохранённом `strictDepBuilds: true`.
 
 ### 1.2 Что уже сделано и чем подтверждено (локально, 28.12.2026, включая #58–#60)
-- `pnpm run check` → exit 0: typecheck, Biome (251 файл), **474/474 unit-тестов** (50 файлов), `vite build`, гейт initial JS **104.6 KB gzip** (лимит 150 KB; `tesseract.js` и 46 рекордов: тяжёлый расчёт рекордов в воркере, `tesseract.js` в отдельном ленивом чанке по запросу).
+- `pnpm run check` → exit 0: typecheck, Biome (252 файла), **477/477 unit-тестов** (51 файл), `vite build`, гейт initial JS **104.6 KB gzip** (лимит 150 KB; `tesseract.js` и 46 рекордов: тяжёлый расчёт рекордов в воркере, `tesseract.js` в отдельном ленивом чанке по запросу).
 - `pnpm run test:release` → **1/1**.
 - `cd server && uv run pytest -q` → **98 passed** (включая реальные ONNX Thymos+MiniLM, `manner` kNN и очередь). В режиме GitHub CI без скачанных весов `.onnx` (симуляция отсутствия файлов) → **95 passed, 3 skipped** (проверка `model_heads.json` проходит без весов). `pnpm audit` → **0 известных уязвимостей**.
 - `pnpm run test:e2e` → **30/30 passed** в Chromium (включая 3 теста реального WASM OCR под продовой CSP и 2 теста библиотеки из 46 рекордов через реальный Worker); `node scripts/check-csp.mjs` → **3/3 PASS** (CSP не менялась).

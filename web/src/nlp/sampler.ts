@@ -35,7 +35,6 @@ export function buildNlpSample(
   options: NlpSampleOptions,
 ): NlpSampleItem[] {
   const maxItems = Math.min(1000, Math.max(8, options.maxItems ?? 900));
-  const perPerson = options.perPersonWindows ?? 60;
   const mapAuthor = options.mapAuthorId ?? ((id: string) => id);
   const allowed = new Set(options.participantIds);
   const rng = mulberry32(
@@ -64,8 +63,11 @@ export function buildNlpSample(
     .map((item) => item.e)
     .filter((e) => e.length > 0);
 
-  const perPersonWindows: RawWindow[][] = [];
-  const emojiCandidates: RawWindow[] = [];
+  const pools: RawWindow[][] = [];
+  const emojiPools: RawWindow[][] = [];
+  // Pool cap: explicit perPersonWindows honored; otherwise keep full pool up to maxItems
+  // so round-robin redistribution can fill budget fairly across talkative authors.
+  const poolCap = options.perPersonWindows ?? maxItems;
 
   for (const pid of options.participantIds) {
     const list = byAuthor.get(pid);
@@ -135,7 +137,7 @@ export function buildNlpSample(
     const months = [...byMonth.keys()].sort();
     const selected: RawWindow[] = [];
     let round = 0;
-    while (selected.length < perPerson && round < 400) {
+    while (selected.length < poolCap && round < 100_000) {
       let addedThisRound = 0;
       for (const month of months) {
         const bucket = byMonth.get(month);
@@ -143,37 +145,67 @@ export function buildNlpSample(
         if (item) {
           selected.push(item);
           addedThisRound += 1;
-          if (selected.length >= perPerson) break;
+          if (selected.length >= poolCap) break;
         }
       }
       if (addedThisRound === 0) break;
       round += 1;
     }
-    perPersonWindows.push(selected);
+    pools.push(selected);
 
-    // Up to ~20 emoji-context windows per author with distinct emojis prioritized.
+    // Up to 6 windows per distinct emoji per author, kept in separate pool.
     const seenEmojiCount = new Map<string, number>();
+    const authorEmoji: RawWindow[] = [];
     for (const ew of emojiWindows) {
       const e = ew.emoji;
       if (!e) continue;
       const c = seenEmojiCount.get(e) ?? 0;
       if (c >= 6) continue;
       seenEmojiCount.set(e, c + 1);
-      emojiCandidates.push(ew);
+      authorEmoji.push(ew);
     }
+    emojiPools.push(authorEmoji);
   }
 
-  // Budget: cap total <= maxItems while keeping every active author represented.
-  const authorCount = Math.max(1, perPersonWindows.length);
-  const perAuthorBudget = Math.max(
-    2,
-    Math.floor((maxItems * 0.75) / authorCount),
-  );
-  const pickedAuthorWindows = perPersonWindows.flatMap((list) =>
-    list.slice(0, perAuthorBudget),
-  );
-  const remainingBudget = Math.max(0, maxItems - pickedAuthorWindows.length);
-  const pickedEmojiWindows = emojiCandidates.slice(0, remainingBudget);
+  // Emoji-context windows get at most ~10% of budget (cap 60) so conversational
+  // context dominates mood/tilt/style/topic/manner/focus aggregation.
+  const emojiBudget = Math.min(60, Math.floor(maxItems * 0.1));
+  const pickedEmojiWindows: RawWindow[] = [];
+  for (
+    let round = 0;
+    pickedEmojiWindows.length < emojiBudget && round < 100_000;
+    round += 1
+  ) {
+    let added = 0;
+    for (const ep of emojiPools) {
+      const item = ep[round];
+      if (item && pickedEmojiWindows.length < emojiBudget) {
+        pickedEmojiWindows.push(item);
+        added += 1;
+      }
+    }
+    if (added === 0) break;
+  }
+
+  // Conversational windows fill all remaining budget fairly: round-robin across
+  // authors and redistribute unused slots from quiet authors to active ones.
+  const convBudget = Math.max(0, maxItems - pickedEmojiWindows.length);
+  const pickedAuthorWindows: RawWindow[] = [];
+  for (
+    let round = 0;
+    pickedAuthorWindows.length < convBudget && round < 100_000;
+    round += 1
+  ) {
+    let added = 0;
+    for (const pool of pools) {
+      const item = pool[round];
+      if (item && pickedAuthorWindows.length < convBudget) {
+        pickedAuthorWindows.push(item);
+        added += 1;
+      }
+    }
+    if (added === 0) break;
+  }
 
   // Shuffle deterministic item order so jobs aren't grouped by person.
   const combined: RawWindow[] = [...pickedAuthorWindows, ...pickedEmojiWindows];

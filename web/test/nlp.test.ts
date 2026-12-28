@@ -146,6 +146,7 @@ function makeEchoTransport(opts?: {
   duplicateResults?: boolean;
   emitStatuses?: AiJobStatusResponse[];
   submitFailures429?: number;
+  overrideScores?: Record<string, number>;
   onSubmit?: (
     items: Array<{ i: number; text: string; author?: string }>,
   ) => void;
@@ -189,7 +190,7 @@ function makeEchoTransport(opts?: {
       let list: ToneResult[] = items.map((item) => ({
         i: item.i,
         author: item.author ?? "",
-        scores: {
+        scores: opts?.overrideScores ?? {
           "emo:joy": 0.7,
           "emo:gratitude": 0.6,
           "emo:neutral": 0.2,
@@ -471,6 +472,94 @@ describe("runNlpSession protocol and privacy invariants", () => {
   });
 });
 
+it("keeps manner:* scores through runner sanitizeScores (exact 56 server keys, below 64 cap)", async () => {
+  const emoKeys = [
+    "admiration",
+    "amusement",
+    "anger",
+    "annoyance",
+    "approval",
+    "caring",
+    "confusion",
+    "curiosity",
+    "desire",
+    "disappointment",
+    "disapproval",
+    "disgust",
+    "embarrassment",
+    "excitement",
+    "fear",
+    "gratitude",
+    "grief",
+    "joy",
+    "love",
+    "nervousness",
+    "optimism",
+    "pride",
+    "realization",
+    "relief",
+    "remorse",
+    "sadness",
+    "surprise",
+    "neutral",
+  ];
+  const tiltKeys = ["work", "study", "friendly", "gaming", "smalltalk"];
+  const styleKeys = [
+    "warm_supporter",
+    "witty_joker",
+    "dry_planner",
+    "deep_philosopher",
+    "anxious_venter",
+    "energetic_driver",
+    "storyteller",
+    "laconic_replier",
+  ];
+  const topicKeys = [
+    "travel",
+    "food",
+    "work_career",
+    "games",
+    "movies_series",
+    "music",
+    "relationships",
+    "tech",
+    "health_sport",
+    "money_shopping",
+  ];
+  const fullScores: Record<string, number> = {};
+  for (const k of emoKeys) fullScores[`emo:${k}`] = 0.2;
+  for (const k of tiltKeys)
+    fullScores[`tilt:${k}`] = k === "friendly" ? 0.8 : 0.05;
+  for (const k of styleKeys) fullScores[`style:${k}`] = 0.1;
+  for (const k of topicKeys)
+    fullScores[`topic:${k}`] = k === "food" ? 0.9 : 0.01;
+  fullScores["manner:short_burst"] = 0.7;
+  fullScores["manner:long_detail"] = 0.1;
+  fullScores["manner:emotional_reaction"] = 0.1;
+  fullScores["manner:soft_polite"] = 0.05;
+  fullScores["manner:direct_business"] = 0.05;
+  expect(Object.keys(fullScores)).toHaveLength(56);
+
+  const sample = Array.from({ length: 12 }, (_, i) => ({
+    i,
+    text: `образец ${i}`,
+    participantId: i % 2 === 0 ? "p1" : "p2",
+  }));
+  const transport = makeEchoTransport({ overrideScores: fullScores });
+  const outcome = await runNlpSession({
+    sessionKey: "chat-manner|2026",
+    sample,
+    store: new InMemoryNlpStore(),
+    transport,
+  });
+  expect(outcome.status).toBe("done");
+  if (outcome.status !== "done") return;
+  expect(outcome.discarded).toBe(0);
+  const p1 = outcome.aggregate.persons.p1;
+  expect(p1?.mannerLabel).toBe("Короткими репликами");
+  expect(p1?.focusPercent).toBe(1);
+});
+
 describe("createFallbackNlpStore terminal failure handling", () => {
   const baseRecord: NlpCheckpoint = {
     key: "chat|2026",
@@ -632,14 +721,15 @@ describe("createHttpAiTransport NDJSON stream", () => {
   });
 });
 
-describe("mirror 14-kind pool and seeded 5 local highlights", () => {
-  it("cards have 5 valid seeded highlights and seed varies kinds", () => {
+describe("mirror 14-kind pool and per-person seeded 7 local highlights", () => {
+  it("cards have up to 7 valid per-person seeded highlights and per-person seed varies kinds", () => {
     const { deck } = loadGroup();
     const mirror = deck.segments[8]?.slides[0];
     expect(mirror?.kind).toBe("mirror");
     if (mirror?.kind !== "mirror") return;
     for (const card of mirror.data.cards) {
-      expect(card.highlights?.length).toBe(5);
+      expect(card.highlights?.length).toBeGreaterThanOrEqual(5);
+      expect(card.highlights?.length).toBeLessThanOrEqual(7);
       const codes = new Set((card.highlights ?? []).map((h) => h.code));
       expect(codes.size).toBe(card.highlights?.length);
       for (const h of card.highlights ?? []) {
@@ -657,10 +747,242 @@ describe("mirror 14-kind pool and seeded 5 local highlights", () => {
 
     const seeds = new Set<string>();
     for (let i = 0; i < 20; i += 1) {
-      const kinds = selectMirrorHighlightKinds(`chat-${i}|2026`).slice(0, 5);
-      expect(kinds).toHaveLength(5);
+      const kinds = selectMirrorHighlightKinds(
+        `chat|2026|participant-${i}`,
+      ).slice(0, 7);
+      expect(kinds).toHaveLength(7);
       seeds.add(kinds.join(","));
     }
-    expect(seeds.size).toBeGreaterThan(3);
+    expect(seeds.size).toBeGreaterThan(5);
+
+    const kindSets = new Set(
+      mirror.data.cards.map((c) =>
+        (c.highlights ?? [])
+          .map((h) => h.code)
+          .sort()
+          .join(","),
+      ),
+    );
+    expect(kindSets.size).toBeGreaterThan(1);
+  });
+
+  it("applyNlpToDeck upgrades style, topic, manner and focus inside present slots only", () => {
+    const { deck } = loadGroup();
+    const patched = structuredClone(deck);
+    const ps = patched.segments[8]?.slides[0];
+    expect(ps?.kind).toBe("mirror");
+    if (ps?.kind !== "mirror") return;
+    const firstCard = ps.data.cards[0];
+    expect(firstCard).toBeDefined();
+    if (!firstCard) return;
+    ps.data.cards[0] = {
+      ...firstCard,
+      highlights: [
+        { code: "manner", label: "Манера письма", value: "Сухие цифры" },
+        { code: "focus", label: "Сфокусированность", value: "20%" },
+        { code: "topic", label: "Темы", value: "локальное слово" },
+        { code: "nightRhythm", label: "Ночной ритм", value: "30%" },
+      ],
+    };
+    const items = [
+      {
+        i: 0,
+        participantId: firstCard.participantId,
+        scores: {
+          "manner:short_burst": 0.9,
+          "manner:long_detail": 0.05,
+          "topic:games": 0.8,
+          "topic:work_career": 0.2,
+        },
+      },
+      {
+        i: 1,
+        participantId: firstCard.participantId,
+        scores: {
+          "manner:short_burst": 0.8,
+          "manner:long_detail": 0.1,
+          "topic:games": 0.7,
+          "topic:food": 0.3,
+        },
+      },
+      {
+        i: 2,
+        participantId: firstCard.participantId,
+        scores: {
+          "manner:long_detail": 0.85,
+          "manner:short_burst": 0.1,
+          "topic:travel": 0.9,
+          "topic:games": 0.1,
+        },
+      },
+    ];
+    const agg = aggregateNlpResults(items);
+    const person = agg.persons[firstCard.participantId];
+    expect(person?.mannerLabel).toBe("Короткими репликами");
+    expect(person?.focusPercent).toBeCloseTo(2 / 3, 3);
+
+    const merged = applyNlpToDeck(patched, agg);
+    const ms = merged.segments[8]?.slides[0];
+    if (ms?.kind !== "mirror") return;
+    const highs = ms.data.cards[0]?.highlights ?? [];
+    expect(highs.find((h) => h.code === "manner")?.value).toBe(
+      "Короткими репликами",
+    );
+    expect(highs.find((h) => h.code === "focus")?.value).toBe("67%");
+    expect(highs.find((h) => h.code === "topic")?.value).toBe("Игры");
+    expect(highs.find((h) => h.code === "nightRhythm")?.value).toBe("30%");
+  });
+});
+
+describe("NLP de-identification URL coverage and adaptive sample budget (real-data driven)", () => {
+  const scrubber = makeNlpNameScrubber(["Аня", "Борис"]);
+
+  it("scrubs bare domains across common link TLDs without path while preserving code filenames and decimals", () => {
+    const linksIn = [
+      "смотри example.com и music.yandex.ru и канал t.me/abc",
+      "домен sub.example.app и youtu.be",
+      "зайди на mysite.gg и portfolio.design",
+    ];
+    for (const text of linksIn) {
+      const out = scrubTextForNlp(text, scrubber);
+      expect(out).toContain("[ссылка]");
+      expect(out).not.toContain("example.com");
+      expect(out).not.toContain("yandex.ru");
+      expect(out).not.toContain("youtu.be");
+    }
+    // Code filenames and numeric decimals / abbreviations must NOT be treated as URLs.
+    const keep =
+      "файл index.ts и README.md и main.py и script.sh число 3.14 и т.д.";
+    const keptOut = scrubTextForNlp(keep, scrubber);
+    expect(keptOut).toContain("index.ts");
+    expect(keptOut).toContain("README.md");
+    expect(keptOut).toContain("main.py");
+    expect(keptOut).toContain("script.sh");
+    expect(keptOut).toContain("3.14");
+  });
+
+  it("avoids partial TLD tails and finishes linearly on hyphen-heavy untrusted input (no ReDoS)", () => {
+    const noPartial = scrubTextForNlp(
+      "foo.appx не ссылка, а foo.co.uk и example.com. ссылки",
+      scrubber,
+    );
+    expect(noPartial).toContain("foo.appx");
+    expect(noPartial).not.toContain("[ссылка]x");
+    expect(noPartial).not.toContain(".uk");
+    expect(noPartial).not.toContain("example.com");
+    expect(noPartial).toContain("ссылки");
+
+    const unknownSecondLevel = scrubTextForNlp("foo.co.jp", scrubber);
+    expect(unknownSecondLevel).not.toContain("[ссылка].jp");
+
+    expect(
+      scrubTextForNlp("почта ivan.petrov+tag@sub.example.co.uk", scrubber),
+    ).not.toContain("co.uk");
+
+    const withQuery = scrubTextForNlp(
+      "открой example.com?secret=privatetoken и example.com:8080",
+      scrubber,
+    );
+    expect(withQuery).not.toContain("example.com");
+    expect(withQuery).not.toContain("secret");
+    expect(withQuery).not.toContain("privatetoken");
+    expect(withQuery).not.toContain("8080");
+
+    for (const hostile of [
+      "a-".repeat(20_000),
+      "a@b.".repeat(10_000),
+      "a.comx.".repeat(20_000),
+      "a.com.a".repeat(20_000),
+      `${"a.".repeat(50_000)}appx`,
+    ]) {
+      const startedAt = performance.now();
+      const out = scrubTextForNlp(hostile, scrubber);
+      const elapsedMs = performance.now() - startedAt;
+      expect(elapsedMs).toBeLessThan(500);
+      expect(out.length).toBeLessThanOrEqual(900);
+    }
+  });
+
+  it("skips participants whose windows are all too short or outside target year", () => {
+    const messages: MessageRecord[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      messages.push({
+        id: i + 1,
+        timestampSec: 1_767_225_600 + i * 120,
+        day: "2026-03-10",
+        authorId: "u1",
+        authorName: "Аня",
+        text: `обсуждаем маршрут поездки и билеты номер ${i}`,
+        replyToId: null,
+        mediaType: null,
+      });
+    }
+    for (let i = 0; i < 30; i += 1) {
+      messages.push({
+        id: 100 + i,
+        timestampSec: 1_767_225_600 + i * 30,
+        day: i % 2 === 0 ? "2026-03-11" : "2025-03-11",
+        authorId: i % 2 === 0 ? "shorty" : "oldyear",
+        authorName: i % 2 === 0 ? "Борис" : "Вера",
+        text:
+          i % 2 === 0 ? "ок" : "длинное сообщение из прошлого года про поездку",
+        replyToId: null,
+        mediaType: null,
+      });
+    }
+    const sample = buildNlpSample(messages, {
+      chatId: "synthetic-short-windows",
+      year: 2026,
+      participantIds: ["u1", "shorty", "oldyear", "missing"],
+      scrubber,
+      maxItems: 40,
+    });
+    expect(sample.length).toBeGreaterThan(0);
+    expect(sample.length).toBeLessThanOrEqual(40);
+    for (const item of sample) {
+      expect(item.participantId).toBe("u1");
+      expect(item.text.length).toBeGreaterThan(0);
+      expect(item.text).not.toContain("Аня");
+    }
+  });
+
+  it("uses adaptive budget to fill large DM sample without starving conversational windows", () => {
+    const messages: MessageRecord[] = [];
+    // Synthetic large DM: 2 authors, 3000 text messages each across months, some with emoji.
+    for (let i = 0; i < 6000; i += 1) {
+      const authorId = i % 2 === 0 ? "u1" : "u2";
+      const month = String(1 + (Math.floor(i / 2) % 12)).padStart(2, "0");
+      const dayNum = String(1 + (Math.floor(i / 24) % 28)).padStart(2, "0");
+      messages.push({
+        id: i + 1,
+        timestampSec: 1_767_225_600 + i * 120,
+        day: `2026-${month}-${dayNum}`,
+        authorId,
+        authorName: authorId === "u1" ? "Аня" : "Борис",
+        text: `сообщение номер ${i} обсуждение планов и впечатлений ${i % 7 === 0 ? "😂" : ""}`,
+        replyToId: null,
+        mediaType: null,
+      });
+    }
+    const sample = buildNlpSample(messages, {
+      chatId: "dm-large",
+      year: 2026,
+      participantIds: ["u1", "u2"],
+      topEmoji: [{ e: "😂", c: 300 }],
+      scrubber,
+      maxItems: 900,
+    });
+    expect(sample.length).toBe(900);
+    const nonEmoji = sample.filter((s) => s.emoji === undefined);
+    const emojiItems = sample.filter((s) => s.emoji !== undefined);
+    expect(nonEmoji.length).toBeGreaterThanOrEqual(800);
+    expect(emojiItems.length).toBeLessThanOrEqual(60);
+    const byU1 = nonEmoji.filter((s) => s.participantId === "u1").length;
+    const byU2 = nonEmoji.filter((s) => s.participantId === "u2").length;
+    expect(Math.abs(byU1 - byU2)).toBeLessThanOrEqual(2);
+    for (const s of sample) {
+      expect(s.text).not.toContain("Аня");
+      expect(s.text).not.toContain("Борис");
+    }
   });
 });

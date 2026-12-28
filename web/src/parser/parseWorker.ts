@@ -58,10 +58,19 @@ async function parseFile(request: ParseRequest): Promise<void> {
       summary = parser.end();
     }
     const analysis = buildDeckAnalysis(summary, messages);
-    const names = [
-      ...summary.participants.map((p) => p.name),
-      summary.chat.name,
-    ].filter((n): n is string => typeof n === "string" && n.trim() !== "");
+    // Include every historical author display name seen in messages (not just the
+    // latest name per author) so old nicknames are scrubbed too.
+    const nameSet = new Set<string>();
+    for (const p of summary.participants) {
+      if (p.name && p.name.trim() !== "") nameSet.add(p.name);
+    }
+    for (const m of messages) {
+      if (m.authorName && m.authorName.trim() !== "") nameSet.add(m.authorName);
+    }
+    if (summary.chat.name && summary.chat.name.trim() !== "") {
+      nameSet.add(summary.chat.name);
+    }
+    const names = [...nameSet];
     const topEmoji =
       summary.aggregates.years[String(analysis.year)]?.topEmoji ?? [];
     const nlpSample = buildNlpSample(messages, {
@@ -71,7 +80,6 @@ async function parseFile(request: ParseRequest): Promise<void> {
       topEmoji,
       scrubber: makeNlpNameScrubber(names),
       maxItems: 900,
-      perPersonWindows: 48,
     });
     scope.postMessage({
       type: "result",

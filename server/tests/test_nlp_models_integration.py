@@ -44,6 +44,12 @@ def test_model_heads_json_shape_and_finite_values():
     assert heads["tiltClasses"] == ["work", "study", "friendly", "gaming", "smalltalk"]
     assert len(heads["styleClasses"]) == 8
     assert len(heads["topicClasses"]) == 10
+    assert len(heads["mannerClasses"]) == 5
+    for cls in heads["mannerClasses"]:
+        m_arr = np.asarray(heads["mannerPrototypes"][cls], dtype=np.float32)
+        assert m_arr.ndim == 2 and m_arr.shape[1] == 384 and m_arr.shape[0] >= 20
+        assert np.isfinite(m_arr).all()
+        assert np.all(np.abs(np.linalg.norm(m_arr, axis=1) - 1.0) < 0.01)
     total_tilt = 0
     for cls in heads["tiltClasses"]:
         arr = np.asarray(heads["tiltPrototypes"][cls], dtype=np.float32)
@@ -69,9 +75,26 @@ def test_real_scores_on_russian_phrases(runner: System1Runner):
     tilt_keys = ["tilt:work", "tilt:study", "tilt:friendly", "tilt:gaming", "tilt:smalltalk"]
     assert max(tilt_keys, key=lambda k: scores[1][k]) == "tilt:work"
     assert max(tilt_keys, key=lambda k: scores[2][k]) == "tilt:study"
+    assert len(scores[0]) == 56  # 28 emo + 5 tilt + 8 style + 10 topic + 5 manner
     for row in scores:
         for k, v in row.items():
             assert 0.0 <= v <= 1.0, (k, v)
+        m_sum = sum(v for k, v in row.items() if k.startswith("manner:"))
+        assert abs(m_sum - 1.0) < 1e-3
+
+
+@requires_weights
+def test_real_manner_scores_on_unseen_phrases(runner: System1Runner):
+    texts = [
+        "окей, годится",
+        "пришли мне адрес и код от домофона",
+        "я сегодня прошёл через парк мимо старой оранжереи и заметил, что клёны уже почти полностью пожелтели, хотя воздух ещё достаточно тёплый для конца октября и листья лежат ровным золотистым слоем",
+    ]
+    expected = ["manner:short_burst", "manner:direct_business", "manner:long_detail"]
+    scores = runner.score_batch(texts)
+    for row, exp_key in zip(scores, expected):
+        m_scores = {k: v for k, v in row.items() if k.startswith("manner:")}
+        assert max(m_scores, key=lambda k: m_scores[k]) == exp_key
 
 
 @requires_weights

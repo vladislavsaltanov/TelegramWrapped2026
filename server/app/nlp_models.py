@@ -9,6 +9,7 @@ scores keys returned per text:
 - tilt:<code>        5 softmax shares over top-3 kNN against tilt phrase bank
 - style:<code>       softmax shares over top-2 kNN against style bank (8 styles)
 - topic:<code>       softmax shares over top-2 kNN against topic bank (10 topics)
+- manner:<code>      softmax shares over top-4 kNN against manner bank (5 forms, 56 scores total)
 """
 
 from __future__ import annotations
@@ -145,6 +146,13 @@ class System1Runner:
                 np.asarray(heads["topicPrototypes"][cls], dtype=np.float32)
                 for cls in self.topic_classes
             ]
+            self.manner_classes: list[str] = list(heads["mannerClasses"])
+            self.manner_k = int(heads.get("mannerK", 4))
+            self.manner_temp = float(heads.get("mannerTemperature", 20.0))
+            self.manner_banks = [
+                np.asarray(heads["mannerPrototypes"][cls], dtype=np.float32)
+                for cls in self.manner_classes
+            ]
             self._loaded = True
 
     def _embed(self, texts: list[str]) -> np.ndarray:
@@ -223,6 +231,9 @@ class System1Runner:
             topic_scores = self._knn_scores(
                 emb, self.topic_banks, min(2, self.knn_k), self.proto_temp
             )
+            manner_scores = self._knn_scores(
+                emb, self.manner_banks, self.manner_k, self.manner_temp
+            )
 
             for row in range(len(chunk)):
                 scores: dict[str, float] = {}
@@ -241,6 +252,10 @@ class System1Runner:
                 for j, code in enumerate(self.topic_classes):
                     scores[f"topic:{code}"] = round(
                         float(max(0.0, min(1.0, topic_scores[row, j]))), 5
+                    )
+                for j, code in enumerate(self.manner_classes):
+                    scores[f"manner:{code}"] = round(
+                        float(max(0.0, min(1.0, manner_scores[row, j]))), 5
                     )
                 results.append(scores)
         return results

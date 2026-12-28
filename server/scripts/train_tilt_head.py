@@ -22,6 +22,7 @@ from tokenizers import Padding, Tokenizer, Truncation
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spike_s5_system1 import C7_TRAPS, HELDOUT_TILT, TRAIN_TILT  # noqa: E402
+from manner_bank import HELDOUT_MANNER, MANNER_CLASSES, TRAIN_MANNER  # noqa: E402
 
 SERVER_DIR = Path(__file__).resolve().parents[1]
 ROOT = SERVER_DIR.parent
@@ -375,6 +376,11 @@ def main() -> None:
 
     seen: set[str] = set()
     eval_texts = {t for t, _ in HELDOUT_TILT + C7_TRAPS + EXTRA_HELDOUT_TILT}
+    for held_phrases in HELDOUT_MANNER.values():
+        for hp in held_phrases:
+            if hp in eval_texts:
+                raise SystemExit(f"Heldout overlap across heads: {hp}")
+            eval_texts.add(hp)
     tilt_protos: dict[str, list[list[float]]] = {}
     train_matrix_parts = []
     train_labels = []
@@ -425,6 +431,34 @@ def main() -> None:
             res[key] = [[round(float(x), 4) for x in row] for row in vec]
         return res
 
+    # Manner head (top-4 cosine kNN at temperature 20).
+    manner_protos: dict[str, list[list[float]]] = {}
+    for cls in MANNER_CLASSES:
+        for phrase in TRAIN_MANNER[cls]:
+            if phrase in eval_texts or phrase in seen:
+                raise SystemExit(f"Duplicate or overlapping manner phrase: {phrase}")
+            seen.add(phrase)
+    raw_manner = prototypes(TRAIN_MANNER)
+    for cls in MANNER_CLASSES:
+        manner_protos[cls] = raw_manner[cls]
+    manner_bank_parts = [
+        np.asarray(manner_protos[cls], dtype=np.float32) for cls in MANNER_CLASSES
+    ]
+
+    def manner_knn_probs(q: np.ndarray, k: int = 4, temp: float = 20.0) -> np.ndarray:
+        sims_parts = []
+        for b in manner_bank_parts:
+            s = q @ b.T
+            kk = min(k, b.shape[0])
+            sims_parts.append(np.sort(s, axis=1)[:, -kk:].mean(axis=1))
+        return softmax(np.stack(sims_parts, axis=1) * temp)
+
+    held_m_list = [txt for cls in MANNER_CLASSES for txt in HELDOUT_MANNER[cls]]
+    held_gold = [ci for ci in range(len(MANNER_CLASSES)) for _ in HELDOUT_MANNER[MANNER_CLASSES[ci]]]
+    m_probs = manner_knn_probs(encode(held_m_list))
+    m_ok = sum(1 for i in range(len(held_m_list)) if int(m_probs[i].argmax()) == held_gold[i])
+    print(f"Manner kNN holdout: {m_ok}/{len(held_m_list)} ({m_ok / len(held_m_list) * 100:.1f}%)")
+
     style_protos = prototypes(STYLE_BANK)
     topic_protos = prototypes(TOPIC_BANK)
 
@@ -440,6 +474,10 @@ def main() -> None:
         "stylePrototypes": style_protos,
         "topicClasses": list(TOPIC_BANK.keys()),
         "topicPrototypes": topic_protos,
+        "mannerK": 4,
+        "mannerTemperature": 20.0,
+        "mannerClasses": list(MANNER_CLASSES),
+        "mannerPrototypes": manner_protos,
     }
     OUT_PATH.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {OUT_PATH} ({OUT_PATH.stat().st_size} bytes)")

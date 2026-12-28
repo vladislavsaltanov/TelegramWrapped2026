@@ -3,6 +3,8 @@ import { fnv1a32, mulberry32 } from "../shared/seed.ts";
 import { axisLabel, formatNumber, formatPercent } from "../ui/deck/format.ts";
 import { texts } from "../ui/texts.ts";
 
+export const MIRROR_HIGHLIGHT_COUNT = 7;
+
 export const MIRROR_HIGHLIGHT_POOL: readonly string[] = [
   "superpower",
   "style",
@@ -69,13 +71,17 @@ function localValueForKind(
         value: card.superpower.label,
       };
     case "style":
-      return { code: kind, label: "Стиль общения", value: card.type.label };
+      return {
+        code: kind,
+        label: texts.highlights.styleLabel,
+        value: card.type.label,
+      };
     case "emojiVibe": {
       const top = fp.topEmoji[0];
       if (!top) return null;
       return {
         code: kind,
-        label: "Эмодзи-вайб",
+        label: texts.highlights.emojiVibeLabel,
         value: `${top.e} — ${formatNumber(top.c)} раз`,
         detail:
           fp.emojiPer100 >= 20
@@ -90,7 +96,7 @@ function localValueForKind(
       if (!best) return null;
       return {
         code: kind,
-        label: "Сильнейшая сторона",
+        label: texts.highlights.strongestAxisLabel,
         value: axisLabel(best.code),
         detail: formatPercent(best.value),
       };
@@ -98,13 +104,13 @@ function localValueForKind(
     case "nightRhythm":
       return {
         code: kind,
-        label: "Ночной ритм",
+        label: texts.highlights.nightRhythmLabel,
         value: `${formatPercent(fp.nightShare)} сообщений ночью`,
       };
     case "replySpeed": {
       const v = durationLabel(fp.medianReplySec);
       if (v === null) return null;
-      return { code: kind, label: "Скорость ответа", value: v };
+      return { code: kind, label: texts.highlights.replySpeedLabel, value: v };
     }
     case "manner": {
       const traits: Array<[number, string]> = [
@@ -116,7 +122,7 @@ function localValueForKind(
       const topTrait = traits[0];
       return {
         code: kind,
-        label: "Манера письма",
+        label: texts.highlights.mannerLabel,
         value: `${formatNumber(fp.medianLength)} ${texts.slides.charsShort} в среднем`,
         ...(topTrait
           ? {
@@ -128,13 +134,24 @@ function localValueForKind(
     case "initiative":
       return {
         code: kind,
-        label: "Инициатива",
+        label: texts.highlights.initiativeLabel,
         value: `${formatPercent(fp.initiatedShare)} начатых разговоров`,
       };
-    case "topic":
-      // Filled by server System 1 topic bank; local fallback is unavailable so
-      // seeded selection simply moves to the next local kind (no fake topic).
-      return null;
+    case "topic": {
+      // Honest local topic proxy from favorite words (so the slot exists locally
+      // and can be upgraded by System 1 topicLabel when NLP consent is given).
+      const words = card.favoriteWords ?? [];
+      if (words.length === 0) return null;
+      return {
+        code: kind,
+        label: texts.highlights.topicLabel,
+        value: words
+          .slice(0, 2)
+          .map((w) => w.w)
+          .join(", "),
+        detail: texts.highlights.topicLocalDetail,
+      };
+    }
     case "words": {
       const words = card.favoriteWords ?? [];
       if (words.length === 0) return null;
@@ -152,7 +169,7 @@ function localValueForKind(
       if (!axis) return null;
       return {
         code: kind,
-        label: "Сфокусированность",
+        label: texts.highlights.focusLabel,
         value: formatPercent(axis.value),
       };
     }
@@ -160,7 +177,11 @@ function localValueForKind(
       if (!card.fastestReplyToId) return null;
       const name = ctx.resolveName(card.fastestReplyToId);
       if (!name) return null;
-      return { code: kind, label: "Быстрее всего отвечает", value: name };
+      return {
+        code: kind,
+        label: texts.highlights.fastestReplyLabel,
+        value: name,
+      };
     }
     case "twin": {
       if (!card.twinId) return null;
@@ -183,7 +204,7 @@ function localValueForKind(
   }
 }
 
-/** Seeded ordering of the 14 highlight kinds (same kinds for everyone in a chat). */
+/** Seeded ordering of the 14 highlight kinds for a given seed string. */
 export function selectMirrorHighlightKinds(seedKey: string): string[] {
   const rng = mulberry32(fnv1a32(`${seedKey}|mirror-highlight-kinds`));
   const list = [...MIRROR_HIGHLIGHT_POOL];
@@ -198,22 +219,24 @@ export function selectMirrorHighlightKinds(seedKey: string): string[] {
 }
 
 /**
- * Builds up to 5 MirrorHighlight items in the chat-seeded pool order, keeping
- * only kinds with a non-empty value for this participant (never empty cards).
+ * Builds up to 7 MirrorHighlight items in the per-person seeded pool order
+ * (`${baseSeedKey}|${card.participantId}`), keeping only kinds with a non-empty
+ * local value for this participant (never invents empty/fake highlights).
  */
 export function buildLocalMirrorHighlights(
   card: MirrorCard,
-  seedKey: string,
+  baseSeedKey: string,
   ctx: MirrorHighlightContext,
 ): MirrorHighlight[] {
-  const order = selectMirrorHighlightKinds(seedKey);
+  const personSeed = `${baseSeedKey}|${card.participantId}`;
+  const order = selectMirrorHighlightKinds(personSeed);
   const out: MirrorHighlight[] = [];
   for (const kind of order) {
     const candidate = localValueForKind(kind, card, ctx);
     if (!candidate) continue;
     const clean = cleanHighlight(candidate);
     if (clean) out.push(clean);
-    if (out.length >= 5) break;
+    if (out.length >= MIRROR_HIGHLIGHT_COUNT) break;
   }
   return out;
 }

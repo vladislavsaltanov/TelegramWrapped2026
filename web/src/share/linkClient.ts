@@ -925,7 +925,7 @@ function isMirrorCard(value: unknown): boolean {
   }
   if (
     value.highlights !== undefined &&
-    !isArrayOf(value.highlights, 5, isMirrorHighlight)
+    !isArrayOf(value.highlights, 7, isMirrorHighlight)
   ) {
     return false;
   }

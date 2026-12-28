@@ -60,7 +60,7 @@ export interface NlpRunnerOptions {
 }
 
 const MAX_429_ATTEMPTS = 30;
-const SCORE_KEY_PREFIXES = ["emo:", "tilt:", "style:", "topic:"];
+const SCORE_KEY_PREFIXES = ["emo:", "tilt:", "style:", "topic:", "manner:"];
 
 function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {

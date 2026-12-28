@@ -161,18 +161,31 @@ describe("new optional rubric fields in links and privacy", () => {
     for (const name of NAMES) expect(raw).not.toContain(name);
     expect(validateLinkPayload(payload)).not.toBeNull();
 
-    // Client validator rejects malformed optional shapes (empty month top / >5 highlights)
+    // Client validator rejects malformed optional shapes (empty month top / >7 highlights)
     const broken = JSON.parse(
       JSON.stringify(buildLinkPayload(makeDeck(), makeDeck().privacy)),
     );
     broken.slides[0].data.monthlyTop[0].words = [{ w: "а", c: 1 }];
     expect(validateLinkPayload(broken)).toBeNull();
 
+    const seven = JSON.parse(
+      JSON.stringify(buildLinkPayload(makeDeck(), makeDeck().privacy)),
+    );
+    seven.slides[1].data.cards[0].highlights = Array.from(
+      { length: 7 },
+      (_, i) => ({
+        code: `h${i}`,
+        label: "L",
+        value: "V",
+      }),
+    );
+    expect(validateLinkPayload(seven)).not.toBeNull();
+
     const tooMany = JSON.parse(
       JSON.stringify(buildLinkPayload(makeDeck(), makeDeck().privacy)),
     );
     tooMany.slides[1].data.cards[0].highlights = Array.from(
-      { length: 6 },
+      { length: 8 },
       (_, i) => ({
         code: `h${i}`,
         label: "L",

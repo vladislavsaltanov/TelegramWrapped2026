@@ -10,6 +10,7 @@ import type {
   YoyData,
 } from "@tgwrapped/contracts";
 import { createNameScrubber, type NameScrubber } from "../share/scrub.ts";
+import { MIRROR_HIGHLIGHT_COUNT } from "./mirrorHighlights.ts";
 
 function scrubOptionalWord(
   scrubber: NameScrubber,
@@ -83,18 +84,20 @@ export function scrubMirrorCard(
     ...(card.highlights === undefined
       ? {}
       : {
-          highlights: card.highlights.slice(0, 5).map((item) => {
-            const detail =
-              item.detail !== undefined
-                ? scrubber.scrub(item.detail, "").slice(0, 200)
-                : "";
-            return {
-              code: item.code.slice(0, 64),
-              label: scrubber.scrub(item.label, "Факт").slice(0, 100),
-              value: scrubber.scrub(item.value, "—").slice(0, 200),
-              ...(detail.length > 0 ? { detail } : {}),
-            };
-          }),
+          highlights: card.highlights
+            .slice(0, MIRROR_HIGHLIGHT_COUNT)
+            .map((item) => {
+              const detail =
+                item.detail !== undefined
+                  ? scrubber.scrub(item.detail, "").slice(0, 200)
+                  : "";
+              return {
+                code: item.code.slice(0, 64),
+                label: scrubber.scrub(item.label, "Факт").slice(0, 100),
+                value: scrubber.scrub(item.value, "—").slice(0, 200),
+                ...(detail.length > 0 ? { detail } : {}),
+              };
+            }),
         }),
   };
 }

@@ -5,6 +5,7 @@ import type {
   TiltCode,
   TiltSummary,
 } from "@tgwrapped/contracts";
+import { texts } from "../ui/texts.ts";
 
 export interface NlpScoredItem {
   i: number;
@@ -19,6 +20,10 @@ export interface NlpPersonAggregate {
   styleLabel?: string;
   styleDetail?: string;
   topicLabel?: string;
+  mannerLabel?: string;
+  mannerDetail?: string;
+  focusPercent?: number;
+  focusDetail?: string;
   emojiVibe?: MirrorHighlight;
 }
 
@@ -76,6 +81,8 @@ const TILT_RU: Record<TiltCode, string> = {
   smalltalk: "Повседневная болтовня",
 };
 
+const MANNER_CODES: readonly string[] = Object.keys(texts.nlpMannerLabels);
+
 const STYLE_RU: Record<string, string> = {
   warm_supporter: "Тёплая поддержка",
   witty_joker: "Шутки и ирония",
@@ -99,6 +106,8 @@ const TOPIC_RU: Record<string, string> = {
   health_sport: "Спорт и здоровье",
   money_shopping: "Покупки и деньги",
 };
+
+const TOPIC_CODES: readonly string[] = Object.keys(TOPIC_RU);
 
 function round(value: number, digits: number): number {
   const factor = 10 ** digits;
@@ -223,6 +232,54 @@ export function aggregateNlpResults(
       personAgg.topicLabel = topicLabel;
     }
 
+    // Manner of writing (form of speech) from MiniLM manner:* kNN head.
+    const mannerMeans = meanScores(windowItems, "manner:", MANNER_CODES);
+    const hasMannerScores = windowItems.some((it) =>
+      MANNER_CODES.some((c) => typeof it.scores[`manner:${c}`] === "number"),
+    );
+    const topManner = topKeys(mannerMeans, 1)[0];
+    const mannerLabelMap: Readonly<Record<string, string>> =
+      texts.nlpMannerLabels;
+    const mannerLabel = topManner ? mannerLabelMap[topManner.key] : undefined;
+    if (hasMannerScores && topManner && mannerLabel) {
+      personAgg.mannerLabel = mannerLabel;
+      personAgg.mannerDetail = texts.highlights.mannerNlpDetail(
+        windowItems.length,
+      );
+    }
+
+    // Semantic topic focus: share of conversational windows where the person's
+    // modal topic (top-1 MiniLM topic) is the window's top-1 topic.
+    const topicWindowItems = windowItems.filter((it) =>
+      TOPIC_CODES.some((c) => typeof it.scores[`topic:${c}`] === "number"),
+    );
+    if (topicWindowItems.length > 0) {
+      const perWindowTop: string[] = [];
+      for (const it of topicWindowItems) {
+        let bestKey = TOPIC_CODES[0] ?? "";
+        let bestVal = Number.NEGATIVE_INFINITY;
+        for (const code of TOPIC_CODES) {
+          const v = it.scores[`topic:${code}`];
+          const val = typeof v === "number" && Number.isFinite(v) ? v : 0;
+          if (val > bestVal || (val === bestVal && code < bestKey)) {
+            bestVal = val;
+            bestKey = code;
+          }
+        }
+        perWindowTop.push(bestKey);
+      }
+      const freq = new Map<string, number>();
+      for (const key of perWindowTop) freq.set(key, (freq.get(key) ?? 0) + 1);
+      let modalCount = 0;
+      for (const count of freq.values())
+        modalCount = Math.max(modalCount, count);
+      personAgg.focusPercent = Math.max(
+        0,
+        Math.min(1, modalCount / topicWindowItems.length),
+      );
+      personAgg.focusDetail = texts.highlights.focusNlpDetail;
+    }
+
     // Emoji vibe from this person's own emoji-context windows.
     const byEmoji = new Map<string, NlpScoredItem[]>();
     for (const item of allOfPerson) {
@@ -265,7 +322,7 @@ export function aggregateNlpResults(
   };
 }
 
-/** Pure immutable merge of NLP aggregates into a Deck (keeps seeded 5 highlight slots). */
+/** Pure immutable merge of NLP aggregates into a Deck (keeps seeded highlight slots). */
 export function applyNlpToDeck(deck: Deck, agg: NlpAggregate): Deck {
   const segments = deck.segments.map((segment) => ({
     ...segment,
@@ -299,7 +356,25 @@ export function applyNlpToDeck(deck: Deck, agg: NlpAggregate): Deck {
                   return {
                     ...h,
                     value: person.topicLabel.slice(0, 200),
-                    detail: "Тематическая модель System 1".slice(0, 200),
+                    detail: texts.highlights.topicNlpDetail.slice(0, 200),
+                  };
+                }
+                if (h.code === "manner" && person.mannerLabel) {
+                  return {
+                    ...h,
+                    value: person.mannerLabel.slice(0, 200),
+                    detail: (
+                      person.mannerDetail ?? texts.highlights.mannerLabel
+                    ).slice(0, 200),
+                  };
+                }
+                if (h.code === "focus" && person.focusPercent !== undefined) {
+                  return {
+                    ...h,
+                    value: `${Math.round(person.focusPercent * 100)}%`,
+                    detail: (
+                      person.focusDetail ?? texts.highlights.focusLabel
+                    ).slice(0, 200),
                   };
                 }
                 if (h.code === "emojiVibe" && person.emojiVibe) {

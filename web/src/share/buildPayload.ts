@@ -22,6 +22,7 @@ import type {
 } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import { safeRecordLabels } from "../categories/people/labels.ts";
+import { MIRROR_HIGHLIGHT_COUNT } from "../deck/mirrorHighlights.ts";
 import { deckMusicSeed } from "../shared/seed.ts";
 import { createNameScrubber, type NameScrubber } from "./scrub.ts";
 
@@ -172,7 +173,7 @@ function scrubHighlights(
   scrubber: NameScrubber | null,
 ): MirrorCard["highlights"] {
   if (highlights === undefined) return undefined;
-  return highlights.slice(0, 5).map((item) => {
+  return highlights.slice(0, MIRROR_HIGHLIGHT_COUNT).map((item) => {
     const detail =
       item.detail !== undefined
         ? truncate(

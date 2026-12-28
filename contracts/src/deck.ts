@@ -225,7 +225,7 @@ export interface MirrorCard {
   twinId: string | null;
   /** Optional L4 server tone, "по выборке из N". */
   emotions?: EmotionsData;
-  /** Up to 5 seeded highlight kinds shown for this participant. */
+  /** Up to 7 seeded highlight kinds chosen by chat+year+participantId seed. */
   highlights?: MirrorHighlight[];
 }
 

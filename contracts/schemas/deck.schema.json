@@ -1178,7 +1178,7 @@
         },
         "highlights": {
           "type": "array",
-          "maxItems": 5,
+          "maxItems": 7,
           "items": {
             "type": "object",
             "additionalProperties": false,

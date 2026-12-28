@@ -81,7 +81,7 @@ describe("contracts", () => {
     const wordsProps = deckSchema.$defs.wordsData.properties;
     expect(wordsProps.monthlyTop.maxItems).toBe(12);
     expect(wordsProps.monthlyTop.items.properties.words.minItems).toBe(3);
-    expect(deckSchema.$defs.mirrorCard.properties.highlights.maxItems).toBe(5);
+    expect(deckSchema.$defs.mirrorCard.properties.highlights.maxItems).toBe(7);
     expect(deckSchema.$defs.mirrorCard.required.includes("highlights")).toBe(
       false,
     );

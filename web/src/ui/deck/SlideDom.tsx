@@ -15,6 +15,7 @@ import type {
   WordsData,
 } from "@tgwrapped/contracts";
 import type { ComponentChildren } from "preact";
+import { MIRROR_HIGHLIGHT_COUNT } from "../../deck/mirrorHighlights.ts";
 import { texts } from "../texts.ts";
 import {
   axisLabel,
@@ -314,7 +315,7 @@ function MirrorCardFull({ card, deck }: { card: MirrorCard; deck: Deck }) {
         <section class="mirror-highlights">
           <h4>{texts.slides.highlightsTitle}</h4>
           <ul class="plain-list">
-            {card.highlights.slice(0, 5).map((h) => (
+            {card.highlights.slice(0, MIRROR_HIGHLIGHT_COUNT).map((h) => (
               <li key={h.code} data-highlight-code={h.code}>
                 <strong>{h.label}:</strong> {h.value}
                 {h.detail ? ` — ${h.detail}` : ""}

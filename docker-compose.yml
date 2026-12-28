@@ -10,6 +10,10 @@ services:
     environment:
       FLAGS_PATH: /app/flags.json
       LINKS_DB_PATH: /data/links.sqlite3
+      # Global FIFO NLP queue admission thresholds (head job starts only below both).
+      AI_CPU_LOAD_MAX: ${AI_CPU_LOAD_MAX:-85}
+      AI_RAM_LOAD_MAX: ${AI_RAM_LOAD_MAX:-85}
+      AI_QUEUE_MAX: ${AI_QUEUE_MAX:-20}
       # Only the Caddy container (static IP below) may set the client IP.
       TRUSTED_PROXIES: 172.28.0.2/32
     volumes:

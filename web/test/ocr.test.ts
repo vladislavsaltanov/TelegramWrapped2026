@@ -394,3 +394,235 @@ describe("TSV two-line track screenshot parser (synthetic fixtures)", () => {
     expect(titles).toContain("Open Path");
   });
 });
+
+function makeTableWordTsv(
+  items: Array<{ left: number; top: number; text: string; conf?: number }>,
+): string {
+  const header =
+    "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext";
+  const lines = [header, "1\t1\t0\t0\t0\t0\t0\t0\t740\t520\t-1\t"];
+  let prevTop = -999;
+  let lineId = 0;
+  let wordNum = 0;
+  let blockId = 0;
+  for (const item of items) {
+    if (Math.abs(item.top - prevTop) > 6) {
+      lineId += 1;
+      wordNum = 0;
+      blockId += 1;
+    }
+    wordNum += 1;
+    prevTop = item.top;
+    const width = Math.max(10, item.text.length * 9);
+    lines.push(
+      [
+        "5",
+        "1",
+        String(blockId),
+        "1",
+        String(lineId),
+        String(wordNum),
+        String(item.left),
+        String(item.top),
+        String(width),
+        "14",
+        String(item.conf ?? 95),
+        item.text,
+      ].join("\t"),
+    );
+  }
+  return lines.join("\n");
+}
+
+function pushWordsAtLeft(
+  out: Array<{ left: number; top: number; text: string }>,
+  startLeft: number,
+  top: number,
+  text: string,
+): void {
+  let x = startLeft;
+  for (const w of text.split(/\s+/u).filter(Boolean)) {
+    out.push({ left: x, top, text: w });
+    x += w.length * 9 + 5;
+  }
+}
+
+describe("3-column table OCR layout and strict Deezer match scoring", () => {
+  it("pairs title/artist columns on number lattice, skips album/date/covers, cleans badges and ellipses", () => {
+    const specs = [
+      { title: "Neon Horizon", artist: "Quartz Band", badge: false },
+      { title: "Paper Comet", artist: "Volt Crew, Guest Name...", badge: true },
+      { title: "Silent Harbor...", artist: "Delta Voice...", badge: false },
+      { title: "Glass Atlas", artist: "North Echo", badge: false },
+      { title: "Velvet Signal", artist: "Silver Line", badge: false },
+    ];
+    const items: Array<{ left: number; top: number; text: string }> = [];
+    for (let k = 0; k < specs.length; k += 1) {
+      const s = 40 + k * 56;
+      // Omit numbers of rows k=0 and k=2 (simulating missed single-digit numbers).
+      if (k !== 0 && k !== 2) {
+        items.push({ left: 16, top: s, text: String(41 + k) });
+      }
+      const spec = specs[k];
+      if (!spec) continue;
+      pushWordsAtLeft(items, 110, s - 12, spec.title);
+      if (spec.badge) items.push({ left: 110, top: s + 14, text: "E" });
+      pushWordsAtLeft(
+        items,
+        spec.badge ? 132 : 110,
+        s + 14,
+        spec.badge ? spec.artist : spec.artist,
+      );
+      // Cover text, album column and date column distractors.
+      items.push({ left: 53, top: s + 8, text: "coverart" });
+      pushWordsAtLeft(items, 370, s - 10, "Collector Album");
+      items.push({ left: 590, top: s, text: "Jun" });
+      items.push({ left: 625, top: s, text: "23," });
+      items.push({ left: 660, top: s, text: "2025" });
+    }
+    const tsv = makeTableWordTsv(items);
+    const cands = parseOcrPagesToCandidates([
+      { text: "", tsv, width: 740, height: 340 },
+    ]);
+    expect(cands.map((c) => c.title)).toEqual([
+      "Neon Horizon",
+      "Paper Comet",
+      "Silent Harbor",
+      "Glass Atlas",
+      "Velvet Signal",
+    ]);
+    // Ellipsized multi-artist list drops the cut last item; plain ellipsis only strips dots.
+    expect(cands.map((c) => c.artist)).toEqual([
+      "Quartz Band",
+      "Volt Crew",
+      "Delta Voice",
+      "North Echo",
+      "Silver Line",
+    ]);
+    expect(cands[1]?.query).toBe("Paper Comet Volt Crew");
+    for (const c of cands) {
+      expect(c.query).not.toContain("2025");
+      expect(c.query).not.toContain("Collector");
+      expect(c.confidence).toBe("high");
+    }
+  });
+
+  it("uses line lattice when fewer than 3 numbers are recognized and ignores top-cut orphan artist", () => {
+    const rows = [
+      { title: "Amber Field", artist: "First Band" },
+      { title: "Mist River", artist: "Second Band" },
+      { title: "Cobalt Pine", artist: "Third Band" },
+      { title: "Lunar Gate", artist: "Fourth Band" },
+      { title: "Echo Ridge", artist: "Fifth Band" },
+    ];
+    const items: Array<{ left: number; top: number; text: string }> = [];
+    // Orphan artist from a row whose title is above the crop.
+    pushWordsAtLeft(items, 120, 6, "Orphan Artist");
+    for (let k = 0; k < rows.length; k += 1) {
+      const s = 40 + k * 56;
+      // Only 2 numbers survive OCR (k=1 and k=2).
+      if (k === 1 || k === 2)
+        items.push({ left: 16, top: s, text: String(301 + k) });
+      const r = rows[k];
+      if (!r) continue;
+      pushWordsAtLeft(items, 120, s - 12, r.title);
+      pushWordsAtLeft(items, 120, s + 14, r.artist);
+      pushWordsAtLeft(items, 375, s - 10, "AlbumName");
+    }
+    const tsv = makeTableWordTsv(items);
+    const cands = parseOcrPagesToCandidates([
+      { text: "", tsv, width: 740, height: 330 },
+    ]);
+    expect(cands.map((c) => c.title)).toEqual(rows.map((r) => r.title));
+    expect(cands.map((c) => c.artist)).toEqual(rows.map((r) => r.artist));
+  });
+
+  it("deduplicates overlapping table screenshots without merging distinct tracks by the same artist", () => {
+    const rows = [
+      { title: "First Beacon", artist: "Same Band" },
+      { title: "Second Beacon", artist: "Same Band" },
+      { title: "Third Beacon", artist: "Same Band" },
+      { title: "Fourth Beacon", artist: "Same Band" },
+    ];
+    const renderPage = (slice: typeof rows, startIndex: number) => {
+      const items: Array<{ left: number; top: number; text: string }> = [];
+      slice.forEach((r, k) => {
+        const s = 40 + k * 56;
+        items.push({ left: 14, top: s, text: String(50 + startIndex + k) });
+        pushWordsAtLeft(items, 120, s - 12, r.title);
+        pushWordsAtLeft(items, 120, s + 14, r.artist);
+        pushWordsAtLeft(items, 370, s - 10, "Album X");
+      });
+      return {
+        text: "",
+        tsv: makeTableWordTsv(items),
+        width: 740,
+        height: 260,
+      };
+    };
+    const cands = parseOcrPagesToCandidates([
+      renderPage(rows.slice(0, 3), 0),
+      renderPage(rows.slice(1), 1),
+    ]);
+    expect(cands).toHaveLength(4);
+    expect(cands.map((c) => c.title)).toEqual(rows.map((r) => r.title));
+  });
+
+  it("scores title and artist separately, rejects wrong-artist hits and finds fuzzy artist at pos 5", async () => {
+    const mk = (id: string, title: string, artist: string) => ({
+      id,
+      title,
+      artist,
+      preview: "https://cdn.example/p.mp3",
+    });
+    // 1) Exact title at pos 0 but wrong artist, right track at pos 3 -> picks right artist track.
+    const s1 = await searchOcrCandidates(
+      [
+        {
+          id: "c1",
+          query: "Silver Comet Kite Band",
+          title: "Silver Comet",
+          artist: "Kite Band",
+        },
+      ],
+      async () => ({
+        items: [
+          mk("1", "Silver Comet", "Famous Pop Star"),
+          mk("2", "Other Song", "Kite Band"),
+          mk("3", "Silver", "Famous Pop Star"),
+          mk("4", "Silver Comet", "Kite Band"),
+        ],
+      }),
+    );
+    expect(s1.matches[0]?.track?.id).toBe("4");
+
+    // 2) Slight artist OCR error (BRE vs BR8): right track at pos 5 beats title-mismatched artist at pos 0.
+    const s2 = await searchOcrCandidates(
+      [{ id: "c2", query: "LYON BRE", title: "LYON", artist: "BRE" }],
+      async () => ({
+        items: [
+          mk("10", "Be The One", "Lyon"),
+          mk("11", "Lyon Presqu", "Someone"),
+          mk("15", "LYON", "BR8"),
+        ],
+      }),
+    );
+    expect(s2.matches[0]?.track?.id).toBe("15");
+
+    // 3) No result matches artist -> honest null instead of wrong-artist track.
+    const s3 = await searchOcrCandidates(
+      [
+        {
+          id: "c3",
+          query: "Civil Signal ЗТЕЕТН",
+          title: "Civil Signal",
+          artist: "ЗТЕЕТН",
+        },
+      ],
+      async () => ({
+        items: [mk("20", "Civil Signal", "Popular Rock Band")],
+      }),
+    );
+    expect(s3.matches[0]?.track).toBeNull();
+  });
+});

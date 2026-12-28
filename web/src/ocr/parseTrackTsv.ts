@@ -7,6 +7,7 @@ import {
   type OcrTrackCandidate,
   parseTrackLine,
 } from "./parseTrackLines.ts";
+import { tryExtractTableTrackCandidates } from "./parseTrackTableTsv.ts";
 
 export interface OcrPageResult {
   text: string;
@@ -233,6 +234,9 @@ export function extractTrackCandidatesFromTsv(
   tsv: string,
   options: TsvPageOptions = {},
 ): OcrTrackCandidate[] {
+  const tableCandidates = tryExtractTableTrackCandidates(tsv, options);
+  if (tableCandidates !== null) return tableCandidates;
+
   const textLines = parseTsvVisualLines(tsv, options);
   if (textLines.length === 0) return [];
 

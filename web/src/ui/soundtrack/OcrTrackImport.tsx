@@ -22,6 +22,8 @@ interface CandidateRow {
   id: string;
   query: string;
   checked: boolean;
+  title?: string | undefined;
+  artist?: string | undefined;
 }
 
 type Phase = "idle" | "recognizing" | "verify" | "searching" | "results";
@@ -101,6 +103,8 @@ export function OcrTrackImport(props: OcrTrackImportProps) {
           id: c.id,
           query: c.query,
           checked: c.confidence === "high",
+          title: c.title,
+          artist: c.artist,
         })),
       );
       setMatches([]);
@@ -129,7 +133,12 @@ export function OcrTrackImport(props: OcrTrackImportProps) {
   const runSearch = async () => {
     const checked = rows
       .filter((r) => r.checked && r.query.trim().length > 0)
-      .map((r) => ({ id: r.id, query: r.query }));
+      .map((r) => ({
+        id: r.id,
+        query: r.query,
+        ...(r.title !== undefined ? { title: r.title } : {}),
+        ...(r.artist !== undefined ? { artist: r.artist } : {}),
+      }));
     if (checked.length === 0) return;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -277,7 +286,14 @@ export function OcrTrackImport(props: OcrTrackImportProps) {
                       ).value.slice(0, 100);
                       setRows((prev) =>
                         prev.map((r) =>
-                          r.id === row.id ? { ...r, query: value } : r,
+                          r.id === row.id
+                            ? {
+                                ...r,
+                                query: value,
+                                title: undefined,
+                                artist: undefined,
+                              }
+                            : r,
                         ),
                       );
                     }}

@@ -103,29 +103,52 @@ test("OCR imports tracks locally with verification step, zero image uploads and 
       }),
     }),
   );
+  const catalog = [
+    "Aurora — Северный свет",
+    "Borealis — Лунный след",
+    "Cascade — Тихий дождь",
+    "Delta — Утренняя трасса",
+    "Echo — Ветер и соль",
+    "Frost — Стеклянный звук",
+    "Glacier — Белый шум",
+    "Harbor — Дальний маяк",
+    "Ion — Орбитальный ритм",
+    "Juno — Медленный полёт",
+  ].map((line) => {
+    const [artist = "", title = ""] = line.split(" — ");
+    return { title, artist };
+  });
   await page.route("**/api/search**", (route) => {
     const url = new URL(route.request().url());
     searchCalls.push({
       url: route.request().url(),
       method: route.request().method(),
     });
-    const q = url.searchParams.get("q") ?? "";
+    const q = (url.searchParams.get("q") ?? "").toLowerCase();
+    const matched =
+      catalog.find(
+        (t) =>
+          q.includes(t.title.toLowerCase().slice(0, 5)) ||
+          q.includes(t.artist.toLowerCase().slice(0, 4)),
+      ) ?? catalog[0];
     let hash = 0;
-    for (let i = 0; i < q.length; i += 1) {
-      hash = (hash * 31 + q.charCodeAt(i)) % 899999999;
+    for (let i = 0; i < (matched?.title.length ?? 1); i += 1) {
+      hash = (hash * 31 + (matched?.title.charCodeAt(i) ?? 1)) % 899999999;
     }
     const numericId = String(1000 + hash);
     return route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
-        items: [
-          {
-            id: numericId,
-            title: `Найдено: ${q.slice(0, 60)}`,
-            artist: "Синтетический исполнитель",
-            preview: "https://example.invalid/preview.mp3",
-          },
-        ],
+        items: matched
+          ? [
+              {
+                id: numericId,
+                title: matched.title,
+                artist: matched.artist,
+                preview: "https://example.invalid/preview.mp3",
+              },
+            ]
+          : [],
       }),
     });
   });
@@ -243,6 +266,13 @@ test("OCR imports tracks locally with verification step, zero image uploads and 
   expect(nonGetRequests).toEqual([]);
   expect(externalAttempts).toEqual([]);
 
+  // Deezer results must contain actual matched tracks (not empty fallback).
+  await expect
+    .poll(() => page.locator(".ocr-found-list li").count(), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(0);
+
   // Add all found tracks — never exceeds 10 selected tracks.
   await page.locator(".ocr-add-all-button").click();
   const counter = page.locator(".soundtrack-selected-count");
@@ -314,22 +344,30 @@ test("OCR pairs numbered two-line rows and deduplicates overlap across screensho
     }),
   );
   await page.route("**/api/search**", (route) => {
-    const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+    const q = (
+      new URL(route.request().url()).searchParams.get("q") ?? ""
+    ).toLowerCase();
     searchCalls.push(q);
+    const matched = tracks.find((t) =>
+      q.includes((t.title.split(" ")[0] ?? "").toLowerCase()),
+    );
     let h = 0;
-    for (let i = 0; i < q.length; i += 1)
-      h = (h * 31 + q.charCodeAt(i)) % 899999999;
+    const key = matched?.title ?? "none";
+    for (let i = 0; i < key.length; i += 1)
+      h = (h * 31 + key.charCodeAt(i)) % 899999999;
     return route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
-        items: [
-          {
-            id: String(1000 + h),
-            title: `Match ${q.slice(0, 40)}`,
-            artist: "Synthetic Artist",
-            preview: "https://example.invalid/p.mp3",
-          },
-        ],
+        items: matched
+          ? [
+              {
+                id: String(1000 + h),
+                title: matched.title,
+                artist: matched.artist,
+                preview: "https://example.invalid/p.mp3",
+              },
+            ]
+          : [],
       }),
     });
   });
@@ -424,6 +462,194 @@ test("OCR pairs numbered two-line rows and deduplicates overlap across screensho
     timeout: 45_000,
   });
   expect(searchCalls.length).toBeGreaterThan(0);
+  await expect
+    .poll(() => page.locator(".ocr-found-list li").count(), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(0);
+  expect(nonGetCount.n).toBe(0);
+  expect(externalAttempts).toEqual([]);
+});
+
+test("OCR parses 3-column playlist table (numbers, album, date, selected row) and dedups overlap", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const searchCalls: Array<{ q: string; method: string }> = [];
+  const externalAttempts: string[] = [];
+  const nonGetCount = { n: 0 };
+
+  const tracks = [
+    {
+      title: "Marble Avenue",
+      artist: "Quartz Choir",
+      album: "Archive Volume One",
+    },
+    {
+      title: "Indigo Signal",
+      artist: "Nebula Works",
+      album: "Second Pressing",
+    },
+    {
+      title: "Satin Horizon",
+      artist: "Tundra Sound",
+      album: "Northern Tracks",
+    },
+    { title: "Velvet Circuit", artist: "Cobalt Lab", album: "Circuit Notes" },
+    { title: "Paper Lantern", artist: "Ember Group", album: "Festival Cut" },
+    { title: "Cinder Harbor", artist: "Frost Ensemble", album: "Cold Water" },
+    { title: "Amber Tunnel", artist: "Echo Makers", album: "Tunnel Vision" },
+    { title: "Silver Meadow", artist: "North Field", album: "Meadow Songs" },
+    { title: "Copper Valley", artist: "Solar Union", album: "Valley Light" },
+    { title: "Crimson Bridge", artist: "Harbor Band", album: "Crossings" },
+  ];
+
+  await page.route("**/*", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
+      externalAttempts.push(req.url());
+      await route.abort();
+      return;
+    }
+    if (req.method() !== "GET") nonGetCount.n += 1;
+    await route.continue();
+  });
+  await page.route("**/api/config", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        soundtrack: true,
+        serverNlp: false,
+        links: false,
+      }),
+    }),
+  );
+  await page.route("**/api/search**", (route) => {
+    const q = (
+      new URL(route.request().url()).searchParams.get("q") ?? ""
+    ).toLowerCase();
+    searchCalls.push({ q, method: route.request().method() });
+    const matched = tracks.find((t) =>
+      q.includes((t.title.split(" ")[0] ?? "").toLowerCase()),
+    );
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: matched
+          ? [
+              {
+                id: String(5000 + tracks.indexOf(matched)),
+                title: matched.title,
+                artist: matched.artist,
+                preview: "https://example.invalid/p.mp3",
+              },
+            ]
+          : [],
+      }),
+    });
+  });
+
+  const helper = await page.context().newPage();
+  const shots: Buffer[] = [];
+  try {
+    await helper.setViewportSize({ width: 1160, height: 700 });
+    // Two overlapping windows: indices 0..6 and 4..9 (overlap 4,5,6).
+    for (const slice of [tracks.slice(0, 7), tracks.slice(4)]) {
+      const rowsHtml = slice
+        .map((t) => {
+          const globalIndex = tracks.indexOf(t);
+          const selected = globalIndex === 4;
+          // Omit some standalone numbers (0, 3, and selected row with play icon).
+          const omitNum = globalIndex === 0 || globalIndex === 3 || selected;
+          const numHtml = omitNum
+            ? selected
+              ? '<div style="position:absolute;left:26px;top:22px;font-size:24px;color:#222;">▶</div>'
+              : ""
+            : `<div style="position:absolute;left:14px;top:20px;width:32px;text-align:right;font-size:22px;color:#333;">${31 + globalIndex}</div>`;
+          const badge = globalIndex === 1 || globalIndex === 5 ? "E " : "";
+          const artistText =
+            globalIndex === 6
+              ? `${t.artist}, Guest Duo...`
+              : `${badge}${t.artist}`;
+          return `<div style="position:relative;height:64px;border-bottom:1px solid #e8e8e8;background:${selected ? "#e4e4e4" : "#ffffff"};">
+            ${numHtml}
+            <div style="position:absolute;left:62px;top:10px;width:44px;height:44px;background:#c8c8c8;"></div>
+            <div style="position:absolute;left:126px;top:7px;font-size:25px;font-weight:700;color:#111;">${t.title}</div>
+            <div style="position:absolute;left:126px;top:38px;font-size:20px;color:#222;">${artistText}</div>
+            <div style="position:absolute;left:540px;top:12px;font-size:20px;color:#333;">${t.album}</div>
+            <div style="position:absolute;left:820px;top:12px;font-size:19px;color:#333;">Jun 23, 2025</div>
+          </div>`;
+        })
+        .join("");
+      await helper.setContent(
+        `<html><body style="margin:0;background:#ffffff;color:#000000;font-family:Arial,sans-serif;width:1140px;padding:10px 0;">${rowsHtml}</body></html>`,
+      );
+      shots.push(await helper.screenshot({ type: "png", fullPage: true }));
+    }
+  } finally {
+    await helper.close();
+  }
+
+  await page.goto("/");
+  await page
+    .locator('input[type="file"]:not(.ocr-file-input)')
+    .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
+  await expect(
+    page.getByRole("heading", { name: "Проверьте данные перед сборкой" }),
+  ).toBeVisible({ timeout: 20_000 });
+  await page.selectOption("#verify-me", { index: 1 });
+
+  await page.locator(".ocr-file-input").setInputFiles([
+    { name: "table-1.png", mimeType: "image/png", buffer: shots[0] as Buffer },
+    { name: "table-2.png", mimeType: "image/png", buffer: shots[1] as Buffer },
+  ]);
+  await page
+    .getByRole("button", { name: "Распознать текст на устройстве" })
+    .click();
+
+  await expect(
+    page.getByRole("heading", { name: "Проверьте распознанные треки" }),
+  ).toBeVisible({ timeout: 90_000 });
+
+  expect(searchCalls).toEqual([]);
+  expect(nonGetCount.n).toBe(0);
+  expect(externalAttempts).toEqual([]);
+
+  const values = await page
+    .locator(".ocr-query-input")
+    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value));
+  expect(values.length).toBeGreaterThanOrEqual(9);
+  expect(values.length).toBeLessThanOrEqual(11);
+  const norm = values.map((v) => v.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  expect(new Set(norm).size).toBe(values.length);
+
+  // Album and date columns must not leak into track queries.
+  for (const v of values) {
+    expect(v).not.toContain("2025");
+    expect(v.toLowerCase()).not.toContain("archive");
+    expect(v.toLowerCase()).not.toContain("volume");
+  }
+  const joined = values.join("\n").toLowerCase();
+  // Selected row (number replaced by play icon) must be present.
+  expect(joined).toContain("paper");
+  expect(joined).toContain("lantern");
+  const titleHits = tracks.filter((t) =>
+    joined.includes((t.title.split(" ")[0] ?? "").toLowerCase()),
+  ).length;
+  expect(titleHits).toBeGreaterThanOrEqual(8);
+
+  await page.getByRole("button", { name: "Найти выбранные в Deezer" }).click();
+  await expect(page.locator(".ocr-results-panel")).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect
+    .poll(() => page.locator(".ocr-found-list li").count(), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(0);
+  for (const call of searchCalls) expect(call.method).toBe("GET");
+  expect(searchCalls.length).toBeLessThanOrEqual(20);
   expect(nonGetCount.n).toBe(0);
   expect(externalAttempts).toEqual([]);
 });

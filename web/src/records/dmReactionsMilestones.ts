@@ -207,6 +207,8 @@ export function buildDmReactionsMilestonesRecords(
         group: GROUP_F,
         available: true,
         value: fmtPct(overlap),
+        participantId: ctx.pid(aId),
+        targetParticipantId: ctx.pid(bId),
         context: `${t.labels.overlapFormula} · ${t.ctx.localTimeNote(ctx.input.tz)}`,
         detail: `${t.labels.bestHourLabel}: ${String(bestCommonH).padStart(2, "0")}:00`,
         facts: [

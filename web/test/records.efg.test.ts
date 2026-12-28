@@ -94,7 +94,7 @@ function buildLibFromExport(
 }
 
 function makeRichExport() {
-  const messages: Record<string, unknown> = [];
+  const messages: Array<Record<string, unknown>> = [];
   let id = 1;
   const push = (
     ts: number,
@@ -285,7 +285,7 @@ describe("records library Groups E, F, G and full 46-item assembly", () => {
   });
 
   it("DM-only items 39, 41 and pair grid (48 values) activate on DM export; absent reactions & 1000th handled honestly", () => {
-    const msgs: Record<string, unknown> = [];
+    const msgs: Array<Record<string, unknown>> = [];
     for (let k = 0; k < 50; k += 1) {
       msgs.push(
         rawMsg(

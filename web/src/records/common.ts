@@ -354,6 +354,7 @@ export interface ItemSpec {
   available: boolean;
   value: string | number;
   participantId?: string | undefined;
+  targetParticipantId?: string | undefined;
   context?: string | undefined;
   detail?: string | undefined;
   reason?: string | undefined;
@@ -431,6 +432,9 @@ export function makeItem(spec: ItemSpec): RecordsLibraryItem {
   };
   if (spec.participantId && PID_RE.test(spec.participantId)) {
     item.participantId = spec.participantId;
+  }
+  if (spec.targetParticipantId && PID_RE.test(spec.targetParticipantId)) {
+    item.targetParticipantId = spec.targetParticipantId;
   }
   if (spec.context && spec.context.trim() !== "") {
     item.context = spec.context.slice(0, 240);

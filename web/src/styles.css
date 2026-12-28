@@ -421,3 +421,46 @@ progress {
   gap: 6px;
   margin-top: 4px;
 }
+
+.records-library-panel {
+  max-height: 55vh;
+  overflow-y: auto;
+  border-top: 1px solid #cccccc;
+  padding: 8px 12px;
+  background: #f7f7f7;
+  min-width: 0;
+}
+.records-library-panel ul {
+  padding-left: 1.1em;
+}
+.records-library-panel .plain-list {
+  list-style: none;
+  padding-left: 0;
+}
+.records-library-panel details {
+  margin: 4px 0;
+}
+.records-toolbar,
+.records-card-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.records-card {
+  border-top: 1px solid #dddddd;
+  padding: 6px 0;
+  margin: 6px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.records-value {
+  font-size: 1.15em;
+  margin: 4px 0;
+}
+.records-finale-actions {
+  padding: 6px 12px;
+  border-top: 1px solid #cccccc;
+  background: #f2f2f2;
+}

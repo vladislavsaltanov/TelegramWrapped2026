@@ -705,6 +705,7 @@ export const texts = {
     },
     ui: {
       showcaseButton: "Рекорды чата: 20 из библиотеки",
+      showcaseShortButton: "Рекорды (20)",
       showcaseTitle: "20 рекордов вашего чата",
       otherButton: "Остальная статистика",
       otherTitle: "Остальная статистика",
@@ -734,6 +735,8 @@ export const texts = {
       showAnswer: "Показать ответ без отгадывания",
       correctOption: "Верно!",
       wrongOption: "Мимо — правильный ответ подсвечен.",
+      correctAnswerSuffix: " (верный ответ)",
+      guessBeforeRevealBadge: "Угадай перед reveal",
       revealedBadge: "Рекорд раскрыт",
       optionAria: (q: string, opt: string) => `Вариант ответа: ${opt} (${q})`,
       openRecordAria: (title: string) => `Открыть рекорд: ${title}`,

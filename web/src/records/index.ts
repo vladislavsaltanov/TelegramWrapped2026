@@ -1,4 +1,7 @@
 import type { RecordsLibrary, RecordsLibraryItem } from "@tgwrapped/contracts";
+
+export type { RecordsBuildInput } from "./common.ts";
+
 import { fnv1a32, mulberry32 } from "../shared/seed.ts";
 import { texts } from "../ui/texts.ts";
 import {

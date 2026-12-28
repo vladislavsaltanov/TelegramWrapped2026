@@ -296,6 +296,7 @@ export interface RecordsLibraryItem {
   available: boolean;
   value: string | number;
   participantId?: string;
+  targetParticipantId?: string;
   /** Big-number context: percentile, period share or peak-month/author-median comparison (item 46). */
   context?: string;
   detail?: string;

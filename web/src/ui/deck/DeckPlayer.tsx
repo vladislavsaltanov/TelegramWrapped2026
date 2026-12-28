@@ -1,6 +1,6 @@
 import type { Deck, DeckSlide } from "@tgwrapped/contracts";
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { copyText } from "../../demo/phoneHelper.ts";
 import { downloadBlob, slideToPng } from "../../render/exportPng.ts";
 import { ensureFontsLoaded } from "../../render/fonts.ts";
@@ -25,6 +25,7 @@ import {
 } from "../navigation/index.ts";
 import { NowPlayingChip } from "../soundtrack/NowPlayingChip.tsx";
 import { texts } from "../texts.ts";
+import { ReceiptsTables, RecordsLibraryPanel } from "./RecordsLibraryPanel.tsx";
 import { SlideDom } from "./SlideDom.tsx";
 
 export interface DeckPlayerProps {
@@ -60,7 +61,6 @@ export function DeckPlayer({
     {},
   );
   const [selectedMirrorId, setSelectedMirrorId] = useState<string | null>(null);
-
   const segmentSlideCounts = deck.segments.map((segment) =>
     Math.min(5, Math.max(1, segment.slides.length)),
   );
@@ -87,6 +87,43 @@ export function DeckPlayer({
       deck.segments[segmentIndex]?.slides[0]?.title ??
       null,
   });
+
+  const [recordsPanelMode, setRecordsPanelMode] = useState<
+    "showcase" | "other" | null
+  >(null);
+  const pausedBeforeRecordsRef = useRef<boolean | null>(null);
+
+  const openRecordsPanel = (mode: "showcase" | "other") => {
+    if (recordsPanelMode === null) {
+      pausedBeforeRecordsRef.current = nav.state.paused;
+    }
+    if (!nav.state.paused) nav.setPaused(true);
+    setRecordsPanelMode(mode);
+  };
+
+  const closeRecordsPanel = () => {
+    setRecordsPanelMode(null);
+    const prev = pausedBeforeRecordsRef.current;
+    pausedBeforeRecordsRef.current = null;
+    if (prev !== null && nav.state.paused !== prev) {
+      nav.setPaused(prev);
+    }
+  };
+
+  useEffect(() => {
+    if (recordsPanelMode === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const prev = pausedBeforeRecordsRef.current;
+      pausedBeforeRecordsRef.current = null;
+      setRecordsPanelMode(null);
+      if (prev !== null) nav.setPaused(prev);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [recordsPanelMode, nav]);
   const index = nav.state.index;
   const subIndex = nav.state.subIndex;
   const slide: DeckSlide | null =
@@ -286,6 +323,28 @@ export function DeckPlayer({
 
       <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
 
+      {slide?.kind === "finale" &&
+      deck.recordsLibrary &&
+      deck.recordsLibrary.totalAvailable > 0 ? (
+        <div class="records-finale-actions" data-nav-ignore="true">
+          <button
+            type="button"
+            class="records-finale-showcase-btn"
+            onClick={() => openRecordsPanel("showcase")}
+          >
+            {texts.recordsLibrary.ui.showcaseButton}
+          </button>{" "}
+          <button
+            type="button"
+            class="records-finale-other-btn"
+            data-testid="records-other-stats-button"
+            onClick={() => openRecordsPanel("other")}
+          >
+            {texts.recordsLibrary.ui.otherButton}
+          </button>
+        </div>
+      ) : null}
+
       {nav.state.mode === "explore" ? (
         <aside
           class="explore-panel"
@@ -342,8 +401,42 @@ export function DeckPlayer({
                 {texts.slides.finaleTracks}: {deck.tracks.length}
               </li>
             </ul>
+            {deck.recordsLibrary ? (
+              <details class="receipts-library-all">
+                <summary>
+                  {texts.recordsLibrary.ui.exploreReceiptsTitle}
+                </summary>
+                <ul class="plain-list">
+                  {deck.recordsLibrary.items
+                    .filter(
+                      (item) =>
+                        item.available &&
+                        ((item.rows?.length ?? 0) > 0 ||
+                          (item.monthly?.length ?? 0) > 0),
+                    )
+                    .map((item) => (
+                      <li key={item.num}>
+                        <details>
+                          <summary>{item.title}</summary>
+                          <ReceiptsTables item={item} deck={deck} />
+                        </details>
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            ) : null}
           </div>
         </aside>
+      ) : null}
+
+      {recordsPanelMode !== null && deck.recordsLibrary ? (
+        <RecordsLibraryPanel
+          library={deck.recordsLibrary}
+          deck={deck}
+          mode={recordsPanelMode}
+          onClose={closeRecordsPanel}
+          onSwitchMode={openRecordsPanel}
+        />
       ) : null}
 
       <footer class="deck-controls">
@@ -362,6 +455,17 @@ export function DeckPlayer({
                 ? texts.exploreCloseLabel
                 : texts.exploreOpenLabel}
             </button>
+            {deck.recordsLibrary && deck.recordsLibrary.totalAvailable > 0 ? (
+              <button
+                type="button"
+                class="deck-records-btn"
+                data-nav-ignore="true"
+                data-testid="records-showcase-button"
+                onClick={() => openRecordsPanel("showcase")}
+              >
+                {texts.recordsLibrary.ui.showcaseShortButton}
+              </button>
+            ) : null}
             <div class="deck-keys">
               <button
                 type="button"

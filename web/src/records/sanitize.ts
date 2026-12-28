@@ -80,6 +80,8 @@ export function sanitizeRecordsLibrary(
       next.value = "—";
     }
     if (item.participantId) next.participantId = item.participantId;
+    if (item.targetParticipantId)
+      next.targetParticipantId = item.targetParticipantId;
     if (item.context) next.context = txScrub(item.context, "").slice(0, 240);
     if (item.detail) next.detail = txScrub(item.detail, "").slice(0, 240);
     if (item.reason) next.reason = txScrub(item.reason, "").slice(0, 200);

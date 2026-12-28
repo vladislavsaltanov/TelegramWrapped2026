@@ -861,6 +861,17 @@ describe("NLP de-identification URL coverage and adaptive sample budget (real-da
     expect(keptOut).toContain("3.14");
   });
 
+  it("does not leave a space before punctuation after replacing a participant name", () => {
+    const named = makeNlpNameScrubber(["Алиса"]);
+    const out = scrubTextForNlp(
+      "Алиса, привет! Спасибо, Алиса. До завтра, алиса?",
+      named,
+    );
+    expect(out).toBe(
+      "[участник], привет! Спасибо, [участник]. До завтра, [участник]?",
+    );
+  });
+
   it("avoids partial TLD tails and finishes linearly on hyphen-heavy untrusted input (no ReDoS)", () => {
     const noPartial = scrubTextForNlp(
       "foo.appx не ссылка, а foo.co.uk и example.com. ссылки",

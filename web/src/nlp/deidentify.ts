@@ -182,7 +182,11 @@ export function scrubTextForNlp(text: string, scrubber: NameScrubber): string {
   out = out.replace(TOKEN_RE, (token) =>
     scrubber.matches(token) ? " [участник] " : token,
   );
-  return out.replace(/\s+/g, " ").trim().slice(0, 900);
+  return out
+    .replace(/\s+([,.!?;:])/gu, "$1")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 900);
 }
 
 export function makeNlpNameScrubber(

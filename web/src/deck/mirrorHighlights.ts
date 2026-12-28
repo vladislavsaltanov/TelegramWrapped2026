@@ -1,6 +1,11 @@
 import type { MirrorCard, MirrorHighlight } from "@tgwrapped/contracts";
 import { fnv1a32, mulberry32 } from "../shared/seed.ts";
-import { axisLabel, formatNumber, formatPercent } from "../ui/deck/format.ts";
+import {
+  axisLabel,
+  axisNote,
+  formatNumber,
+  formatPercent,
+} from "../ui/deck/format.ts";
 import { texts } from "../ui/texts.ts";
 
 export const MIRROR_HIGHLIGHT_COUNT = 7;
@@ -69,12 +74,14 @@ function localValueForKind(
         code: kind,
         label: texts.slides.superpower,
         value: card.superpower.label,
+        detail: texts.highlights.superpowerDetail,
       };
     case "style":
       return {
         code: kind,
         label: texts.highlights.styleLabel,
         value: card.type.label,
+        detail: texts.highlights.styleLocalDetail,
       };
     case "emojiVibe": {
       const top = fp.topEmoji[0];
@@ -98,7 +105,7 @@ function localValueForKind(
         code: kind,
         label: texts.highlights.strongestAxisLabel,
         value: axisLabel(best.code),
-        detail: formatPercent(best.value),
+        detail: axisNote(best.code),
       };
     }
     case "nightRhythm":
@@ -106,11 +113,17 @@ function localValueForKind(
         code: kind,
         label: texts.highlights.nightRhythmLabel,
         value: `${formatPercent(fp.nightShare)} сообщений ночью`,
+        detail: texts.highlights.nightRhythmDetail,
       };
     case "replySpeed": {
       const v = durationLabel(fp.medianReplySec);
       if (v === null) return null;
-      return { code: kind, label: texts.highlights.replySpeedLabel, value: v };
+      return {
+        code: kind,
+        label: texts.highlights.replySpeedLabel,
+        value: v,
+        detail: texts.highlights.replySpeedDetail,
+      };
     }
     case "manner": {
       const traits: Array<[number, string]> = [
@@ -136,6 +149,7 @@ function localValueForKind(
         code: kind,
         label: texts.highlights.initiativeLabel,
         value: `${formatPercent(fp.initiatedShare)} начатых разговоров`,
+        detail: texts.highlights.initiativeDetail,
       };
     case "topic": {
       // Honest local topic proxy from favorite words (so the slot exists locally
@@ -162,6 +176,7 @@ function localValueForKind(
           .slice(0, 3)
           .map((w) => w.w)
           .join(", "),
+        detail: texts.highlights.wordsDetail,
       };
     }
     case "focus": {
@@ -171,6 +186,7 @@ function localValueForKind(
         code: kind,
         label: texts.highlights.focusLabel,
         value: formatPercent(axis.value),
+        detail: texts.highlights.focusLocalDetail,
       };
     }
     case "fastestReply": {
@@ -181,13 +197,19 @@ function localValueForKind(
         code: kind,
         label: texts.highlights.fastestReplyLabel,
         value: name,
+        detail: texts.highlights.fastestReplyDetail,
       };
     }
     case "twin": {
       if (!card.twinId) return null;
       const name = ctx.resolveName(card.twinId);
       if (!name) return null;
-      return { code: kind, label: texts.slides.twin, value: name };
+      return {
+        code: kind,
+        label: texts.slides.twin,
+        value: name,
+        detail: texts.highlights.twinDetail,
+      };
     }
     case "became": {
       if (!card.became) return null;
@@ -197,6 +219,7 @@ function localValueForKind(
         code: kind,
         label: texts.slides.became,
         value: `${before} → ${after} ${texts.slides.charsShort}`,
+        detail: texts.highlights.becameDetail,
       };
     }
     default:

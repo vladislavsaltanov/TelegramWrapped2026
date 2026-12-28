@@ -19,6 +19,7 @@ import { MIRROR_HIGHLIGHT_COUNT } from "../../deck/mirrorHighlights.ts";
 import { texts } from "../texts.ts";
 import {
   axisLabel,
+  axisNote,
   formatCompactNumber,
   formatNumber,
   formatPercent,
@@ -331,6 +332,7 @@ function MirrorCardFull({ card, deck }: { card: MirrorCard; deck: Deck }) {
           {card.axes.map((axis) => (
             <li key={axis.code}>
               {axisLabel(axis.code)}: {formatPercent(axis.value)}
+              {axisNote(axis.code) ? ` — ${axisNote(axis.code)}` : ""}
             </li>
           ))}
         </ul>

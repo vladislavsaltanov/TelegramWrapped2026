@@ -114,10 +114,17 @@ function round(value: number, digits: number): number {
   return Math.round(value * factor) / factor;
 }
 
+/** Gratitude is common politeness («спасибо»); weight it down in mood/vibe means (#61). */
+export const GRATITUDE_WEIGHT = 0.5;
+const EMOTION_WEIGHTS: Readonly<Record<string, number>> = {
+  gratitude: GRATITUDE_WEIGHT,
+};
+
 function meanScores(
   items: readonly NlpScoredItem[],
   prefix: string,
   keys: readonly string[],
+  weights?: Readonly<Record<string, number>>,
 ): Record<string, number> {
   const sums: Record<string, number> = {};
   for (const key of keys) sums[key] = 0;
@@ -131,7 +138,9 @@ function meanScores(
       }
     }
   }
-  for (const key of keys) sums[key] = round((sums[key] ?? 0) / n, 4);
+  for (const key of keys) {
+    sums[key] = round(((sums[key] ?? 0) / n) * (weights?.[key] ?? 1), 4);
+  }
   return sums;
 }
 
@@ -153,12 +162,12 @@ function buildMood(
 ): EmotionsData | undefined {
   const allKeys = Object.keys(EMOTION_RU);
   if (items.length === 0) return undefined;
-  const means = meanScores(items, "emo:", allKeys);
+  const means = meanScores(items, "emo:", allKeys, EMOTION_WEIGHTS);
   let top = topKeys(means, topN, true).filter((entry) => entry.value >= 0.05);
   if (top.length === 0) top = topKeys(means, 1, false);
   return {
     sampleSize: items.length,
-    note: `по выборке из ${items.length}`,
+    note: texts.highlights.moodNote(items.length),
     labels: top.map((entry) => ({
       label: (EMOTION_RU[entry.key] ?? entry.key).slice(0, 64),
       value: Math.max(0, Math.min(1, round(entry.value, 3))),
@@ -218,7 +227,7 @@ export function aggregateNlpResults(
     const styleLabel = topStyle ? STYLE_RU[topStyle.key] : undefined;
     if (topStyle && styleLabel) {
       personAgg.styleLabel = styleLabel;
-      personAgg.styleDetail = `NLP по ${windowItems.length} окнам`;
+      personAgg.styleDetail = texts.highlights.styleNlpDetail;
     }
 
     const personTopicMeans = meanScores(
@@ -295,7 +304,12 @@ export function aggregateNlpResults(
       }
     }
     if (bestEmoji && bestEmoji.list.length > 0) {
-      const means = meanScores(bestEmoji.list, "emo:", Object.keys(EMOTION_RU));
+      const means = meanScores(
+        bestEmoji.list,
+        "emo:",
+        Object.keys(EMOTION_RU),
+        EMOTION_WEIGHTS,
+      );
       const topEmo = topKeys(means, 1, true)[0] ?? topKeys(means, 1, false)[0];
       if (topEmo) {
         const emotionLabel = EMOTION_RU[topEmo.key] ?? topEmo.key;
@@ -303,10 +317,7 @@ export function aggregateNlpResults(
           code: "emojiVibe",
           label: "Эмодзи-вайб",
           value: `${bestEmoji.emoji} — ${emotionLabel}`.slice(0, 200),
-          detail: `Контекст ${bestEmoji.list.length} окон · System 1`.slice(
-            0,
-            200,
-          ),
+          detail: texts.highlights.emojiVibeNlpDetail.slice(0, 200),
         };
       }
     }
@@ -348,7 +359,7 @@ export function applyNlpToDeck(deck: Deck, agg: NlpAggregate): Deck {
                     ...h,
                     value: person.styleLabel.slice(0, 200),
                     detail: (
-                      person.styleDetail ?? "Стилевая модель System 1"
+                      person.styleDetail ?? texts.highlights.styleNlpDetail
                     ).slice(0, 200),
                   };
                 }

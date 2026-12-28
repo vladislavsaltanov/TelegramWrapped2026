@@ -12,7 +12,10 @@
       "!models",
       "!fixtures/synthetic",
       "!pnpm-lock.yaml",
-      "!server/model_heads.json"
+      "!server/model_heads.json",
+      "!web/public/tesseract",
+      "!web/public/tessdata",
+      "!private"
     ]
   },
   "formatter": {

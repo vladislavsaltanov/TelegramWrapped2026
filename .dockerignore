@@ -28,3 +28,5 @@ flags.json
 *.sqlite
 *.sqlite-*
 *.log
+web/public/tesseract
+web/public/tessdata

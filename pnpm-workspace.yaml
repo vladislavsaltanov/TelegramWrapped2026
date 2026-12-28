@@ -7,3 +7,7 @@ minimumReleaseAge: 4320
 trustPolicy: no-downgrade
 strictDepBuilds: true
 blockExoticSubdeps: true
+# Never execute tesseract.js's opencollective postinstall banner (not needed at runtime).
+# Explicit false = reviewed and disallowed; keeps strictDepBuilds: true intact.
+allowBuilds:
+  tesseract.js: false

@@ -7,9 +7,10 @@ export default defineConfig({
   },
   webServer: {
     command:
-      "pnpm --filter @tgwrapped/web build && pnpm --filter @tgwrapped/web preview --host 127.0.0.1 --port 4173",
+      "node scripts/prepare-ocr-assets.mjs && pnpm --filter @tgwrapped/web build && pnpm --filter @tgwrapped/web preview --host 127.0.0.1 --port 4173",
     url: "http://127.0.0.1:4173",
     reuseExistingServer: true,
+    timeout: 180_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

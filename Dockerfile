@@ -6,6 +6,8 @@ COPY contracts/package.json contracts/package.json
 COPY fixtures/package.json fixtures/package.json
 COPY web/package.json web/package.json
 RUN pnpm install --frozen-lockfile --filter @tgwrapped/web...
+COPY scripts/prepare-ocr-assets.mjs scripts/ocr-assets-manifest.json scripts/
+RUN node scripts/prepare-ocr-assets.mjs
 COPY contracts contracts
 COPY web web
 RUN pnpm --filter @tgwrapped/web build

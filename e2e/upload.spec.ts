@@ -90,7 +90,14 @@ test("verification screen renames a chapter and hides names", async ({
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  await page.getByRole("button", { name: "Следующий слайд" }).click();
+  // First ArrowRight steps to sub-slide s20 (topAuthor) inside segment 1.
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".deck-slide")).toHaveAttribute(
+    "data-slide-id",
+    "s20",
+  );
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10");
+  await page.keyboard.press("ArrowRight");
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
   await expect(page.locator(".stage > p.sr-only")).toContainText("Моя глава");
   await expect(page.locator(".stage > p.sr-only")).not.toContainText("Аня");
@@ -194,14 +201,14 @@ test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
     timeout: 15_000,
   });
 
+  const segmentButtons = page.locator(".deck-segment-nav button");
   for (let index = 2; index <= 10; index += 1) {
-    await page.getByRole("button", { name: "Следующий слайд" }).click();
+    await segmentButtons.nth(index - 1).click();
     await expect(page.locator(".deck-counter")).toHaveText(`${index} / 10`);
   }
-  await expect(
-    page.getByRole("button", { name: "Следующий слайд" }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "Предыдущий слайд" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".deck-counter")).toHaveText("10 / 10");
+  await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".deck-counter")).toHaveText("9 / 10");
 });
 
@@ -216,6 +223,9 @@ test("navigation works via keyboard, tap zones, swipe and pause button", async (
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
+  // Jump to chapter I (segment 2, single slide) for deterministic gesture steps.
+  await page.locator(".deck-segment-nav button").nth(1).click();
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -224,9 +234,9 @@ test("navigation works via keyboard, tap zones, swipe and pause button", async (
   );
 
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
+  await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".deck-counter")).toHaveText("1 / 10");
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
 
   const pause = page.locator(".deck-pause");
   const labelBefore = await pause.getAttribute("aria-label");
@@ -240,8 +250,10 @@ test("navigation works via keyboard, tap zones, swipe and pause button", async (
   expect(box).not.toBeNull();
   if (!box) throw new Error("missing deck surface box");
   await page.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2);
-  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
+  await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
 
+  await page.locator(".deck-segment-nav button").nth(1).click();
+  await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
@@ -251,23 +263,17 @@ test("navigation works via keyboard, tap zones, swipe and pause button", async (
   await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
 });
 
-test("background canvas is mounted behind the deck", async ({ page }) => {
+test("uploaded file opens a deck with visible slide content after verification", async ({
+  page,
+}) => {
   await page.goto("/");
   await page
     .locator('input[type="file"]')
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
   await confirmVerify(page, { selectMe: true });
-  const background = page.locator(".background-canvas");
-  await expect(background).toBeVisible({ timeout: 15_000 });
-  const info = await background.evaluate((element) => {
-    return {
-      // Фон-слой статичный (градиент + зерно), без анимации и канваса.
-      isCanvas: element instanceof HTMLCanvasElement,
-      cssBackground: getComputedStyle(element).backgroundImage,
-    };
-  });
-  expect(info.isCanvas).toBe(false);
-  expect(info.cssBackground.length).toBeGreaterThan(0);
+  const slide = page.locator(".deck-slide");
+  await expect(slide).toBeVisible({ timeout: 15_000 });
+  await expect(slide).not.toHaveText("");
 });
 
 test("soundtrack chip uses default music and pauses with the deck", async ({
@@ -305,7 +311,7 @@ test("soundtrack chip uses default music and pauses with the deck", async ({
   );
   await chipPause.click();
   await expect(chipPause).toHaveAttribute("aria-label", "Пауза");
-  await page.getByRole("button", { name: "Следующий слайд" }).click();
+  await page.keyboard.press("ArrowRight");
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -410,7 +416,7 @@ test("demo landing shows instructions and opens the synthetic demo deck", async 
   await expect(page.locator(".stage > p.sr-only")).not.toContainText(
     "заглушка",
   );
-  await page.getByRole("button", { name: "Следующий слайд" }).click();
+  await page.keyboard.press("ArrowRight");
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
 });
 
@@ -540,7 +546,9 @@ test("asks to choose a chat before parsing a full-account export", async ({
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".deck-slide")).toHaveCount(0);
   await expect(page.locator(".flow-shell--processing")).toBeVisible();
-  await expect(page.locator(".light-tunnel-canvas")).toBeVisible();
+  await expect(
+    page.locator(".flow-shell--processing select").first(),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Разобрать выбранный чат" }).click();
   await confirmVerify(page);

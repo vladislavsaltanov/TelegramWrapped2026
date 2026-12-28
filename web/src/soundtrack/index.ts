@@ -46,6 +46,7 @@ export {
   buildSegmentQueue,
   limitSearchQuery,
   MAX_SELECTED_TRACKS,
+  mergeSelectedTracks,
   type QueueEntry,
   SEGMENT_COUNT,
   SEGMENT_DURATION_MS,

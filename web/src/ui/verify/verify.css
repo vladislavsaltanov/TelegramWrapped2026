@@ -1,6 +1,13 @@
-/* Neutral functional verification form styles (#52). */
+/* Functional verification form styles. */
+.verify-wrap {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
 .verify {
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   width: 100%;
   max-width: 640px;
@@ -20,6 +27,8 @@
 
 .verify-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.5rem;
   padding: 0.5rem 0;
   border-top: 1px solid #cccccc;
@@ -65,4 +74,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.verify select,
+.verify input,
+.verify-wrap select,
+.verify-wrap input {
+  max-width: 100%;
+  min-width: 0;
 }

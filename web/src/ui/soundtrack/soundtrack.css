@@ -1,6 +1,8 @@
-/* Neutral functional soundtrack form & chip styles (#52). */
+/* Functional soundtrack form and chip styles. */
 .soundtrack-picker {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
@@ -30,6 +32,8 @@
   list-style: none;
   padding-left: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.35rem;
 }
 
@@ -58,10 +62,13 @@
   list-style: none;
   padding-left: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 0.3rem;
 }
 
 .soundtrack-selected-item {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -133,4 +140,11 @@
 
 .soundtrack-eq-bar {
   display: none;
+}
+
+.soundtrack-selected-name,
+.soundtrack-track-title,
+.soundtrack-track-artist {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

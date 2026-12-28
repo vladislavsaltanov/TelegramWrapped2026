@@ -135,6 +135,30 @@ progress {
   max-width: 100%;
 }
 
+.ocr-candidate-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.ocr-query-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ocr-file-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.ocr-progress {
+  width: 100%;
+}
+
 .stage {
   display: flex;
   flex-direction: column;

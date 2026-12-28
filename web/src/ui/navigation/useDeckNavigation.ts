@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "preact/hooks";
 import { slideAnnouncement } from "./a11y.ts";
 import {
   DEFAULT_TICK_MS,
@@ -30,7 +30,9 @@ import {
 
 export interface DeckNavigationOptions {
   count?: number;
+  segmentSlideCounts?: readonly number[];
   riddleIndices?: readonly number[];
+  riddleSubIndices?: readonly (readonly number[])[];
   segmentDurationMs?: number;
   riddleRevealMs?: number;
   tickMs?: number;
@@ -44,7 +46,7 @@ export interface DeckNavigationOptions {
   wheelThresholdPx?: number;
   wheelCooldownMs?: number;
   listenOnWindow?: boolean;
-  getSlideTitle?: (index: number) => string | null;
+  getSlideTitle?: (index: number, subIndex?: number) => string | null;
   now?: () => number;
   onPauseChange?: (frozen: boolean) => void;
   onSlideChange?: (index: number, state: NavState) => void;
@@ -67,6 +69,8 @@ export interface DeckNavigation {
   next: () => void;
   prev: () => void;
   goTo: (index: number) => void;
+  goToSlide: (index: number, subIndex: number) => void;
+  resumeAutoplay: () => void;
   first: () => void;
   last: () => void;
   togglePause: () => void;
@@ -105,7 +109,13 @@ export function useDeckNavigation(
   if (initialStateRef.current === null) {
     initialStateRef.current = createNavState({
       count: options.count ?? DEFAULT_COUNT,
+      ...(options.segmentSlideCounts
+        ? { segmentSlideCounts: options.segmentSlideCounts }
+        : {}),
       riddleIndices: options.riddleIndices ?? [],
+      ...(options.riddleSubIndices !== undefined
+        ? { riddleSubIndices: options.riddleSubIndices }
+        : {}),
       durationMs: options.segmentDurationMs ?? DEFAULT_SEGMENT_MS,
       riddleRevealMs: options.riddleRevealMs ?? DEFAULT_RIDDLE_REVEAL_MS,
       index: options.initialIndex ?? 0,
@@ -131,7 +141,7 @@ export function useDeckNavigation(
 
   useEffect(() => {
     optionsRef.current.onSlideChange?.(state.index, stateRef.current);
-  }, [state.index]);
+  }, [state.index, state.subIndex]);
 
   const previousModeRef = useRef(state.mode);
   useEffect(() => {
@@ -198,12 +208,15 @@ export function useDeckNavigation(
       dispatch({ type: "enterExplore" });
     } else {
       optionsRef.current.onExit?.(current);
+      dispatch({ type: "resumeAutoplay" });
     }
   }
   keyHandlerRef.current = handleKeyDown;
 
   const listenOnWindow = options.listenOnWindow ?? true;
-  useEffect(() => {
+  // Слушатель вешается синхронно с коммитом DOM: клавиша, нажатая в первый кадр
+  // колоды, не должна теряться, пока отрисовка тяжёлых слоёв догоняет ввод.
+  useLayoutEffect(() => {
     if (!listenOnWindow || typeof window === "undefined") return;
     const listener = (event: KeyboardEvent) => keyHandlerRef.current(event);
     window.addEventListener("keydown", listener);
@@ -289,13 +302,19 @@ export function useDeckNavigation(
     next: () => dispatch({ type: "next" }),
     prev: () => dispatch({ type: "prev" }),
     goTo: (index: number) => dispatch({ type: "goTo", index }),
+    goToSlide: (index: number, subIndex: number) =>
+      dispatch({ type: "goTo", index, subIndex }),
+    resumeAutoplay: () => dispatch({ type: "resumeAutoplay" }),
     first: () => dispatch({ type: "first" }),
     last: () => dispatch({ type: "last" }),
     togglePause: () => dispatch({ type: "togglePause" }),
     setPaused: (paused: boolean) => dispatch({ type: "setPaused", paused }),
     revealRiddle: () => dispatch({ type: "revealRiddle" }),
     enterExplore: () => dispatch({ type: "enterExplore" }),
-    exit: () => optionsRef.current.onExit?.(stateRef.current),
+    exit: () => {
+      optionsRef.current.onExit?.(stateRef.current);
+      dispatch({ type: "resumeAutoplay" });
+    },
     openToc: () => optionsRef.current.onOpenToc?.(stateRef.current),
     canPrev: canGoPrev(state),
     canNext: canGoNext(state),
@@ -304,7 +323,7 @@ export function useDeckNavigation(
     riddlePaused: isRiddlePaused(state),
     announcerText: slideAnnouncement(
       state,
-      options.getSlideTitle?.(state.index) ?? null,
+      options.getSlideTitle?.(state.index, state.subIndex) ?? null,
     ),
     handlers,
   };

@@ -69,6 +69,8 @@ export interface VerifyValidation {
 }
 
 export interface VerifiedSettings {
+  /** When true, buildDeck omits the optional typo-of-year record slide. */
+  hideTypoOfYear?: boolean;
   chat: VerifyChatInfo;
   exportMode: VerifyExportMode;
   period: VerifyPeriod;

@@ -14,7 +14,6 @@ import type {
   RecordFact,
   RiddleData,
   RiddleOption,
-  SlideKind,
   SpikeDayData,
   TiltSummary,
   WindowSnapshot,
@@ -24,7 +23,7 @@ import type {
   YoyData,
 } from "@tgwrapped/contracts";
 import { texts } from "../ui/texts.ts";
-import { DISPLAY_FONT_FAMILY, FONT_FAMILY } from "./fonts.ts";
+import { FONT_FAMILY } from "./fonts.ts";
 
 export interface RenderAssets {
   width: number;
@@ -37,95 +36,27 @@ export const T_END = 1;
 
 const SEGMENT_SEC = 30;
 const MARGIN = 88;
-const WHITE = "#fff4e2";
-const MUTED = "rgba(255,244,226,0.7)";
-const FAINT = "rgba(255,244,226,0.5)";
-const PANEL = "rgba(42,31,29,0.62)";
-const PANEL_SOFT = "rgba(42,31,29,0.42)";
-const PANEL_STRONG = "rgba(255,244,226,0.12)";
-const STROKE = "rgba(255,244,226,0.14)";
-const TRACK = "rgba(255,244,226,0.14)";
-const GREEN = "#bdefc7";
-const GREEN_FILL = "rgba(189,239,199,0.2)";
-const PINK = "#f7a6c1";
+const BG = "#fafafa";
+const INK = "#111111";
+const MUTED = "rgba(17,17,17,0.72)";
+const FAINT = "rgba(17,17,17,0.55)";
+const PANEL = "#f2f2f2";
+const PANEL_SOFT = "#f7f7f7";
+const PANEL_STRONG = "#e9e9e9";
+const STROKE = "#cccccc";
+const TRACK = "#e4e4e4";
+const ACCENT = "#222222";
+const ACCENT_FILL = "#d8d8d8";
+const SECONDARY = "#666666";
 
-type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-interface Palette {
-  top: string;
-  mid: string;
-  bottom: string;
-  blobA: string;
-  blobB: string;
+interface RenderPalette {
   accent: string;
+  secondary: string;
 }
 
-const PALETTES: Record<SlideKind, Palette> = {
-  prologue: {
-    top: "#4a2827",
-    mid: "#3e2325",
-    bottom: "#2a1618",
-    blobA: "#edb98c",
-    blobB: "#e3b25e",
-    accent: "#e3b25e",
-  },
-  chapter: {
-    top: "#4a2827",
-    mid: "#3e2325",
-    bottom: "#2a1618",
-    blobA: "#c86b4a",
-    blobB: "#e3b25e",
-    accent: "#e3b25e",
-  },
-  riddle: {
-    top: "#2a1618",
-    mid: "#3e2325",
-    bottom: "#2a1618",
-    blobA: "#e3b25e",
-    blobB: "#c86b4a",
-    accent: "#e3b25e",
-  },
-  spikeDay: {
-    top: "#2a1618",
-    mid: "#5e2e27",
-    bottom: "#2a1618",
-    blobA: "#e3b25e",
-    blobB: "#edb98c",
-    accent: "#e3b25e",
-  },
-  words: {
-    top: "#2a1618",
-    mid: "#4a2827",
-    bottom: "#2a1618",
-    blobA: "#e3b25e",
-    blobB: "#edb98c",
-    accent: "#e3b25e",
-  },
-  mirror: {
-    top: "#3e2325",
-    mid: "#2a1618",
-    bottom: "#251516",
-    blobA: "#e3b25e",
-    blobB: "#df9ba6",
-    accent: "#e3b25e",
-  },
-  finale: {
-    top: "#2a1618",
-    mid: "#5e2e27",
-    bottom: "#2a1618",
-    blobA: "#e3b25e",
-    blobB: "#edb98c",
-    accent: "#e3b25e",
-  },
-  record: {
-    top: "#2a1618",
-    mid: "#3e2325",
-    bottom: "#251516",
-    blobA: "#edb98c",
-    blobB: "#e3b25e",
-    accent: "#edb98c",
-  },
-};
+const PALETTE: RenderPalette = { accent: ACCENT, secondary: SECONDARY };
+
+type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /* ---------- number / label formatting ---------- */
 
@@ -198,11 +129,6 @@ function participantNames(participants: MirrorData["participants"]) {
 function setFont(ctx: Canvas2D, size: number, weight = 700): void {
   const px = Math.max(1, Math.round(size));
   ctx.font = `${weight} ${px}px "${FONT_FAMILY}", system-ui, -apple-system, "Segoe UI", sans-serif`;
-}
-
-function setDisplayFont(ctx: Canvas2D, size: number, weight = 700): void {
-  const px = Math.max(1, Math.round(size));
-  ctx.font = `${weight} ${px}px "${DISPLAY_FONT_FAMILY}", system-ui, -apple-system, "Segoe UI", sans-serif`;
 }
 
 function ellipsize(ctx: Canvas2D, text: string, maxWidth: number): string {
@@ -295,7 +221,6 @@ interface FittedLayoutOptions {
   maxLines: number;
   maxHeight?: number;
   lineHeightRatio?: number;
-  display?: boolean;
 }
 
 function paintLayout(
@@ -307,10 +232,8 @@ function paintLayout(
   weight: number,
   color: string,
   align: CanvasTextAlign,
-  display = false,
 ): number {
-  if (display) setDisplayFont(ctx, layout.size, weight);
-  else setFont(ctx, layout.size, weight);
+  setFont(ctx, layout.size, weight);
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
@@ -340,8 +263,7 @@ function layoutFitted(
   let size = Math.max(8, opts.maxSize);
   const minSize = Math.max(8, Math.min(opts.minSize, size));
   const compute = (fontSize: number): LayoutBlock => {
-    if (opts.display) setDisplayFont(ctx, fontSize, opts.weight);
-    else setFont(ctx, fontSize, opts.weight);
+    setFont(ctx, fontSize, opts.weight);
     return {
       lines: wrapLines(ctx, text, maxWidth),
       size: fontSize,
@@ -396,7 +318,6 @@ function drawFitted(
     color?: string;
     align?: CanvasTextAlign;
     lineHeightRatio?: number;
-    display?: boolean;
   },
 ): number {
   const weight = opts.weight ?? 700;
@@ -409,7 +330,6 @@ function drawFitted(
     minSize,
     weight,
     maxLines,
-    ...(opts.display === undefined ? {} : { display: opts.display }),
     ...(opts.maxHeight === undefined ? {} : { maxHeight: opts.maxHeight }),
     ...(opts.lineHeightRatio === undefined
       ? {}
@@ -423,9 +343,8 @@ function drawFitted(
     baseline,
     maxWidth,
     weight,
-    opts.color ?? WHITE,
+    opts.color ?? INK,
     opts.align ?? "left",
-    opts.display ?? false,
   );
 }
 
@@ -463,15 +382,6 @@ function fillPanel(
   stroke?: string,
 ): void {
   if (width <= 0 || height <= 0) return;
-  // Card-free slides: only bars, checks and highlights draw shapes in PNG.
-  if (
-    fill === PANEL ||
-    fill === PANEL_SOFT ||
-    fill === PANEL_STRONG ||
-    fill === "rgba(255,244,226,0.1)"
-  ) {
-    return;
-  }
   roundRectPath(ctx, x, y, width, height, radius);
   ctx.fillStyle = fill;
   ctx.fill();
@@ -528,45 +438,13 @@ function drawCheck(
   ctx.stroke();
 }
 
-function drawBackground(
-  ctx: Canvas2D,
-  width: number,
-  height: number,
-  kind: SlideKind | undefined,
-): void {
-  const palette = PALETTES[kind ?? "prologue"] ?? PALETTES.prologue;
-  const gradient = ctx.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, palette.top);
-  gradient.addColorStop(0.55, palette.mid);
-  gradient.addColorStop(1, palette.bottom);
-  ctx.fillStyle = gradient;
+function drawBackground(ctx: Canvas2D, width: number, height: number): void {
+  ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-
-  // Термальные диагональные полосы вместо размытых пятен.
-  ctx.save();
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = palette.blobA;
-  ctx.beginPath();
-  ctx.moveTo(width * 0.28, 0);
-  ctx.lineTo(width, 0);
-  ctx.lineTo(width, height * 0.58);
-  ctx.closePath();
-  ctx.fill();
-  ctx.globalAlpha = 0.18;
-  ctx.fillStyle = palette.blobB;
-  ctx.beginPath();
-  ctx.moveTo(0, height * 0.62);
-  ctx.lineTo(width, height * 0.3);
-  ctx.lineTo(width, height);
-  ctx.lineTo(0, height);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  ctx.globalAlpha = 1;
 }
 
 function drawFooter(ctx: Canvas2D, width: number, height: number): void {
-  ctx.fillStyle = "rgba(255,244,226,0.55)";
+  ctx.fillStyle = "rgba(17,17,17,0.55)";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setFont(ctx, 30, 500);
@@ -582,9 +460,9 @@ function drawProgress(
   const fraction = isNum(t) ? Math.min(1, Math.max(0, t)) : 1;
   const trackWidth = width - MARGIN * 2;
   const y = height - 114;
-  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(255,244,226,0.16)");
+  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(17,17,17,0.16)");
   if (fraction > 0) {
-    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(255,244,226,0.75)");
+    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(17,17,17,0.75)");
   }
 }
 
@@ -616,8 +494,8 @@ function drawChips(
   const gapX = Math.max(22, opts.gapX ?? 0);
   const gapY = opts.gapY ?? 12;
   const maxRows = opts.maxRows ?? 2;
-  const color = opts.color ?? WHITE;
-  const subColor = opts.subColor ?? "rgba(255,244,226,0.65)";
+  const color = opts.color ?? INK;
+  const subColor = opts.subColor ?? "rgba(17,17,17,0.65)";
   const subSize = Math.max(12, size - 6);
   let cursorX = x;
   let row = 0;
@@ -709,7 +587,7 @@ function drawWordGrid(
       minSize: 16,
       weight: 600,
       maxLines: 1,
-      color: WHITE,
+      color: INK,
     });
     setFont(ctx, Math.max(16, size - 6), 500);
     ctx.fillStyle = MUTED;
@@ -751,7 +629,7 @@ function drawWordRows(
       minSize: 16,
       weight: 600,
       maxLines: 1,
-      color: WHITE,
+      color: INK,
     });
     setFont(ctx, Math.max(14, size - 4), 500);
     ctx.fillStyle = accent;
@@ -777,7 +655,7 @@ function drawHeader(
 ): number {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(255,244,226,0.65)";
+  ctx.fillStyle = "rgba(17,17,17,0.65)";
   ctx.globalAlpha = 1;
   setFont(ctx, 30, 600);
   ctx.fillText(opts.kicker.toUpperCase(), MARGIN, 150);
@@ -798,8 +676,7 @@ function drawHeader(
       weight: 800,
       maxLines: 2,
       lineHeightRatio: 1.1,
-      color: WHITE,
-      display: true,
+      color: INK,
     },
   );
   let cursor = lastTitleBaseline + 40;
@@ -832,7 +709,7 @@ function renderPrologue(
   data: PrologueData,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const y0 = drawHeader(ctx, slide, width, {
     kicker: texts.slides.prologueKicker,
@@ -840,7 +717,7 @@ function renderPrologue(
   });
 
   const countBase = y0 + 250;
-  ctx.fillStyle = WHITE;
+  ctx.fillStyle = INK;
   ctx.textAlign = "left";
   drawFitted(
     ctx,
@@ -853,8 +730,7 @@ function renderPrologue(
       minSize: 96,
       weight: 800,
       maxLines: 1,
-      color: WHITE,
-      display: true,
+      color: INK,
     },
   );
   ctx.fillStyle = MUTED;
@@ -879,8 +755,7 @@ function renderPrologue(
       minSize: 44,
       weight: 800,
       maxLines: 1,
-      color: index === 0 ? palette.accent : palette.blobA,
-      display: true,
+      color: index === 0 ? palette.accent : palette.secondary,
     });
     ctx.fillStyle = MUTED;
     setFont(ctx, 32, 500);
@@ -906,7 +781,7 @@ function renderPrologue(
     setFont(ctx, 32, 500);
     ctx.textAlign = "left";
     ctx.fillText(texts.slides.firstMessage, MARGIN + 32, cursor + 56);
-    ctx.fillStyle = WHITE;
+    ctx.fillStyle = INK;
     setFont(ctx, 60, 700);
     ctx.fillText(first.day, MARGIN + 32, cursor + 122);
     if (first.authorId !== null) {
@@ -945,7 +820,7 @@ function renderPrologue(
       ctx.fillText(texts.slides.balance, MARGIN + 32, cursor + 52);
       let rowTop = cursor + 78;
       for (const entry of entries) {
-        ctx.fillStyle = WHITE;
+        ctx.fillStyle = INK;
         setFont(ctx, 32, 700);
         ctx.textAlign = "left";
         ctx.fillText(
@@ -978,7 +853,7 @@ function renderPrologue(
           width - MARGIN * 2 - 64,
           10,
           entry.wordShare,
-          PINK,
+          SECONDARY,
         );
         rowTop += rowHeight;
       }
@@ -993,7 +868,7 @@ function renderChapter(
   data: ChapterData,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const romanIndex = Math.max(0, data.chapterIndex);
   const roman = texts.slides.roman[romanIndex] ?? String(data.chapterIndex + 1);
@@ -1009,7 +884,7 @@ function renderChapter(
     minSize: 72,
     weight: 800,
     maxLines: 1,
-    color: WHITE,
+    color: INK,
   });
   ctx.fillStyle = MUTED;
   setFont(ctx, 42, 600);
@@ -1120,7 +995,7 @@ function renderChapter(
           minSize: 20,
           weight: 500,
           maxLines: 1,
-          color: WHITE,
+          color: INK,
         },
       );
     }
@@ -1139,7 +1014,7 @@ function renderChapter(
       minSize: 30,
       weight: 800,
       maxLines: 1,
-      color: WHITE,
+      color: INK,
     });
     drawFitted(
       ctx,
@@ -1200,7 +1075,6 @@ function renderRiddle(
     maxLines: 4,
     maxHeight: questionMaxHeight,
     lineHeightRatio: 1.18,
-    display: true,
   });
   const questionBaseline = questionTop + questionLayout.size;
   paintLayout(
@@ -1210,9 +1084,8 @@ function renderRiddle(
     questionBaseline,
     width - MARGIN * 2,
     700,
-    WHITE,
+    INK,
     "left",
-    true,
   );
   const optionsTop =
     questionBaseline +
@@ -1234,14 +1107,14 @@ function renderRiddle(
         140,
         6,
         3,
-        GREEN_FILL,
+        ACCENT_FILL,
       );
     }
     const badgeSize = 52;
     const badgeX = MARGIN + 24;
     const badgeY = cardTop + (optionHeight - badgeSize) / 2;
     const letter = letters[index] ?? String(index + 1);
-    ctx.fillStyle = highlighted ? GREEN : WHITE;
+    ctx.fillStyle = highlighted ? ACCENT : INK;
     setFont(ctx, 28, 700);
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
@@ -1258,11 +1131,7 @@ function renderRiddle(
         minSize: 22,
         weight: 600,
         maxLines: 1,
-        color: highlighted
-          ? WHITE
-          : revealed
-            ? "rgba(255,244,226,0.45)"
-            : WHITE,
+        color: highlighted ? INK : revealed ? "rgba(17,17,17,0.45)" : INK,
       },
     );
     if (highlighted) {
@@ -1271,7 +1140,7 @@ function renderRiddle(
         width - MARGIN - 44,
         cardTop + optionHeight / 2,
         30,
-        GREEN,
+        ACCENT,
       );
     }
     cardTop += optionHeight + optionGap;
@@ -1289,7 +1158,7 @@ function renderRiddle(
         width - MARGIN * 2,
         panelHeight,
         28,
-        "rgba(255,244,226,0.1)",
+        "rgba(17,17,17,0.1)",
         STROKE,
       );
       const correct = options.find(
@@ -1297,7 +1166,7 @@ function renderRiddle(
       );
       let cursor = panelTop + 46;
       ctx.textAlign = "left";
-      ctx.fillStyle = GREEN;
+      ctx.fillStyle = ACCENT;
       setFont(ctx, 28, 700);
       ctx.fillText(
         texts.slides.riddleAnswer.toUpperCase(),
@@ -1348,7 +1217,7 @@ function renderRiddle(
         cursor + revealLayout.size,
         width - MARGIN * 2 - 64,
         600,
-        WHITE,
+        INK,
         "left",
       );
       let detailBase =
@@ -1418,7 +1287,7 @@ function renderRiddle(
         width - MARGIN * 2 - 56,
         6,
         progress,
-        "#fcd34d",
+        ACCENT,
       );
     }
   }
@@ -1429,7 +1298,7 @@ function renderSpikeDay(
   slide: Extract<DeckSlide, { kind: "spikeDay" }>,
   data: SpikeDayData,
   width: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const kicker = data.isFallback
     ? texts.slides.spikeFallbackKicker
@@ -1453,7 +1322,7 @@ function renderSpikeDay(
     minSize: 96,
     weight: 800,
     maxLines: 1,
-    color: WHITE,
+    color: INK,
   });
   ctx.fillStyle = MUTED;
   setFont(ctx, 48, 600);
@@ -1518,7 +1387,7 @@ function renderSpikeDay(
       minSize: 22,
       weight: 600,
       maxLines: 2,
-      color: WHITE,
+      color: INK,
     },
   );
 
@@ -1565,7 +1434,7 @@ function drawTiltPanel(
   x: number,
   y: number,
   width: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const height = 160;
   fillPanel(ctx, x, y, width, height, 24, PANEL, STROKE);
@@ -1584,7 +1453,7 @@ function drawTiltPanel(
     minSize: 24,
     weight: 800,
     maxLines: 1,
-    color: WHITE,
+    color: INK,
   });
   const signs =
     tilt.signs.length > 0 ? tilt.signs.join(", ") : texts.slides.emptyValue;
@@ -1610,7 +1479,7 @@ function drawYoyPanel(
   x: number,
   y: number,
   width: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): number {
   const hasAnomaly =
     yoy.anomalyNote !== undefined && yoy.anomalyNote.trim() !== "";
@@ -1701,7 +1570,7 @@ function drawYoyCard(
   y: number,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   fillPanel(ctx, x, y, width, height, 18, PANEL_SOFT);
   drawFitted(ctx, card.title, x + 16, y + 30, width - 32, {
@@ -1709,7 +1578,7 @@ function drawYoyCard(
     minSize: 15,
     weight: 700,
     maxLines: 1,
-    color: WHITE,
+    color: INK,
   });
   const rows = card.rows.slice(0, 2);
   if (rows.length === 0) {
@@ -1749,7 +1618,7 @@ function drawYoyCard(
         minSize: 15,
         weight: 600,
         maxLines: 1,
-        color: WHITE,
+        color: INK,
       },
     );
   }
@@ -1761,7 +1630,7 @@ function renderWords(
   data: WordsData,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const y0 = drawHeader(ctx, slide, width, {
     kicker: texts.slides.wordsKicker,
@@ -1840,7 +1709,7 @@ function renderWords(
           cursor + 50,
           cardWidth - 48,
           3,
-          index === 0 ? palette.accent : PINK,
+          index === 0 ? palette.accent : SECONDARY,
           30,
           28,
         );
@@ -1900,7 +1769,7 @@ function renderWords(
           minSize: 16,
           weight: 600,
           maxLines: 1,
-          color: WHITE,
+          color: INK,
           align: "right",
         });
       }
@@ -1938,7 +1807,7 @@ function renderWords(
         minSize: 18,
         weight: 600,
         maxLines: 1,
-        color: WHITE,
+        color: INK,
       },
     );
     const personalEntries = personal.slice(0, 2);
@@ -1998,7 +1867,7 @@ function drawFingerprintPanel(
   x: number,
   y: number,
   width: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const height = 224;
   fillPanel(ctx, x, y, width, height, 24, PANEL, STROKE);
@@ -2011,7 +1880,7 @@ function drawFingerprintPanel(
     .map((item) => item.e)
     .join(" ");
   if (emoji !== "") {
-    ctx.fillStyle = WHITE;
+    ctx.fillStyle = INK;
     setFont(ctx, 28, 500);
     ctx.textAlign = "right";
     ctx.fillText(emoji, x + width - 28, y + 36);
@@ -2038,7 +1907,7 @@ function drawFingerprintPanel(
     setFont(ctx, 22, 500);
     ctx.textAlign = "left";
     ctx.fillText(bar.label, cx, rowTop + 18);
-    ctx.fillStyle = WHITE;
+    ctx.fillStyle = INK;
     setFont(ctx, 22, 600);
     ctx.textAlign = "right";
     ctx.fillText(formatPercent(bar.value), cx + colWidth, rowTop + 18);
@@ -2074,7 +1943,7 @@ function drawAxesPanel(
   x: number,
   y: number,
   width: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): number {
   const items = axes.slice(0, 8);
   const rows = Math.max(1, Math.ceil(items.length / 2));
@@ -2112,7 +1981,7 @@ function drawAxesPanel(
       maxLines: 1,
       color: MUTED,
     });
-    ctx.fillStyle = WHITE;
+    ctx.fillStyle = INK;
     setFont(ctx, 22, 600);
     ctx.textAlign = "right";
     ctx.fillText(formatNumber(axis.value, 2), cx + colWidth, rowTop + 18);
@@ -2133,7 +2002,7 @@ function drawEmotionsBlock(
   x: number,
   y: number,
   width: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): number {
   const labels = emotions.labels.slice(0, 5);
   const gap = 10;
@@ -2158,7 +2027,7 @@ function drawEmotionsBlock(
       maxLines: 1,
       color: MUTED,
     });
-    ctx.fillStyle = WHITE;
+    ctx.fillStyle = INK;
     setFont(ctx, 20, 600);
     ctx.textAlign = "right";
     ctx.fillText(formatPercent(item.value), cx + labelWidth, y + 54);
@@ -2181,7 +2050,7 @@ function renderMirror(
   data: MirrorData,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const y0 = drawHeader(ctx, slide, width, {
     kicker: texts.slides.mirrorKicker,
@@ -2263,7 +2132,7 @@ function renderMirror(
         MARGIN + 28,
         cursor + 62,
         panelWidth - 56,
-        { size: 54, minSize: 30, weight: 800, maxLines: 1, color: WHITE },
+        { size: 54, minSize: 30, weight: 800, maxLines: 1, color: INK },
       );
       drawFitted(
         ctx,
@@ -2289,7 +2158,7 @@ function renderMirror(
         MARGIN + 28,
         cursor + 158,
         innerWidth,
-        { size: 32, minSize: 20, weight: 600, maxLines: 1, color: WHITE },
+        { size: 32, minSize: 20, weight: 600, maxLines: 1, color: INK },
       );
       const fastest =
         card.fastestReplyToId === null
@@ -2472,7 +2341,7 @@ function renderMirror(
         MARGIN + 28,
         cursor + 68 + index * 32,
         innerWidth,
-        { size: 26, minSize: 16, weight: 500, maxLines: 1, color: WHITE },
+        { size: 26, minSize: 16, weight: 500, maxLines: 1, color: INK },
       );
     }
   }
@@ -2484,7 +2353,7 @@ function renderFinale(
   data: FinaleData,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const y0 = drawHeader(ctx, slide, width, {
     kicker: texts.slides.finaleKicker,
@@ -2538,7 +2407,7 @@ function renderFinale(
           minSize: 24,
           weight: 800,
           maxLines: 1,
-          color: WHITE,
+          color: INK,
         },
       );
     }
@@ -2551,7 +2420,7 @@ function renderFinale(
     width - MARGIN * 2,
     tracksHeight,
     28,
-    "rgba(255,244,226,0.1)",
+    "rgba(17,17,17,0.1)",
     STROKE,
   );
   ctx.textAlign = "left";
@@ -2600,7 +2469,7 @@ function renderRecord(
   data: RecordData,
   width: number,
   height: number,
-  palette: Palette,
+  palette: RenderPalette,
 ): void {
   const y0 = drawHeader(ctx, slide, width, {
     kicker: texts.slides.recordsKicker,
@@ -2649,10 +2518,10 @@ function renderRecord(
         weight: 600,
         maxLines: 2,
         maxHeight: 96,
-        color: WHITE,
+        color: INK,
       },
     );
-    ctx.fillStyle = "rgba(255,244,226,0.3)";
+    ctx.fillStyle = "rgba(17,17,17,0.3)";
     setFont(ctx, 28, 600);
     ctx.textAlign = "right";
     ctx.fillText(
@@ -2703,9 +2572,9 @@ export function renderSlide(
 ): void {
   const width = assets.width > 0 ? assets.width : CANONICAL_WIDTH;
   const height = assets.height > 0 ? assets.height : CANONICAL_HEIGHT;
-  const palette = PALETTES[slide.kind] ?? PALETTES.prologue;
+  const palette = PALETTE;
   const time = isNum(t) ? Math.min(1, Math.max(0, t)) : T_END;
-  drawBackground(ctx, width, height, slide.kind);
+  drawBackground(ctx, width, height);
   ctx.save();
   ctx.globalAlpha = 1;
   switch (slide.kind) {

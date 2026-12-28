@@ -1,8 +1,8 @@
 import type { Deck, DeckSlide, LinkPayload } from "@tgwrapped/contracts";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { deckMusicSeed } from "../background/deckSource.ts";
 import { fetchLink, LinkClientError } from "../share/linkClient.ts";
 import { decodeBase64Url, LINK_KEY_BYTES } from "../share/linkCrypto.ts";
+import { deckMusicSeed } from "../shared/seed.ts";
 import {
   createSoundtrackController,
   generateSeededDefaultMusicChunkUrl,

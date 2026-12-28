@@ -1,5 +1,6 @@
 import type { PrivacyToggles } from "@tgwrapped/contracts";
 import { useMemo, useState } from "preact/hooks";
+import { texts } from "../texts.ts";
 import {
   confirmVerifyState,
   getVerifyPeriod,
@@ -33,6 +34,7 @@ export function VerifyScreen({
   onChange,
 }: VerifyScreenProps) {
   const [state, setState] = useState<VerifyState>(initialState);
+  const [hideTypoOfYear, setHideTypoOfYear] = useState(false);
   const validation = validateVerifyState(state);
   const period = getVerifyPeriod(state);
   const timeZones = useMemo(() => listTimeZones(state.tz), [state.tz]);
@@ -46,7 +48,13 @@ export function VerifyScreen({
   function submit(event: Event) {
     event.preventDefault();
     const result = confirmVerifyState(state);
-    if (result.ok) onConfirm?.(result.settings);
+    if (result.ok) {
+      onConfirm?.(
+        hideTypoOfYear
+          ? { ...result.settings, hideTypoOfYear: true }
+          : result.settings,
+      );
+    }
   }
 
   const chatMeta = [
@@ -210,6 +218,15 @@ export function VerifyScreen({
           </label>
         ))}
         <p class="verify-hint">{verifyTexts.privacy.datesHint}</p>
+        <label>
+          <input
+            type="checkbox"
+            id="verify-hide-typo"
+            checked={hideTypoOfYear}
+            onChange={(event) => setHideTypoOfYear(event.currentTarget.checked)}
+          />{" "}
+          <span>{texts.hideTypoOfYearLabel}</span>
+        </label>
       </fieldset>
 
       <div class="verify-actions">

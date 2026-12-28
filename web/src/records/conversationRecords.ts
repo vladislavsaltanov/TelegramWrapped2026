@@ -424,7 +424,7 @@ export function buildConversationRecords(
         available: true,
         value: fmtPct(startShares.get(openerId) ?? 0),
         participantId: ctx.pid(openerId),
-        context: `${t.labels.sessionsTotalLabel}: ${totalSess} · ${t.labels.openerShare} на главной цифре`,
+        context: `${t.labels.sessionsTotalLabel}: ${totalSess} · ${t.labels.openerShare}`,
         detail: t.labels.startedEndedCounts,
         facts: [
           {

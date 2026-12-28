@@ -465,6 +465,16 @@ export function buildTimeActivityRecords(
             participantId: ctx.pid(s.rawId),
           };
         }),
+        guess: makeSeededGuess(
+          `${ctx.input.chatId ?? "chat"}|${ctx.input.year}`,
+          "personalStreaks",
+          "У кого самая длинная личная серия активных дней подряд?",
+          { participantId: ctx.pid(champId) },
+          topStreaks.slice(1).flatMap((s) => {
+            const pid = ctx.pid(s.rawId);
+            return pid !== undefined ? [{ participantId: pid }] : [];
+          }),
+        ),
       }),
     );
   }

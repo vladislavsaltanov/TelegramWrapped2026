@@ -620,6 +620,11 @@ export const texts = {
       reactedMsgMilestone: "Самое реагируемое сообщение (реакций)",
       ordinalInYear: "номер по счёту в году",
       contextCoverageLabel: "доля доступных рекордов с контекстом",
+      contextCoverageDetail:
+        "Рядом с итоговой цифрой показываем перцентиль внутри чата, долю периода, сравнение с пиковым месяцем или медианой",
+      originatorTitle: "Первооткрыватель мема",
+      carrierTitle: "Носитель мема",
+      topicsLabel: "частые слова месяца",
       charsShort: "симв.",
       wordsShort: "слов",
       differentAwardWinners: "разных людей забрали 3 титула стиля",

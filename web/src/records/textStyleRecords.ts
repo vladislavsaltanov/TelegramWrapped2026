@@ -49,9 +49,9 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
   const u = t.units;
 
   // Precompute word counts lazily in a single pass over non-empty texts.
-  const wordsById = new Map<number, number>();
+  const wordsById = new Map<MessageRecord, number>();
   for (const m of textMsgs) {
-    wordsById.set(m.id, countWords(m.text));
+    wordsById.set(m, countWords(m.text));
   }
 
   // 14. Письмо года: самое длинное по символам и отдельно по словам (без цитаты).
@@ -64,8 +64,8 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
     let maxWords = textMsgs[0];
     for (const m of textMsgs) {
       if (!maxChars || m.text.length > maxChars.text.length) maxChars = m;
-      const w = wordsById.get(m.id) ?? 0;
-      const mw = maxWords ? (wordsById.get(maxWords.id) ?? 0) : 0;
+      const w = wordsById.get(m) ?? 0;
+      const mw = maxWords ? (wordsById.get(maxWords) ?? 0) : 0;
       if (
         !maxWords ||
         w > mw ||
@@ -98,7 +98,7 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
           },
           {
             label: `${t.labels.longestByWords} · ${maxWords?.day ?? ""} · ${maxWords?.text.length ?? 0} ${t.labels.charsShort}`,
-            value: `${wordsById.get(maxWords?.id ?? -1) ?? 0} ${t.labels.wordsShort}`,
+            value: `${maxWords ? (wordsById.get(maxWords) ?? 0) : 0} ${t.labels.wordsShort}`,
             participantId: maxWords ? ctx.pid(maxWords.authorId) : undefined,
           },
         ],
@@ -109,7 +109,7 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
           )
           .slice(0, 20)
           .map((m) => ({
-            label: `${m.day} · ${wordsById.get(m.id) ?? 0} ${t.labels.wordsShort}`,
+            label: `${m.day} · ${wordsById.get(m) ?? 0} ${t.labels.wordsShort}`,
             value: m.text.length,
             participantId: ctx.pid(m.authorId),
           })),
@@ -139,7 +139,7 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
     if (curRun && hasText && m.authorId === curRun.rawId) {
       curRun.count += 1;
       curRun.chars += m.text.length;
-      curRun.words += wordsById.get(m.id) ?? 0;
+      curRun.words += wordsById.get(m) ?? 0;
       curRun.lastTs = m.timestampSec;
       curRun.endDay = m.day;
     } else {
@@ -149,7 +149,7 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
           rawId: m.authorId,
           count: 1,
           chars: m.text.length,
-          words: wordsById.get(m.id) ?? 0,
+          words: wordsById.get(m) ?? 0,
           firstTs: m.timestampSec,
           lastTs: m.timestampSec,
           startDay: m.day,
@@ -209,7 +209,7 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
     if (m.mediaType !== null && m.mediaType !== undefined) continue;
     if (trimmed.length === 0) continue;
     if (!/[\p{L}\p{N}]/u.test(trimmed)) continue;
-    if ((wordsById.get(m.id) ?? 0) < 1) continue;
+    if ((wordsById.get(m) ?? 0) < 1) continue;
     if (
       !shortestReply ||
       trimmed.length < shortestReply.text.trim().length ||
@@ -250,7 +250,7 @@ export function buildTextStyleRecords(ctx: YearContext): RecordsLibraryItem[] {
     }
     if (shortestReply) {
       facts.push({
-        label: `${t.labels.shortestReplyLabel} · ${shortestReply.day} · ${wordsById.get(shortestReply.id) ?? 0} ${t.labels.wordsShort}`,
+        label: `${t.labels.shortestReplyLabel} · ${shortestReply.day} · ${wordsById.get(shortestReply) ?? 0} ${t.labels.wordsShort}`,
         value: `${fmtNum(shortTrim)} ${u.characters}`,
         participantId: ctx.pid(shortestReply.authorId),
       });

@@ -17,6 +17,8 @@ import {
 
 const GROUP_E = "E" as const;
 const memeCache = new WordCache();
+const MAX_MEME_ENTRIES = 150_000;
+const MAX_MEME_AUTHORS = 64;
 
 interface MemeEntry {
   label: string;
@@ -386,20 +388,29 @@ export function buildNetworkRecords(ctx: YearContext): RecordsLibraryItem[] {
   for (const m of msgs) {
     const { keys, labels } = extractMemeKeysPerMessage(m);
     for (const key of keys) {
-      const entry = memeMap.get(key) ?? {
-        label: labels.get(key) ?? key,
-        msgCount: 0,
-        firstTs: m.timestampSec,
-        firstAuthor: m.authorId,
-        byAuthor: new Map<string, number>(),
-      };
+      let entry = memeMap.get(key);
+      if (!entry) {
+        if (memeMap.size >= MAX_MEME_ENTRIES) continue;
+        entry = {
+          label: labels.get(key) ?? key,
+          msgCount: 0,
+          firstTs: m.timestampSec,
+          firstAuthor: m.authorId,
+          byAuthor: new Map<string, number>(),
+        };
+      }
       entry.msgCount += 1;
       if (m.timestampSec < entry.firstTs) {
         entry.firstTs = m.timestampSec;
         entry.firstAuthor = m.authorId;
       }
-      entry.byAuthor.set(m.authorId, (entry.byAuthor.get(m.authorId) ?? 0) + 1);
-      memeMap.set(key, entry);
+      const prevCnt = entry.byAuthor.get(m.authorId);
+      if (prevCnt !== undefined) {
+        entry.byAuthor.set(m.authorId, prevCnt + 1);
+      } else if (entry.byAuthor.size < MAX_MEME_AUTHORS) {
+        entry.byAuthor.set(m.authorId, 1);
+      }
+      if (!memeMap.has(key)) memeMap.set(key, entry);
     }
     const urlsInMsg = new Set<string>();
     for (const u of m.urls ?? []) {

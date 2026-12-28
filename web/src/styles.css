@@ -464,3 +464,19 @@ progress {
   border-top: 1px solid #cccccc;
   background: #f2f2f2;
 }
+
+.records-library-panel button,
+.records-library-panel summary,
+.records-library-panel li {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-width: 0;
+}
+.receipts-library-all {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.receipts-library-all summary {
+  overflow-wrap: anywhere;
+}

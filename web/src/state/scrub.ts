@@ -12,6 +12,7 @@ import {
   scrubRecordFact,
   scrubWindow,
 } from "../deck/scrubDeck.ts";
+import { sanitizeRecordsLibrary } from "../records/sanitize.ts";
 import { createNameScrubber, type NameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import type { VerifiedSettings } from "../ui/verify/logic.ts";
@@ -136,6 +137,7 @@ function scrubMirror(scrubber: NameScrubber, mirror: MirrorData): MirrorData {
 function scrubAnalysis(
   analysis: DeckAnalysis,
   scrubber: NameScrubber,
+  names: readonly (string | null | undefined)[],
 ): DeckAnalysis {
   const typo = analysis.typoOfYear;
   const typoHidden =
@@ -145,6 +147,15 @@ function scrubAnalysis(
     );
   return {
     ...analysis,
+    ...(analysis.recordsLibrary === undefined
+      ? {}
+      : {
+          recordsLibrary: sanitizeRecordsLibrary(analysis.recordsLibrary, {
+            hideNames: true,
+            hideDates: false,
+            names,
+          }),
+        }),
     chapters: {
       ...analysis.chapters,
       chapters: analysis.chapters.chapters.map((chapter) => ({
@@ -220,7 +231,7 @@ export function scrubStatsCheckpointForHideNames(
   if (!scrubber.hasNames) return { aggregates, analysis };
   return {
     aggregates: scrubAggregates(aggregates, scrubber),
-    analysis: scrubAnalysis(analysis, scrubber),
+    analysis: scrubAnalysis(analysis, scrubber, names),
   };
 }
 

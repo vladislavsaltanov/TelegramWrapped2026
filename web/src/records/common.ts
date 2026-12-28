@@ -110,7 +110,11 @@ export function createYearContext(input: RecordsBuildInput): YearContext {
     input.messages.filter((m) => m.day.startsWith(`${input.year}-`)),
   );
   const allById = new Map<number, MessageRecord>();
-  for (const m of input.messages) allById.set(m.id, m);
+  for (const m of input.messages) {
+    // Ignore invalid/placeholder ids and keep first occurrence on duplicate ids.
+    if (m.id <= 0 || allById.has(m.id)) continue;
+    allById.set(m.id, m);
+  }
 
   const byAuthor = new Map<string, MessageRecord[]>();
   const monthTotals = new Array<number>(12).fill(0);

@@ -265,29 +265,58 @@ export function buildConversationRecords(
   const resolveRoot = buildRootResolver(ctx.allById);
   const descendants = new Map<number, number>();
   let foundReplyLinks = 0;
+
+  // Memoized chain message count (path compression, O(N) total, cycle-safe).
+  const depthMemo = new Map<number, number>();
+  const chainLenFromId = (startId: number): number => {
+    const hit = depthMemo.get(startId);
+    if (hit !== undefined) return hit;
+    const localPath: number[] = [];
+    const localSeen = new Set<number>();
+    let baseLen = 0;
+    let curId = startId;
+    let cyclic = false;
+    for (let steps = 0; steps < 100_000; steps += 1) {
+      if (localSeen.has(curId)) {
+        cyclic = true;
+        break;
+      }
+      const cached = depthMemo.get(curId);
+      if (cached !== undefined) {
+        baseLen = cached;
+        break;
+      }
+      const msg = ctx.allById.get(curId);
+      if (!msg || curId <= 0) break;
+      localSeen.add(curId);
+      localPath.push(curId);
+      if (msg.replyToId === null || msg.replyToId <= 0) break;
+      curId = msg.replyToId;
+    }
+    const total = baseLen + localPath.length;
+    if (!cyclic) {
+      for (let k = 0; k < localPath.length; k += 1) {
+        const nodeId = localPath[k];
+        if (nodeId !== undefined && !depthMemo.has(nodeId)) {
+          depthMemo.set(nodeId, baseLen + (localPath.length - k));
+        }
+      }
+    }
+    return total;
+  };
+
   let deepest: { chainLen: number; msg: MessageRecord } | null = null;
   for (const m of msgs) {
-    if (m.replyToId === null) continue;
+    if (m.replyToId === null || m.replyToId <= 0) continue;
     const parent = ctx.allById.get(m.replyToId);
     if (!parent) continue;
     foundReplyLinks += 1;
-    // Count chain length of nested replies (with visited set guard).
-    const seen = new Set<number>([m.id]);
-    let hops = 0;
-    let cursor: MessageRecord | undefined = parent;
-    while (cursor && !seen.has(cursor.id) && hops < 5000) {
-      seen.add(cursor.id);
-      hops += 1;
-      cursor =
-        cursor.replyToId !== null
-          ? ctx.allById.get(cursor.replyToId)
-          : undefined;
-    }
-    const chainLen = hops + 1;
+    const chainLen =
+      m.id > 0 ? chainLenFromId(m.id) : chainLenFromId(parent.id) + 1;
     if (!deepest || chainLen > deepest.chainLen) {
       deepest = { chainLen, msg: m };
     }
-    const rootId = resolveRoot(m.id);
+    const rootId = m.id > 0 ? resolveRoot(m.id) : resolveRoot(parent.id);
     if (rootId !== m.id) {
       descendants.set(rootId, (descendants.get(rootId) ?? 0) + 1);
     }

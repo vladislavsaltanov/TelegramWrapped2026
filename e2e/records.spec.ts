@@ -129,11 +129,21 @@ test("46 records: seeded 20 showcase, item-44 guess with pause, Receipts and Â«Ð
   // Narrow 360px width with panel open has no horizontal overflow.
   await page.setViewportSize({ width: 360, height: 800 });
   await otherFinaleBtn.click();
-  await expect(page.getByTestId("records-library-panel")).toBeVisible();
-  const scrollWidth = await page.evaluate(
+  const panelAt360 = page.getByTestId("records-library-panel");
+  await expect(panelAt360).toBeVisible();
+  const otherWidth = await page.evaluate(
     () => document.documentElement.scrollWidth,
   );
-  expect(scrollWidth).toBeLessThanOrEqual(361);
+  expect(otherWidth).toBeLessThanOrEqual(361);
+  // Also check showcase grid with word-value buttons (#17 longest word) at 360px.
+  await panelAt360.locator(".records-switch-showcase-btn").click();
+  await expect(
+    panelAt360.locator(".records-open-card-btn").first(),
+  ).toBeVisible();
+  const gridWidth = await page.evaluate(
+    () => document.documentElement.scrollWidth,
+  );
+  expect(gridWidth).toBeLessThanOrEqual(361);
 });
 
 test("records library respects hideNames toggle in rendered DOM (#60)", async ({

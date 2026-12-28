@@ -23,6 +23,8 @@ export const RB_EFFECT_LOADERS = {
   gradientAscii: adapt(() => import("./rb/GradientASCII.tsx")),
   grainGradient: adapt(() => import("./knowns/GrainGradient.tsx")),
   holoCard: adapt(() => import("./rb/HoloCard.tsx")),
+  countUp: adapt(() => import("./rb/CountUp.tsx")),
+  curvedLoop: adapt(() => import("./rb/CurvedLoop.tsx")),
 } as const;
 
 export type RbEffectKey = keyof typeof RB_EFFECT_LOADERS;

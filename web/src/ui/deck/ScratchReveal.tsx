@@ -167,13 +167,82 @@ export function ScratchReveal(props: ScratchRevealProps) {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#d8d8d8";
+      const base = ctx.createLinearGradient(0, 0, width, height);
+      const stops: Array<[number, string]> = [
+        [0, "#FFD6EC"],
+        [0.16, "#CBB6FF"],
+        [0.32, "#9FE8FF"],
+        [0.48, "#C8F79B"],
+        [0.64, "#FFF2B8"],
+        [0.82, "#FFB8A6"],
+        [1, "#F3C8FF"],
+      ];
+      for (const [offset, color] of stops) base.addColorStop(offset, color);
+      ctx.fillStyle = base;
       ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = "#222222";
-      ctx.font = `${Math.round(15 * dpr)}px Onest, sans-serif`;
+
+      // Glossy interference sheen bands across the foil.
+      for (let i = 0; i < 12; i += 1) {
+        const offset = (i / 12) * width * 2 - width * 0.5;
+        const band = ctx.createLinearGradient(
+          offset,
+          0,
+          offset + width * 0.24,
+          height,
+        );
+        band.addColorStop(0, "rgba(255,255,255,0)");
+        band.addColorStop(
+          0.5,
+          i % 2 === 0 ? "rgba(255,255,255,0.34)" : "rgba(147,112,255,0.14)",
+        );
+        band.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = band;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // Deterministic micro glitter.
+      let seed = 20261231;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 110; i += 1) {
+        const x = rand() * width;
+        const y = rand() * height;
+        const r = (0.7 + rand() * 1.3) * dpr;
+        ctx.fillStyle = "rgba(255,255,255,0.5)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Crisp dark label on a soft pearl pill for guaranteed legibility.
+      ctx.font = `700 ${Math.round(14 * dpr)}px Rubik, Onest, sans-serif`;
+      const labelText = texts.slides.scratchLabel;
+      const textWidth = ctx.measureText(labelText).width;
+      const padX = 16 * dpr;
+      const pillW = Math.min(width - 16 * dpr, textWidth + padX * 2);
+      const pillH = Math.min(height - 14 * dpr, 34 * dpr);
+      const px = (width - pillW) / 2;
+      const py = (height - pillH) / 2;
+      const radius = pillH / 2;
+      ctx.beginPath();
+      ctx.moveTo(px + radius, py);
+      ctx.arcTo(px + pillW, py, px + pillW, py + pillH, radius);
+      ctx.arcTo(px + pillW, py + pillH, px, py + pillH, radius);
+      ctx.arcTo(px, py + pillH, px, py, radius);
+      ctx.arcTo(px, py, px + pillW, py, radius);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255, 252, 255, 0.86)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(23, 19, 31, 0.2)";
+      ctx.lineWidth = 1 * dpr;
+      ctx.stroke();
+
+      ctx.fillStyle = "#17131F";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(texts.slides.scratchLabel, width / 2, height / 2);
+      ctx.fillText(labelText, width / 2, height / 2 + 0.5 * dpr);
     };
 
     paintCover();

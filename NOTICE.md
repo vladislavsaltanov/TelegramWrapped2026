@@ -3,6 +3,8 @@
 ## Fonts
 
 - Onest — SIL Open Font License 1.1 (`web/public/fonts/OFL-Onest.txt`)
+- Rubik — SIL Open Font License 1.1 (`web/public/fonts/OFL-Rubik.txt`, self-hosted variable Cyrillic + Latin subsets)
+- Oswald — SIL Open Font License 1.1 (`web/public/fonts/OFL-Oswald.txt`, self-hosted variable Cyrillic + Latin subsets)
 
 ## Default music
 

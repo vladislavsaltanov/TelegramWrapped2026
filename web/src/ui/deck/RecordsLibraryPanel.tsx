@@ -9,6 +9,11 @@ import { useState } from "preact/hooks";
 import { texts } from "../texts.ts";
 import { formatNumber, participantLabel } from "./format.ts";
 
+const MATRIX_CELLS = Array.from({ length: 168 }, (_, i) => ({
+  id: `matrix-cell-${i}`,
+  offset: i,
+}));
+
 function formatVal(value: string | number): string {
   return typeof value === "number" ? formatNumber(value) : value;
 }
@@ -111,7 +116,41 @@ export function RecordsItemBody({
       {grid.length === 168 && (
         <div class="records-matrix">
           <p>{t.matrixTitle}</p>
-          <ul class="plain-list">
+          <div
+            class="records-heatmap"
+            aria-hidden="true"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(24, minmax(0, 1fr))",
+              gap: "2px",
+              margin: "10px 0 12px",
+            }}
+          >
+            {(() => {
+              const maxGrid = Math.max(1, ...grid);
+              return MATRIX_CELLS.map(({ id, offset }) => {
+                const intensity = Math.min(
+                  1,
+                  Math.max(0, (grid[offset] ?? 0) / maxGrid),
+                );
+                return (
+                  <span
+                    key={id}
+                    style={{
+                      display: "block",
+                      aspectRatio: "1",
+                      borderRadius: "2px",
+                      backgroundColor:
+                        intensity < 0.03
+                          ? "#282831"
+                          : `rgba(213, 250, 105, ${(0.2 + intensity * 0.8).toFixed(2)})`,
+                    }}
+                  />
+                );
+              });
+            })()}
+          </div>
+          <ul class="plain-list records-matrix-numbers">
             {texts.recordsLibrary.weekdayNames.map((dayName, w) => (
               <li key={dayName}>
                 {dayName}: {grid.slice(w * 24, w * 24 + 24).join(", ")}
@@ -123,6 +162,40 @@ export function RecordsItemBody({
       {grid.length === 48 && (
         <div class="records-pair-curves">
           <p>{t.pairCurvesTitle}</p>
+          <svg
+            class="records-curve-svg"
+            viewBox="0 0 240 72"
+            aria-hidden="true"
+            style={{
+              display: "block",
+              width: "100%",
+              height: "72px",
+              margin: "8px 0",
+            }}
+          >
+            {[0, 1].map((series) => {
+              const values = grid.slice(series * 24, series * 24 + 24);
+              const max = Math.max(1, ...values);
+              const pts = values
+                .map((v, h) => {
+                  const x = (h / 23) * 236 + 2;
+                  const y = 66 - (v / max) * 58;
+                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                })
+                .join(" ");
+              return (
+                <polyline
+                  key={series}
+                  points={pts}
+                  fill="none"
+                  stroke={series === 0 ? "#D5FA69" : "#B5A7FF"}
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              );
+            })}
+          </svg>
           <p>
             {item.participantId
               ? participantLabel(deck, item.participantId)

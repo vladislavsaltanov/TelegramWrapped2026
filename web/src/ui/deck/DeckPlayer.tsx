@@ -15,6 +15,8 @@ import type {
   SoundtrackController,
   SoundtrackSnapshot,
 } from "../../soundtrack/controller.ts";
+import { RbMount } from "../effects/RbMount.tsx";
+import WakeSlider from "../effects/rb/WakeSlider.tsx";
 import {
   carouselProps,
   DeckNavigationAnnouncer,
@@ -25,8 +27,26 @@ import {
 } from "../navigation/index.ts";
 import { NowPlayingChip } from "../soundtrack/NowPlayingChip.tsx";
 import { texts } from "../texts.ts";
+import "./deck.css";
+import { AmbientAura } from "./DeckGraphics.tsx";
 import { ReceiptsTables, RecordsLibraryPanel } from "./RecordsLibraryPanel.tsx";
 import { SlideDom } from "./SlideDom.tsx";
+import { getSlideTheme } from "./slideTheme.ts";
+
+function ChevronIcon({ direction }: { direction: "prev" | "next" }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d={direction === "prev" ? "M10 3L5 8l5 5" : "M6 3l5 5-5 5"}
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
 
 export interface DeckPlayerProps {
   deck: Deck;
@@ -248,24 +268,52 @@ export function DeckPlayer({
 
   const linksEnabled =
     !shared && soundtrack.configLoaded && soundtrack.config.links;
+  const theme = slide ? getSlideTheme(slide) : null;
+  const currentDurationMs =
+    nav.state.durationMs > 0 ? nav.state.durationMs : 30_000;
+  const subProgress = Math.min(
+    1,
+    Math.max(
+      0,
+      (subIndex +
+        (nav.state.mode === "autoplay"
+          ? Math.min(1, nav.state.elapsedMs / currentDurationMs)
+          : 0)) /
+        Math.max(1, subCount),
+    ),
+  );
 
   return (
     <section class="stage deck-shell" {...carouselProps()}>
       <header class="deck-top">
         <span class="deck-brand">{texts.deck.brand}</span>
         <nav class="deck-segment-nav" aria-label={texts.deck.progressLabel}>
-          {deck.segments.map((segment, segmentIndex) => (
-            <button
-              key={segment.id}
-              type="button"
-              data-nav-ignore="true"
-              aria-current={segmentIndex === index ? "step" : undefined}
-              aria-label={segment.slides[0]?.title ?? segment.id}
-              onClick={() => nav.goTo(segmentIndex)}
-            >
-              {segmentIndex + 1}
-            </button>
-          ))}
+          {deck.segments.map((segment, segmentIndex) => {
+            const fillRatio =
+              segmentIndex < index
+                ? 1
+                : segmentIndex === index
+                  ? Math.max(0.08, subProgress)
+                  : 0;
+            return (
+              <button
+                key={segment.id}
+                type="button"
+                data-nav-ignore="true"
+                aria-current={segmentIndex === index ? "step" : undefined}
+                aria-label={segment.slides[0]?.title ?? segment.id}
+                onClick={() => nav.goTo(segmentIndex)}
+              >
+                <span class="seg-track" aria-hidden="true">
+                  <span
+                    class="seg-fill"
+                    style={{ width: `${fillRatio * 100}%` }}
+                  />
+                </span>
+                <span class="sr-only">{segmentIndex + 1}</span>
+              </button>
+            );
+          })}
         </nav>
         <span class="deck-counter">
           {index + 1} / {totalSegments}
@@ -284,8 +332,38 @@ export function DeckPlayer({
         >
           <div
             class="deck-slide-host"
+            style={theme ? { backgroundColor: theme.palette.bg } : undefined}
             {...slideProps(index, totalSegments, slide?.title ?? null)}
           >
+            {slide && theme ? (
+              <div
+                key={`backdrop-${slide.id}`}
+                class="slide-backdrop"
+                aria-hidden="true"
+                data-nav-ignore="true"
+              >
+                {theme.aura ? (
+                  <AmbientAura
+                    id={`aura-${slide.id}`}
+                    colors={theme.aura}
+                    position={slide.kind === "words" ? "bottom" : "top"}
+                  />
+                ) : null}
+                {theme.backdrop ? (
+                  <RbMount
+                    key={`${slide.id}-${theme.backdrop.effect}`}
+                    effect={theme.backdrop.effect}
+                    needsGlSlot={theme.backdrop.needsGlSlot}
+                    decorative
+                    className={theme.backdrop.variantClass}
+                    props={{
+                      ...theme.backdrop.props,
+                      paused: nav.frozen,
+                    }}
+                  />
+                ) : null}
+              </div>
+            ) : null}
             {slide ? (
               <SlideDom
                 key={slide.id}
@@ -474,7 +552,7 @@ export function DeckPlayer({
                 disabled={index === 0 && subIndex === 0}
                 onClick={() => nav.prev()}
               >
-                ←
+                <ChevronIcon direction="prev" />
               </button>
               <button
                 type="button"
@@ -499,7 +577,7 @@ export function DeckPlayer({
                 }
                 onClick={() => nav.next()}
               >
-                →
+                <ChevronIcon direction="next" />
               </button>
             </div>
             {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
@@ -525,22 +603,24 @@ export function DeckPlayer({
             )}
           </div>
           <div class="deck-controls__right">
-            <label class="deck-volume">
-              <span>{texts.deck.volume}</span>{" "}
-              <input
-                type="range"
+            <div class="deck-volume" data-nav-ignore="true">
+              <WakeSlider
+                value={volumePercent}
                 min={0}
                 max={100}
                 step={1}
-                value={volumePercent}
-                aria-valuenow={volumePercent}
-                aria-label={texts.deck.volume}
-                onInput={(event) => {
-                  const next = Number(event.currentTarget.value);
-                  if (Number.isFinite(next)) controller?.setVolume(next / 100);
-                }}
+                bars={18}
+                height={26}
+                restHeight={8}
+                gap={2}
+                fillColor="#D5FA69"
+                trackColor="#32323B"
+                crestColor="#B5A7FF"
+                sensitivity={1.2}
+                ariaLabel={texts.deck.volume}
+                onChange={(next) => controller?.setVolume(next / 100)}
               />
-            </label>
+            </div>
             <button
               type="button"
               class="deck-action"
@@ -554,7 +634,7 @@ export function DeckPlayer({
             {linksEnabled ? (
               <button
                 type="button"
-                class="deck-action"
+                class="deck-action deck-action--primary"
                 onClick={() => {
                   void handleShare();
                 }}

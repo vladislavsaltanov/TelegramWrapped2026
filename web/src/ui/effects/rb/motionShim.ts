@@ -284,7 +284,7 @@ export function useVelocity(source: MotionValue): MotionValue {
       const v = (curr - prev) / dt;
       prev = curr;
       prevTime = now;
-      out.set(v * 0.016);
+      out.set(v);
       if (Math.abs(v) > 0.001) raf = requestAnimationFrame(tick);
       else out.set(0);
     };

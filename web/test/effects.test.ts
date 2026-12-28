@@ -122,6 +122,8 @@ describe("motionShim & effect registries", () => {
   it("every RB_EFFECT_LOADERS entry is a dynamic loader function", () => {
     expect(Object.keys(RB_EFFECT_LOADERS).sort()).toEqual(
       [
+        "countUp",
+        "curvedLoop",
         "gradientAscii",
         "grainGradient",
         "heatwave",

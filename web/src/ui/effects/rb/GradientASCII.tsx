@@ -142,8 +142,7 @@ const ATLAS_COLUMNS = 16;
 const FONT_SCALE = 0.78;
 const DEFAULT_COLORS = ["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"];
 const DEFAULT_CHARACTERS = " =+xX0S8#@";
-const DEFAULT_FONT =
-  'Onest, "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const DEFAULT_FONT = "Rubik, Onest, sans-serif";
 const SHAPES: Record<string, number> = {
   horizon: 0,
   pinch: 1,

@@ -85,7 +85,7 @@
 }
 
 .wake-slider__handle:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--ws-fill) 40%, transparent);
+  outline: 2px solid var(--ws-fill);
   outline-offset: 4px;
 }
 

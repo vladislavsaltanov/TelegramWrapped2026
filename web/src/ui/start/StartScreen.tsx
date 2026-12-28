@@ -1,6 +1,14 @@
 import type { ComponentChildren } from "preact";
+import { lazy, Suspense } from "preact/compat";
 import { useState } from "preact/hooks";
+import StarBorder from "../effects/rb/StarBorder.tsx";
+import TextPressure from "../effects/rb/TextPressure.tsx";
 import { texts } from "../texts.ts";
+
+const LazyGrainGradient = lazy(
+  () => import("../effects/knowns/GrainGradient.tsx"),
+);
+const LazyLightTunnel = lazy(() => import("../effects/rb/LightTunnel.tsx"));
 
 const STEP_ITEMS = [
   texts.processing.steps.read,
@@ -10,12 +18,87 @@ const STEP_ITEMS = [
   texts.processing.steps.deck,
 ] as const;
 
+const HERO_GRAIN_COLORS = ["#141210", "#201812", "#8A4B28", "#D99B4E"] as const;
+
 function processingStage(percent: number): number {
   if (percent < 18) return 0;
   if (percent < 42) return 1;
   if (percent < 62) return 2;
   if (percent < 86) return 3;
   return 4;
+}
+
+const BAR_WIDTHS = [
+  2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 1, 1, 3, 2, 1, 2, 3, 1, 4, 2, 1, 3,
+] as const;
+
+function TicketBarcode() {
+  let x = 0;
+  const bars: { x: number; w: number }[] = [];
+  for (const w of BAR_WIDTHS) {
+    bars.push({ x, w });
+    x += w + 2;
+  }
+  return (
+    <svg viewBox={`0 0 ${x - 2} 28`} aria-hidden="true" focusable="false">
+      {bars.map((bar, i) => (
+        <rect
+          key={`${bar.x}-${i}`}
+          x={bar.x}
+          y={0}
+          width={bar.w}
+          height={28}
+          fill="currentColor"
+        />
+      ))}
+    </svg>
+  );
+}
+
+function StepMark({ state }: { state: "done" | "active" | "pending" }) {
+  if (state === "done") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M20 6 9 17l-5-5" vectorEffect="non-scaling-stroke" />
+      </svg>
+    );
+  }
+  if (state === "active") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        aria-hidden="true"
+        fill="currentColor"
+      >
+        <path d="M12 1.8c.6 5.7 4.5 9.6 10.2 10.2-5.7.6-9.6 4.5-10.2 10.2C11.4 16.5 7.5 12.6 1.8 12 7.5 11.4 11.4 7.5 12 1.8Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
+      <circle cx="12" cy="12" r="5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
 }
 
 export interface StartScreenProps {
@@ -47,80 +130,169 @@ export function StartScreen({
 
   return (
     <main class="start-shell">
+      <div class="start-art" aria-hidden="true" data-nav-ignore="true">
+        <Suspense fallback={null}>
+          <LazyGrainGradient
+            preset="velvet"
+            colors={HERO_GRAIN_COLORS}
+            grain={0.24}
+            speed={0.25}
+            warp={1.2}
+            angle={12}
+            scale={1.06}
+            loopDuration={26}
+            interactive={false}
+            staticGrain
+          />
+        </Suspense>
+      </div>
+      <div class="start-shade" aria-hidden="true" />
+
       <header class="start-top">
         <span class="start-brand-text">{texts.start.brand}</span>
         {onShowPhone ? (
-          <button type="button" onClick={onShowPhone}>
+          <button type="button" class="start-phone-btn" onClick={onShowPhone}>
             {texts.start.phone}
           </button>
         ) : null}
       </header>
 
-      <section>
-        {restore}
-        <h1 class="start-title">Telegram Wrapped 2026</h1>
-        <p class="start-lead">{texts.start.lead}</p>
+      <div class="start-hero">
+        <div class="start-copy">
+          <div class="start-title-slot">
+            <TextPressure
+              text="Telegram Wrapped 2026"
+              fontFamily="Onest, sans-serif"
+              textColor="#F5EFE6"
+              pressureColor="#F4B860"
+              width
+              weight
+              italic={false}
+              alpha={false}
+              flex={false}
+              wrapWords
+              stroke={false}
+              scale={false}
+              radius={0.55}
+              smoothing={0.55}
+              idle="wave"
+              idleSpeed={0.7}
+              clickRipple
+              minFontSize={24}
+              maxFontSize={80}
+            />
+          </div>
+          <p class="start-lead">{texts.start.lead}</p>
 
-        <div class="start-actions">
-          <button
-            type="button"
-            class="start-upload-btn"
-            onClick={() => inputRef.current?.click()}
-          >
-            {texts.start.primary}
-          </button>
-          <button type="button" onClick={() => onWatchDemo()}>
-            {texts.start.demo}
-          </button>
-          <button type="button" onClick={() => onWatchDemo("dm")}>
-            {texts.start.demoPersonal}
-          </button>
-          <button type="button" onClick={onShowInstructions}>
-            {texts.start.howTo}
-          </button>
+          {restore}
+
+          <div class="start-actions">
+            <span class="start-star-slot">
+              <StarBorder
+                type="button"
+                className="start-star-btn"
+                color="#F4B860"
+                trailColor="#E8765B"
+                borderColor="rgba(244, 184, 96, 0.42)"
+                backgroundColor="#1E1A17"
+                textColor="#F5EFE6"
+                radius={12}
+                thickness={1}
+                stars={3}
+                trailLength={0.24}
+                duration={3.8}
+                onClick={() => onWatchDemo()}
+              >
+                {texts.start.demo}
+              </StarBorder>
+            </span>
+            <button
+              type="button"
+              class="btn-quiet btn-quiet--solid"
+              onClick={() => onWatchDemo("dm")}
+            >
+              {texts.start.demoPersonal}
+            </button>
+            <button
+              type="button"
+              class="btn-quiet"
+              onClick={onShowInstructions}
+            >
+              {texts.start.howTo}
+            </button>
+          </div>
+
+          {error !== null && error !== undefined ? (
+            <p class="error start-error" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
 
-        {error !== null && error !== undefined ? (
-          <p class="error" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </section>
+        <div class="start-ticket-col">
+          <fieldset
+            class={`dropzone${dragging ? " is-dragging" : ""}`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              acceptFile(event.dataTransfer?.files?.[0]);
+            }}
+          >
+            <legend class="sr-only">{texts.uploadLabel}</legend>
+            <div class="dropzone-main">
+              <span class="dropzone-barcode">
+                <TicketBarcode />
+                <span class="dropzone-year-tag">2026</span>
+              </span>
+              <span class="dropzone-title">
+                {dragging ? texts.start.dropActive : texts.start.dropTitle}
+              </span>
+              <span class="dropzone-hint">{texts.start.dropHint}</span>
+              <div class="dropzone-file-wrap">
+                <input
+                  ref={(el) => {
+                    inputRef.current = el;
+                  }}
+                  class="upload-input"
+                  type="file"
+                  accept=".json,application/json"
+                  aria-label={texts.uploadLabel}
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+                    const file = input.files?.[0];
+                    acceptFile(file);
+                    input.value = "";
+                  }}
+                />
+              </div>
+            </div>
+            <div class="dropzone-stub">
+              <button
+                type="button"
+                class="start-upload-btn"
+                onClick={(event) => {
+                  event.preventDefault();
+                  inputRef.current?.click();
+                }}
+              >
+                {texts.start.primary}
+              </button>
+              <p class="upload-hint">{texts.uploadHint}</p>
+            </div>
+          </fieldset>
+        </div>
+      </div>
 
-      <label
-        class={`dropzone${dragging ? " is-dragging" : ""}`}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          acceptFile(event.dataTransfer?.files?.[0]);
-        }}
-      >
-        <span class="dropzone-title">
-          {dragging ? texts.start.dropActive : texts.start.dropTitle}
-        </span>
-        <span class="dropzone-hint">{texts.start.dropHint}</span>
-        <input
-          ref={(el) => {
-            inputRef.current = el;
-          }}
-          class="upload-input"
-          type="file"
-          accept=".json,application/json"
-          aria-label={texts.uploadLabel}
-          onChange={(event) => {
-            const input = event.currentTarget;
-            const file = input.files?.[0];
-            acceptFile(file);
-            input.value = "";
-          }}
-        />
-        <span class="hint">{texts.uploadHint}</span>
-      </label>
+      <footer class="start-colophon">
+        <span>{texts.start.kicker}</span>
+        <span class="start-colophon-rule" aria-hidden="true" />
+        <span>2026</span>
+      </footer>
     </main>
   );
 }
@@ -162,7 +334,9 @@ export function ProcessingScreen({
   const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
   const stage = processingStage(safePercent);
   return (
-    <main class="flow-shell flow-shell--processing">
+    <main
+      class={`flow-shell flow-shell--processing${choosing ? "" : " processing-live"}`}
+    >
       {choosing ? (
         <section aria-label={choosing.chooseText}>
           <h1>{choosing.chooseText}</h1>
@@ -183,43 +357,91 @@ export function ProcessingScreen({
               </option>
             ))}
           </select>
-          <button type="button" onClick={choosing.onConfirm}>
+          <button
+            type="button"
+            class="verify-confirm"
+            onClick={choosing.onConfirm}
+          >
             {choosing.parseText}
           </button>
         </section>
       ) : (
         <>
-          <h1>{texts.processing.title}</h1>
-          <p class="processing-percent">{safePercent}%</p>
-          <p>{texts.processing.lead}</p>
-          <progress
-            class="processing-progress"
-            max={100}
-            value={safePercent}
-            aria-label={texts.a11y.progress}
-          />
-          <ol>
-            {STEP_ITEMS.map((label, index) => (
-              <li
-                key={label}
-                aria-current={index === stage ? "step" : undefined}
-              >
-                {label}
-                {index < stage ? ` — ${texts.processing.done}` : ""}
-              </li>
-            ))}
-          </ol>
-          {typeof bytesRead === "number" &&
-          typeof totalBytes === "number" &&
-          totalBytes > 0 ? (
-            <p class="hint">
-              {formatBytes(bytesRead)} / {formatBytes(totalBytes)}
-            </p>
-          ) : null}
+          <div class="processing-art" aria-hidden="true" data-nav-ignore="true">
+            <Suspense fallback={null}>
+              <LazyLightTunnel
+                cableColor="#7A5230"
+                pulseColor="#F4B860"
+                tunnelColor="#1E1A17"
+                tunnelOpacity={0.85}
+                speed={0.55}
+                pulseSpeed={0.9}
+                pulseDensity={0.55}
+                cableCount={56}
+                waviness={0.45}
+                sway={0.35}
+                glow={0.75}
+                brightness={0.95}
+                fadeNear={0.18}
+                fadeFar={1.15}
+                mouseInteraction={false}
+                clickSurge={false}
+                intro
+                grain
+                grainIntensity={0.04}
+                dpr={1}
+              />
+            </Suspense>
+          </div>
+          <div class="processing-shade" aria-hidden="true" />
+          <div class="processing-panel">
+            <h1>{texts.processing.title}</h1>
+            <p class="processing-percent">{safePercent}%</p>
+            <progress
+              class="processing-progress"
+              max={100}
+              value={safePercent}
+              aria-label={texts.a11y.progress}
+            />
+            <p class="processing-lead">{texts.processing.lead}</p>
+            <ol class="processing-steps">
+              {STEP_ITEMS.map((label, index) => {
+                const state =
+                  index < stage
+                    ? "done"
+                    : index === stage
+                      ? "active"
+                      : "pending";
+                return (
+                  <li
+                    key={label}
+                    class={`processing-step processing-step--${state}`}
+                    aria-current={index === stage ? "step" : undefined}
+                  >
+                    <span class="processing-step-mark" aria-hidden="true">
+                      <StepMark state={state} />
+                    </span>
+                    <span>
+                      {label}
+                      {index < stage ? ` — ${texts.processing.done}` : ""}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            {typeof bytesRead === "number" &&
+            typeof totalBytes === "number" &&
+            totalBytes > 0 ? (
+              <p class="processing-bytes">
+                {formatBytes(bytesRead)} / {formatBytes(totalBytes)}
+              </p>
+            ) : null}
+            <p class="processing-colophon">{texts.processing.kicker}</p>
+          </div>
         </>
       )}
       {error !== null && error !== undefined ? (
-        <p class="error" role="alert">
+        <p class="error start-error" role="alert">
           {error}
         </p>
       ) : null}

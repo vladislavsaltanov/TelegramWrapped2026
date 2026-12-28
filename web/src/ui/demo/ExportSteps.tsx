@@ -3,7 +3,6 @@ import {
   type ExportStep,
   SAVED_MESSAGES_HINT,
 } from "../../demo/exportSteps.ts";
-import { demoStyles as s } from "./demoStyles.ts";
 import { demoTexts } from "./demoTexts.ts";
 
 export interface ExportStepsProps {
@@ -20,46 +19,31 @@ export function ExportSteps({
   onMakeOwn,
 }: ExportStepsProps) {
   return (
-    <section class="demo-steps" style={s.section}>
-      <h2 class="demo-title" style={s.title}>
-        {demoTexts.steps.title}
-      </h2>
-      <ol class="demo-steps-list" style={s.list}>
+    <section class="demo-steps">
+      <h2 class="demo-title">{demoTexts.steps.title}</h2>
+      <ol class="demo-steps-list">
         {steps.map((step, index) => (
-          <li key={step.id} class="demo-step" style={s.step}>
-            <span
-              class="demo-step-number"
-              style={s.stepNumber}
-              aria-hidden="true"
-            >
+          <li key={step.id} class="demo-step">
+            <span class="demo-step-number" aria-hidden="true">
               {index + 1}
             </span>
             <div>
-              <h3 class="demo-step-title" style={s.stepTitle}>
-                {step.title}
-              </h3>
-              <p class="demo-step-body" style={s.stepBody}>
-                {step.body}
-              </p>
+              <h3 class="demo-step-title">{step.title}</h3>
+              <p class="demo-step-body">{step.body}</p>
             </div>
           </li>
         ))}
       </ol>
-      <div class="demo-hint" style={s.hintBox}>
-        <h3 class="demo-hint-title" style={s.hintTitle}>
-          {demoTexts.steps.hintTitle}
-        </h3>
-        <p class="demo-hint-body" style={s.hintBody}>
-          {hint}
-        </p>
+      <div class="demo-hint">
+        <h3 class="demo-hint-title">{demoTexts.steps.hintTitle}</h3>
+        <p class="demo-hint-body">{hint}</p>
       </div>
       {(onMakeOwn || onBack) && (
-        <div class="demo-actions" style={s.actions}>
+        <div class="demo-actions">
           {onMakeOwn && (
             <button
               type="button"
               class="demo-button demo-button-primary"
-              style={s.primary}
               onClick={onMakeOwn}
             >
               {demoTexts.steps.makeOwn}
@@ -69,7 +53,6 @@ export function ExportSteps({
             <button
               type="button"
               class="demo-button demo-button-ghost"
-              style={s.ghost}
               onClick={onBack}
             >
               {demoTexts.steps.back}

@@ -29,7 +29,6 @@ export function chatTypeLabel(type: string | null): string {
 }
 
 export const verifyTexts = {
-  kicker: "Проверка",
   title: "Проверьте данные перед сборкой",
   chatNameFallback: "Чат",
   period: {

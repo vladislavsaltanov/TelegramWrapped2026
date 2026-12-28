@@ -62,9 +62,9 @@ export function TrackPickerView({
       class={className ? `soundtrack-picker ${className}` : "soundtrack-picker"}
       aria-labelledby="soundtrack-picker-title"
     >
-      <h3 id="soundtrack-picker-title" class="soundtrack-picker-title">
+      <h2 id="soundtrack-picker-title" class="soundtrack-picker-title">
         {texts.title}
-      </h3>
+      </h2>
       <p class="soundtrack-picker-hint">{texts.hint}</p>
 
       <label class="soundtrack-search">

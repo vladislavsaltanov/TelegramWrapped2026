@@ -1,79 +1,183 @@
-/* Functional verification form styles. */
-.verify-wrap {
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-}
+/* Verify form — flat groups separated by air and hairlines (no nested cards). */
 
 .verify {
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
   width: 100%;
   max-width: 640px;
-  margin: 0 auto;
-  padding: 0 0 1rem;
-}
-
-.verify-header h2 {
-  margin: 0 0 0.25rem;
-}
-
-.verify-kicker {
   margin: 0;
-  font-size: 0.9rem;
-  color: #444444;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.verify-header {
+  min-width: 0;
+}
+
+.verify-title {
+  font-size: clamp(28px, 4.4vw, 38px);
+  line-height: 1.16;
+  letter-spacing: -0.025em;
 }
 
 .verify-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-  border-top: 1px solid #cccccc;
+  gap: 10px;
+  padding: 24px 0 0;
+  margin: 24px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
 }
 
-.verify-group {
+.verify-chat {
+  padding-top: 20px;
+  margin-top: 20px;
+}
+
+.verify-chat-name {
   margin: 0;
-  padding: 0.25rem 0;
-  min-width: 0;
-  border: none;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
 }
 
-.verify-group legend {
-  padding: 0;
-  font-weight: 600;
-}
-
-.verify-chat-name,
 .verify-period {
-  margin: 0.2rem 0;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--accent-amber);
+  font-variant-numeric: tabular-nums;
 }
 
-.verify-field {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-  margin: 0.3rem 0;
+.verify-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-muted);
 }
 
 .verify-field label,
-.verify-field > span {
-  font-weight: 500;
+.verify-field > .verify-label,
+.verify-group legend {
+  font-size: 16px;
+  font-weight: 620;
+  color: var(--ink-strong);
+  letter-spacing: -0.01em;
 }
 
 .verify-field select,
 .verify-field input[type="text"],
 .verify-field input[type="number"] {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
-.verify-actions,
-.verify-buttons {
+.verify-group {
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.verify-group legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 20px;
+  font-weight: 680;
+}
+
+.verify-group > .verify-hint {
+  clear: both;
+}
+
+.verify-group > .verify-hint {
+  margin-bottom: 14px;
+}
+
+.verify-chapters {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.verify-chapter {
+  min-width: 0;
+}
+
+.verify-chapter .verify-field {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.verify-chapter .verify-field > span {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--ink-muted);
+}
+
+@media (min-width: 560px) {
+  .verify-chapter .verify-field {
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+}
+
+.verify-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-strong);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.verify-check input[type="checkbox"] {
+  margin-top: 1px;
+}
+
+.verify-hint {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.verify-error {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-error);
+}
+
+.verify-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.verify-confirm {
+  min-height: 50px;
+  padding: 12px 22px;
 }
 
 .verify select,

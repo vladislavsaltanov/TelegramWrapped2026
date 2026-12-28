@@ -171,7 +171,7 @@ export function OcrTrackImport(props: OcrTrackImportProps) {
 
   return (
     <section class="ocr-track-import" aria-label={t.title}>
-      <h4 class="ocr-title">{t.title}</h4>
+      <h3 class="ocr-title">{t.title}</h3>
       <p class="ocr-hint">{t.hint}</p>
 
       <label class="ocr-file-label">
@@ -245,7 +245,7 @@ export function OcrTrackImport(props: OcrTrackImportProps) {
 
       {phase === "verify" && (
         <div class="ocr-verify-panel" data-testid="ocr-verify-panel">
-          <h5>{t.verifyTitle}</h5>
+          <h4>{t.verifyTitle}</h4>
           <p class="ocr-verify-hint">{t.verifyHint}</p>
           <p class="ocr-selected-count" role="status">
             {t.selectedCountLabel(checkedCount, rows.length)}
@@ -348,7 +348,7 @@ export function OcrTrackImport(props: OcrTrackImportProps) {
 
       {phase === "results" && (
         <div class="ocr-results-panel">
-          <h5>{t.resultsTitle}</h5>
+          <h4>{t.resultsTitle}</h4>
           <p class="ocr-results-summary" role="status">
             {t.resultsSummary(
               matches.filter((m) => m.track !== null).length,

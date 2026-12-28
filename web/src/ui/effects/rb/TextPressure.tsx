@@ -5,6 +5,7 @@
 // Component ported from https://codepen.io/JuanFuentes/full/rgXKGQ
 import {
   type CSSProperties,
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -36,6 +37,9 @@ interface TextPressureProps {
   strokeWidth?: number;
   className?: string;
   minFontSize?: number;
+  maxFontSize?: number;
+  align?: "left" | "center";
+  wrapWords?: boolean;
 }
 
 interface Point {
@@ -155,6 +159,9 @@ const TextPressure: React.FC<TextPressureProps> = ({
   className = "",
 
   minFontSize = 24,
+  maxFontSize = 84,
+  align = "left",
+  wrapWords = false,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -287,22 +294,76 @@ const TextPressure: React.FC<TextPressureProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
+    let measureCtx: CanvasRenderingContext2D | null = null;
     const resize = () => {
       const { width: containerW, height: containerH } =
         container.getBoundingClientRect();
-      const nextFontSize = Math.max(
-        chars.length ? containerW / (chars.length / 2) : minFontSize,
-        minFontSize,
+      if (containerW <= 0) return;
+      // Prefer measuring the real laid-out letter spans so spaces, scaleX and the
+      // loaded Onest face are all accounted for exactly.
+      const spans = spansRef.current;
+      const measuredLayoutWidth = spans.reduce(
+        (sum, span) => sum + (span ? span.offsetWidth : 0),
+        0,
       );
-      setFontSize(nextFontSize);
+      const currentFontSize =
+        Number.parseFloat(titleRef.current?.style.fontSize || "") || fontSize;
+      const probe = 100;
+      measureCtx ??= document.createElement("canvas").getContext("2d");
+      let textWidth = 0;
+      if (measureCtx) {
+        measureCtx.font = `600 ${probe}px ${fontFamily}`;
+        textWidth = measureCtx.measureText(text).width;
+      }
+      let estimated = 0;
+      if (wrapWords && measureCtx) {
+        let widestEm = 0;
+        for (const word of text.split(" ")) {
+          if (!word) continue;
+          measureCtx.font = `650 ${probe}px ${fontFamily}`;
+          const wEm = (measureCtx.measureText(word).width / probe) * 1.05;
+          if (wEm > widestEm) widestEm = wEm;
+        }
+        const wordCap =
+          widestEm > 0 ? (containerW * 0.98) / widestEm : maxFontSize;
+        estimated = Math.min(maxFontSize, wordCap);
+      } else {
+        estimated =
+          measuredLayoutWidth > 0
+            ? (currentFontSize * (containerW * 0.98)) / measuredLayoutWidth
+            : textWidth > 0
+              ? (containerW * 0.96 * probe) / textWidth
+              : containerW / Math.max(1, chars.length * 0.56);
+        estimated = Math.min(maxFontSize, estimated);
+      }
+      const nextFontSize = Math.max(
+        minFontSize,
+        Math.round(estimated * 10) / 10,
+      );
+      setFontSize((prev) =>
+        Math.abs(prev - nextFontSize) < 0.35 ? prev : nextFontSize,
+      );
       setScaleY(scale && containerH > 0 ? containerH / nextFontSize : 1);
     };
 
     resize();
+    void document.fonts?.ready.then(resize);
+    document.fonts?.addEventListener?.("loadingdone", resize);
     const observer = new ResizeObserver(resize);
     observer.observe(container);
-    return () => observer.disconnect();
-  }, [chars.length, minFontSize, scale]);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener?.("loadingdone", resize);
+    };
+  }, [
+    chars.length,
+    minFontSize,
+    maxFontSize,
+    scale,
+    fontFamily,
+    text,
+    wrapWords,
+  ]);
 
   useEffect(() => {
     const title = titleRef.current;
@@ -462,13 +523,14 @@ const TextPressure: React.FC<TextPressureProps> = ({
     fontFamily,
     textTransform,
     fontSize,
-    lineHeight: 1,
+    lineHeight: wrapWords ? 1.04 : 1.05,
+    letterSpacing: "-0.028em",
     transform: `scale(1, ${scaleY})`,
     transformOrigin: "center top",
     margin: 0,
-    textAlign: "center",
+    textAlign: align,
     userSelect: "none",
-    whiteSpace: "nowrap",
+    whiteSpace: wrapWords ? "normal" : "nowrap",
     fontWeight: 300,
     width: "100%",
     color: textColor,
@@ -494,19 +556,55 @@ const TextPressure: React.FC<TextPressureProps> = ({
         className={`text-pressure-title${stroke ? " is-stroke" : ""}${className ? ` ${className}` : ""}`}
         style={titleStyle}
       >
-        {chars.map((char, i) => (
-          <span
-            key={i}
-            ref={(el) => {
-              spansRef.current[i] = el;
-            }}
-            data-char={char}
-            aria-hidden="true"
-            style={{ display: "inline-block" }}
-          >
-            {char}
-          </span>
-        ))}
+        {wrapWords
+          ? (() => {
+              let cursor = 0;
+              const words = text.split(" ").map((word) => {
+                const letters = Array.from(word).map((ch) => ({
+                  ch,
+                  index: cursor++,
+                }));
+                cursor += 1;
+                return letters;
+              });
+              return words.map((letters, wi) => (
+                <Fragment key={`w-${wi}`}>
+                  <span
+                    className="text-pressure-word"
+                    style={{ display: "inline-block", whiteSpace: "nowrap" }}
+                  >
+                    {letters.map(({ ch, index }) => (
+                      <span
+                        key={index}
+                        ref={(el) => {
+                          spansRef.current[index] = el;
+                        }}
+                        data-char={ch}
+                        aria-hidden="true"
+                        style={{ display: "inline-block" }}
+                      >
+                        {ch}
+                      </span>
+                    ))}
+                  </span>
+                  {wi < words.length - 1 ? " " : null}
+                </Fragment>
+              ));
+            })()
+          : chars.map((char, i) => (
+              <span
+                key={i}
+                ref={(el) => {
+                  spansRef.current[i] = el;
+                }}
+                data-char={char}
+                data-space={char === " " ? "true" : undefined}
+                aria-hidden="true"
+                style={{ display: "inline-block" }}
+              >
+                {char === " " ? "\u00A0" : char}
+              </span>
+            ))}
       </h1>
     </div>
   );

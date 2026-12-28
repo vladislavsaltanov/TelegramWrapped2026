@@ -16,3 +16,7 @@
   -webkit-text-stroke-width: var(--text-pressure-stroke-width);
   -webkit-text-stroke-color: var(--text-pressure-stroke-color);
 }
+
+.text-pressure-title span[data-space='true'] {
+  width: 0.3em;
+}

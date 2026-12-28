@@ -5,7 +5,6 @@ import {
   restoreStageLabel,
   restoreStageReturnHint,
 } from "./logic.ts";
-import { restoreStyles as s } from "./restoreStyles.ts";
 import { restoreTexts } from "./restoreTexts.ts";
 
 export interface RestorePromptProps {
@@ -22,42 +21,27 @@ export function RestorePrompt({
 }: RestorePromptProps) {
   if (sessions.length === 0) return null;
   return (
-    <section
-      class="restore-prompt"
-      style={s.section}
-      aria-labelledby="restore-title"
-    >
-      <h2 id="restore-title" class="restore-title" style={s.title}>
+    <section class="restore-prompt" aria-labelledby="restore-title">
+      <h2 id="restore-title" class="restore-title">
         {restoreTexts.title}
       </h2>
-      <ul
-        class="restore-list"
-        style={s.list}
-        aria-label={restoreTexts.a11y.list}
-      >
+      <ul class="restore-list" aria-label={restoreTexts.a11y.list}>
         {sessions.map((session) => (
-          <li
-            key={sessionKey(session.identity)}
-            class="restore-item"
-            style={s.item}
-          >
-            <div class="restore-meta" style={s.meta}>
-              <p class="restore-stage" style={s.stage}>
-                {restoreStageLabel(session.stage)}
-              </p>
-              <p class="restore-date" style={s.date}>
+          <li key={sessionKey(session.identity)} class="restore-item">
+            <div class="restore-meta">
+              <p class="restore-stage">{restoreStageLabel(session.stage)}</p>
+              <p class="restore-date">
                 {restoreTexts.savedAtPrefix}:{" "}
                 {formatRestoreDate(session.updatedAt)}
               </p>
-              <p class="restore-hint" style={s.hint}>
+              <p class="restore-hint">
                 {restoreStageReturnHint(session.stage)}
               </p>
             </div>
-            <div class="restore-actions" style={s.actions}>
+            <div class="restore-actions">
               <button
                 type="button"
                 class="restore-continue"
-                style={s.primary}
                 onClick={() => onContinue(session)}
               >
                 {restoreTexts.continueLabel}
@@ -65,7 +49,6 @@ export function RestorePrompt({
               <button
                 type="button"
                 class="restore-delete"
-                style={s.ghost}
                 onClick={() => onDelete(session)}
               >
                 {restoreTexts.deleteLabel}
@@ -74,9 +57,7 @@ export function RestorePrompt({
           </li>
         ))}
       </ul>
-      <p class="restore-note" style={s.note}>
-        {restoreTexts.retentionNote}
-      </p>
+      <p class="restore-note">{restoreTexts.retentionNote}</p>
     </section>
   );
 }

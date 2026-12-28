@@ -65,8 +65,9 @@ export function VerifyScreen({
   return (
     <form class="verify" aria-labelledby="verify-title" onSubmit={submit}>
       <header class="verify-header">
-        <p class="verify-kicker">{verifyTexts.kicker}</p>
-        <h2 id="verify-title">{verifyTexts.title}</h2>
+        <h1 id="verify-title" class="verify-title">
+          {verifyTexts.title}
+        </h1>
       </header>
 
       <div class="verify-card verify-chat">
@@ -74,7 +75,7 @@ export function VerifyScreen({
           {state.chat.name ?? verifyTexts.chatNameFallback}
         </p>
         {chatMeta.length > 0 && (
-          <p class="verify-hint">{chatMeta.join(" · ")}</p>
+          <p class="verify-hint">{chatMeta.join(", ")}</p>
         )}
       </div>
 
@@ -218,13 +219,13 @@ export function VerifyScreen({
           </label>
         ))}
         <p class="verify-hint">{verifyTexts.privacy.datesHint}</p>
-        <label>
+        <label class="verify-check">
           <input
             type="checkbox"
             id="verify-hide-typo"
             checked={hideTypoOfYear}
             onChange={(event) => setHideTypoOfYear(event.currentTarget.checked)}
-          />{" "}
+          />
           <span>{texts.hideTypoOfYearLabel}</span>
         </label>
       </fieldset>

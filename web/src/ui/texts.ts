@@ -547,12 +547,15 @@ export const texts = {
       archivistShareLabel: "сообщений >1000 символов (доля)",
       sessionMsgsLabel: "сообщений в сессии",
       sessionDurLabel: "длительность сессии",
+      maxSessionDur: "Самая долгая сессия по времени",
       sessionsTotalLabel: "сессий с разрывом >3 ч",
       rallyTurns: "ходов строгого чередования",
       rallyTime: "время на ралли",
       pingPongPair: "пинг-понг пары",
       quickTen: "10 ходов за минимальное время",
       chainDepth: "сообщений в цепочке вложенных reply",
+      deepestChain: "Самый глубокий тред",
+      latencyRatioLabel: "отношение медиан скорости ответа",
       descendants: "потомков-ответов у корня",
       rootDateLabel: "дата корневого сообщения",
       oldestGapLabel: "разрыв между исходным и ответом",
@@ -617,6 +620,11 @@ export const texts = {
       reactedMsgMilestone: "Самое реагируемое сообщение (реакций)",
       ordinalInYear: "номер по счёту в году",
       contextCoverageLabel: "доля доступных рекордов с контекстом",
+      charsShort: "симв.",
+      wordsShort: "слов",
+      differentAwardWinners: "разных людей забрали 3 титула стиля",
+      thresholdUsedLabel: "порог отбора участников",
+      repliesBetweenLabel: "ответы между людьми в одну сторону",
     },
     ctx: {
       shareOfPeriod: (pct: string) => `Доля от всех сообщений периода: ${pct}`,
@@ -659,6 +667,10 @@ export const texts = {
       noReplies:
         "В периоде нет ответов через reply_to с найденным исходным сообщением.",
       noSessions: "Недостаточно сессий (разрыв >3 ч) для расчёта этой метрики.",
+      noTextRuns:
+        "Нет серий из ≥2 подряд идущих текстовых сообщений одного автора.",
+      noContentReplies:
+        "Содержательных текстовых ответов (reply_to) в периоде не найдено.",
       dmOnly:
         "Эта рубрика считается только для личного чата (DM) с двумя участниками.",
       noNightTalk:

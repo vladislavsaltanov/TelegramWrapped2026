@@ -55,3 +55,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+/.workbuddy-ai
+/web/public/tesseract/
+/web/public/tessdata/

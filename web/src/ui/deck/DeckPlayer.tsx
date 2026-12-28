@@ -1,5 +1,6 @@
 import type { Deck, DeckSlide } from "@tgwrapped/contracts";
-import { useEffect, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { copyText } from "../../demo/phoneHelper.ts";
 import { downloadBlob, slideToPng } from "../../render/exportPng.ts";
 import { ensureFontsLoaded } from "../../render/fonts.ts";
@@ -22,17 +23,17 @@ import {
   slideProps,
   useDeckNavigation,
 } from "../navigation/index.ts";
-import { WakeSlider } from "../reactbits/index.ts";
 import { NowPlayingChip } from "../soundtrack/NowPlayingChip.tsx";
 import { texts } from "../texts.ts";
-import { DeckBackdrop } from "./DeckBackdrop.tsx";
-import { accentsForSlide, SlideDom } from "./SlideDom.tsx";
+import { ReceiptsTables, RecordsLibraryPanel } from "./RecordsLibraryPanel.tsx";
+import { SlideDom } from "./SlideDom.tsx";
 
 export interface DeckPlayerProps {
   deck: Deck;
   controller: SoundtrackController | null;
   soundtrack: SoundtrackSnapshot;
   variant?: "owner" | "shared";
+  nlpPanel?: ComponentChildren;
 }
 
 export function DeckPlayer({
@@ -40,10 +41,12 @@ export function DeckPlayer({
   controller,
   soundtrack,
   variant = "owner",
+  nlpPanel,
 }: DeckPlayerProps) {
   const shared = variant === "shared";
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportDone, setExportDone] = useState(false);
   const [createdLink, setCreatedLink] = useState<CreatedLink | null>(null);
   const [shareStatus, setShareStatus] = useState<
     "idle" | "creating" | "created" | "deleting" | "deleted" | "error"
@@ -51,21 +54,85 @@ export function DeckPlayer({
   const [shareError, setShareError] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
 
+  const [revealedScratches, setRevealedScratches] = useState<
+    ReadonlySet<string>
+  >(() => new Set<string>());
+  const [riddleChoices, setRiddleChoices] = useState<Record<string, string>>(
+    {},
+  );
+  const [selectedMirrorId, setSelectedMirrorId] = useState<string | null>(null);
+  const segmentSlideCounts = deck.segments.map((segment) =>
+    Math.min(5, Math.max(1, segment.slides.length)),
+  );
+  const riddleSubIndices = deck.segments.map((segment) =>
+    segment.slides
+      .map((item, subIndex) => (item.kind === "riddle" ? subIndex : -1))
+      .filter((subIndex) => subIndex >= 0),
+  );
   const riddleIndices = deck.segments
-    .map((segment, index) =>
-      segment.slides.some((item) => item.kind === "riddle") ? index : -1,
+    .map((_segment, index) =>
+      (riddleSubIndices[index]?.length ?? 0) > 0 ? index : -1,
     )
     .filter((index) => index >= 0);
+
   const nav = useDeckNavigation({
     count: deck.segments.length,
+    segmentSlideCounts,
     riddleIndices,
+    riddleSubIndices,
     segmentDurationMs: 30_000,
     riddleRevealMs: 15_000,
-    getSlideTitle: (index) => deck.segments[index]?.slides[0]?.title ?? null,
+    getSlideTitle: (segmentIndex, subIndex = 0) =>
+      deck.segments[segmentIndex]?.slides[subIndex]?.title ??
+      deck.segments[segmentIndex]?.slides[0]?.title ??
+      null,
   });
+
+  const [recordsPanelMode, setRecordsPanelMode] = useState<
+    "showcase" | "other" | null
+  >(null);
+  const pausedBeforeRecordsRef = useRef<boolean | null>(null);
+
+  const openRecordsPanel = (mode: "showcase" | "other") => {
+    if (recordsPanelMode === null) {
+      pausedBeforeRecordsRef.current = nav.state.paused;
+    }
+    if (!nav.state.paused) nav.setPaused(true);
+    setRecordsPanelMode(mode);
+  };
+
+  const closeRecordsPanel = () => {
+    setRecordsPanelMode(null);
+    const prev = pausedBeforeRecordsRef.current;
+    pausedBeforeRecordsRef.current = null;
+    if (prev !== null && nav.state.paused !== prev) {
+      nav.setPaused(prev);
+    }
+  };
+
+  useEffect(() => {
+    if (recordsPanelMode === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const prev = pausedBeforeRecordsRef.current;
+      pausedBeforeRecordsRef.current = null;
+      setRecordsPanelMode(null);
+      if (prev !== null) nav.setPaused(prev);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [recordsPanelMode, nav]);
   const index = nav.state.index;
-  const slide: DeckSlide | null = deck.segments[index]?.slides[0] ?? null;
-  const riddleRevealed = nav.state.riddlePhase === "revealed";
+  const subIndex = nav.state.subIndex;
+  const slide: DeckSlide | null =
+    deck.segments[index]?.slides[subIndex] ??
+    deck.segments[index]?.slides[0] ??
+    null;
+  const totalSegments = deck.segments.length;
+  const subCount = segmentSlideCounts[index] ?? 1;
+  const volumePercent = Math.round(soundtrack.volume * 100);
 
   useEffect(() => {
     document.body.classList.add("deck-open");
@@ -88,8 +155,10 @@ export function DeckPlayer({
     setExportError(null);
     try {
       await ensureFontsLoaded();
+      // PNG renders the revealed data state (scratch overlay is DOM-only).
       const blob = await slideToPng(slide);
       downloadBlob(blob, `wrapped-${String(index + 1).padStart(2, "0")}.png`);
+      setExportDone(true);
     } catch {
       setExportError(texts.downloadFailed);
     } finally {
@@ -102,6 +171,35 @@ export function DeckPlayer({
     if (controller.play()) return;
     void controller.prepare().then(() => {
       controller.play();
+    });
+  }
+
+  function handlePlayTrack(trackIndex: number) {
+    if (!controller) return;
+    // Selected tracks are mapped to segment slots 0..N-1 in SoundtrackController.
+    const target = Math.max(
+      0,
+      Math.min(totalSegments - 1, Math.trunc(trackIndex)),
+    );
+    controller.setSegment(target);
+    if (!controller.play()) {
+      void controller.prepare().then(() => {
+        controller.play();
+      });
+    }
+  }
+
+  function handleSelectRiddleOption(slideId: string, optionId: string) {
+    setRiddleChoices((prev) => ({ ...prev, [slideId]: optionId }));
+    nav.revealRiddle();
+  }
+
+  function handleRevealScratch(revealKey: string) {
+    setRevealedScratches((prev) => {
+      if (prev.has(revealKey)) return prev;
+      const next = new Set(prev);
+      next.add(revealKey);
+      return next;
     });
   }
 
@@ -148,58 +246,33 @@ export function DeckPlayer({
     }
   }
 
-  const riddleHidden =
-    nav.state.riddlePhase === "hidden" && nav.state.riddleRemainingMs !== null;
-  const segmentProgress = riddleHidden
-    ? 1 -
-      Math.max(0, nav.state.riddleRemainingMs ?? 0) /
-        Math.max(1, nav.state.riddleRevealMs)
-    : Math.min(1, nav.state.elapsedMs / Math.max(1, nav.state.durationMs));
-  const totalSegments = deck.segments.length;
-  const volumePercent = Math.round(soundtrack.volume * 100);
-  const [accentA, accentB] = accentsForSlide(index);
+  const linksEnabled =
+    !shared && soundtrack.configLoaded && soundtrack.config.links;
 
   return (
-    <section
-      class="stage deck-shell"
-      {...carouselProps()}
-      style={{ "--accent-a": accentA, "--accent-b": accentB }}
-    >
-      <DeckBackdrop />
-
+    <section class="stage deck-shell" {...carouselProps()}>
       <header class="deck-top">
         <span class="deck-brand">{texts.deck.brand}</span>
-        <div
-          class="deck-progress"
-          aria-hidden="true"
-          style={{ "--segments": totalSegments }}
-        >
-          {deck.segments.map((segment, segmentIndex) => {
-            const fill =
-              segmentIndex < index
-                ? 1
-                : segmentIndex === index
-                  ? segmentProgress
-                  : 0;
-            return (
-              <span
-                key={segment.id}
-                class={`deck-progress__bar ${
-                  segmentIndex === index ? "is-current" : ""
-                }`}
-              >
-                <span
-                  class="deck-progress__fill"
-                  style={{ width: `${(fill * 100).toFixed(1)}%` }}
-                />
-              </span>
-            );
-          })}
-        </div>
+        <nav class="deck-segment-nav" aria-label={texts.deck.progressLabel}>
+          {deck.segments.map((segment, segmentIndex) => (
+            <button
+              key={segment.id}
+              type="button"
+              data-nav-ignore="true"
+              aria-current={segmentIndex === index ? "step" : undefined}
+              aria-label={segment.slides[0]?.title ?? segment.id}
+              onClick={() => nav.goTo(segmentIndex)}
+            >
+              {segmentIndex + 1}
+            </button>
+          ))}
+        </nav>
         <span class="deck-counter">
           {index + 1} / {totalSegments}
         </span>
       </header>
+
+      {nlpPanel ? <div class="deck-nlp-slot">{nlpPanel}</div> : null}
 
       <div class="deck-stage">
         <div
@@ -213,25 +286,36 @@ export function DeckPlayer({
             class="deck-slide-host"
             {...slideProps(index, totalSegments, slide?.title ?? null)}
           >
-            {slide && (
+            {slide ? (
               <SlideDom
                 key={slide.id}
                 slide={slide}
                 deck={deck}
                 index={index}
-                riddleRevealed={riddleRevealed}
+                subIndex={subIndex}
+                riddleRevealed={nav.state.riddlePhase === "revealed"}
                 riddleRemainingMs={nav.state.riddleRemainingMs}
                 onRevealRiddle={nav.revealRiddle}
-                onShare={() => {
-                  void handleShare();
-                }}
-                canShare={
-                  !shared && soundtrack.configLoaded && soundtrack.config.links
+                chosenOptionId={riddleChoices[slide.id] ?? null}
+                onSelectRiddleOption={handleSelectRiddleOption}
+                selectedMirrorId={selectedMirrorId}
+                onSelectMirror={setSelectedMirrorId}
+                revealedScratches={revealedScratches}
+                onRevealScratch={handleRevealScratch}
+                scratchAutoReveal={
+                  nav.state.mode === "autoplay" && !nav.state.paused
                 }
+                onPlayTrack={handlePlayTrack}
+                canShare={linksEnabled}
                 shareBusy={
                   shareStatus === "creating" || shareStatus === "deleting"
                 }
+                onShare={() => {
+                  void handleShare();
+                }}
               />
+            ) : (
+              <p>{texts.noSlide}</p>
             )}
           </div>
         </div>
@@ -239,94 +323,235 @@ export function DeckPlayer({
 
       <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
 
-      <footer class="deck-dock">
-        <div class="deck-dock__row">
-          <div class="deck-nav">
-            <button
-              type="button"
-              aria-label={navigationTexts.previous}
-              disabled={!nav.canPrev}
-              onClick={nav.prev}
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              aria-label={navigationTexts.next}
-              disabled={!nav.canNext}
-              onClick={nav.next}
-            >
-              →
-            </button>
-            <button
-              class="deck-pause"
-              type="button"
-              aria-label={pauseButtonLabel(nav.state)}
-              onClick={() => {
-                const willPause = !nav.frozen;
-                nav.togglePause();
-                if (!controller) return;
-                if (willPause) controller.pause();
-                else controller.resume();
-              }}
-            >
-              {nav.state.paused ? "▶" : "⏸"}
-            </button>
-          </div>
-          {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
-            <NowPlayingChip
-              snapshot={soundtrack}
-              onTogglePause={() => {
-                if (!controller) return;
-                const snapshot = controller.getSnapshot();
-                if (snapshot.state === "paused") {
-                  controller.resume();
-                  nav.setPaused(false);
-                } else {
-                  controller.pause();
-                  nav.setPaused(true);
-                }
-              }}
-              onNext={() => {
-                controller?.next();
-                nav.next();
-              }}
-              onToggleMute={() => controller?.toggleMute()}
-            />
-          )}
+      {slide?.kind === "finale" &&
+      deck.recordsLibrary &&
+      deck.recordsLibrary.totalAvailable > 0 ? (
+        <div class="records-finale-actions" data-nav-ignore="true">
+          <button
+            type="button"
+            class="records-finale-showcase-btn"
+            onClick={() => openRecordsPanel("showcase")}
+          >
+            {texts.recordsLibrary.ui.showcaseButton}
+          </button>{" "}
+          <button
+            type="button"
+            class="records-finale-other-btn"
+            data-testid="records-other-stats-button"
+            onClick={() => openRecordsPanel("other")}
+          >
+            {texts.recordsLibrary.ui.otherButton}
+          </button>
         </div>
+      ) : null}
 
-        <div class="deck-dock__row deck-dock__row--secondary">
-          <div class="deck-volume">
-            <span class="deck-volume__label">{texts.deck.volume}</span>
-            <WakeSlider
-              value={volumePercent}
-              onChange={(next) => controller?.setVolume(next / 100)}
-              min={0}
-              max={100}
-              step={1}
-              bars={22}
-              height={26}
-              restHeight={7}
-              fillColor={accentA}
-              crestColor={accentB}
-              ariaLabel={texts.deck.volume}
-              formatValue={texts.deck.volumeValue}
-            />
-            <span class="deck-volume__value">{volumePercent}%</span>
+      {nav.state.mode === "explore" ? (
+        <aside
+          class="explore-panel"
+          data-nav-ignore="true"
+          aria-label={texts.exploreTocTitle}
+        >
+          <div class="explore-toc">
+            <h3>{texts.exploreTocTitle}</h3>
+            <ul class="plain-list">
+              {deck.segments.map((segment, segmentIndex) =>
+                segment.slides.slice(0, 5).map((item, sub) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      data-nav-ignore="true"
+                      aria-current={
+                        segmentIndex === index && sub === subIndex
+                          ? "true"
+                          : undefined
+                      }
+                      onClick={() => nav.goToSlide(segmentIndex, sub)}
+                    >
+                      {segmentIndex + 1}
+                      {sub > 0 ? `.${sub + 1}` : ""}. {item.title}
+                    </button>
+                  </li>
+                )),
+              )}
+            </ul>
           </div>
-          <div class="deck-actions">
+          <div class="receipts-panel">
+            <h4>{texts.receiptsTitle}</h4>
+            <ul class="plain-list">
+              {deck.segments[0]?.slides[0]?.kind === "prologue" ? (
+                <>
+                  <li>
+                    {texts.slides.messages}:{" "}
+                    {deck.segments[0].slides[0].data.msgCount}
+                  </li>
+                  <li>
+                    {texts.slides.activeDays}:{" "}
+                    {deck.segments[0].slides[0].data.activeDays}
+                  </li>
+                  <li>
+                    {texts.slides.participants}:{" "}
+                    {deck.segments[0].slides[0].data.participantCount}
+                  </li>
+                </>
+              ) : null}
+              <li>
+                {texts.deck.chapterNumber("")}: {deck.chapters.length}
+              </li>
+              <li>
+                {texts.slides.finaleTracks}: {deck.tracks.length}
+              </li>
+            </ul>
+            {deck.recordsLibrary ? (
+              <details class="receipts-library-all">
+                <summary>
+                  {texts.recordsLibrary.ui.exploreReceiptsTitle}
+                </summary>
+                <ul class="plain-list">
+                  {deck.recordsLibrary.items
+                    .filter(
+                      (item) =>
+                        item.available &&
+                        ((item.rows?.length ?? 0) > 0 ||
+                          (item.monthly?.length ?? 0) > 0),
+                    )
+                    .map((item) => (
+                      <li key={item.num}>
+                        <details>
+                          <summary>{item.title}</summary>
+                          <ReceiptsTables item={item} deck={deck} />
+                        </details>
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        </aside>
+      ) : null}
+
+      {recordsPanelMode !== null && deck.recordsLibrary ? (
+        <RecordsLibraryPanel
+          library={deck.recordsLibrary}
+          deck={deck}
+          mode={recordsPanelMode}
+          onClose={closeRecordsPanel}
+          onSwitchMode={openRecordsPanel}
+        />
+      ) : null}
+
+      <footer class="deck-controls">
+        <div class="deck-controls__row">
+          <div class="deck-controls__left">
+            <button
+              type="button"
+              class="deck-toc-btn"
+              data-nav-ignore="true"
+              onClick={() => {
+                if (nav.state.mode === "explore") nav.resumeAutoplay();
+                else nav.enterExplore();
+              }}
+            >
+              {nav.state.mode === "explore"
+                ? texts.exploreCloseLabel
+                : texts.exploreOpenLabel}
+            </button>
+            {deck.recordsLibrary && deck.recordsLibrary.totalAvailable > 0 ? (
+              <button
+                type="button"
+                class="deck-records-btn"
+                data-nav-ignore="true"
+                data-testid="records-showcase-button"
+                onClick={() => openRecordsPanel("showcase")}
+              >
+                {texts.recordsLibrary.ui.showcaseShortButton}
+              </button>
+            ) : null}
+            <div class="deck-keys">
+              <button
+                type="button"
+                class="deck-key"
+                aria-label={navigationTexts.previous}
+                disabled={index === 0 && subIndex === 0}
+                onClick={() => nav.prev()}
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                class="deck-key deck-pause"
+                aria-label={pauseButtonLabel(nav.state)}
+                onClick={() => {
+                  const willPause = !nav.frozen;
+                  nav.togglePause();
+                  if (!controller) return;
+                  if (willPause) controller.pause();
+                  else controller.resume();
+                }}
+              >
+                {nav.state.paused ? texts.deck.resume : texts.deck.pause}
+              </button>
+              <button
+                type="button"
+                class="deck-key"
+                aria-label={navigationTexts.next}
+                disabled={
+                  index >= totalSegments - 1 && subIndex >= subCount - 1
+                }
+                onClick={() => nav.next()}
+              >
+                →
+              </button>
+            </div>
+            {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
+              <NowPlayingChip
+                snapshot={soundtrack}
+                onTogglePause={() => {
+                  if (!controller) return;
+                  const snapshot = controller.getSnapshot();
+                  if (snapshot.state === "paused") {
+                    controller.resume();
+                    nav.setPaused(false);
+                  } else {
+                    controller.pause();
+                    nav.setPaused(true);
+                  }
+                }}
+                onNext={() => {
+                  controller?.next();
+                  nav.next();
+                }}
+                onToggleMute={() => controller?.toggleMute()}
+              />
+            )}
+          </div>
+          <div class="deck-controls__right">
+            <label class="deck-volume">
+              <span>{texts.deck.volume}</span>{" "}
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={volumePercent}
+                aria-valuenow={volumePercent}
+                aria-label={texts.deck.volume}
+                onInput={(event) => {
+                  const next = Number(event.currentTarget.value);
+                  if (Number.isFinite(next)) controller?.setVolume(next / 100);
+                }}
+              />
+            </label>
             <button
               type="button"
               class="deck-action"
+              disabled={exporting}
               onClick={() => {
                 void handleExport();
               }}
-              disabled={exporting}
             >
-              {exporting ? "…" : texts.downloadPng}
+              {texts.downloadPng}
             </button>
-            {!shared && soundtrack.configLoaded && soundtrack.config.links && (
+            {linksEnabled ? (
               <button
                 type="button"
                 class="deck-action"
@@ -341,13 +566,13 @@ export function DeckPlayer({
                   ? texts.share.creating
                   : texts.share.button}
               </button>
-            )}
+            ) : null}
             {shared &&
               soundtrack.state !== "default" &&
               soundtrack.state !== "playing" && (
                 <button
                   type="button"
-                  class="deck-action deck-action--primary"
+                  class="deck-action"
                   onClick={startSharedMusic}
                 >
                   {texts.deck.playMusic}
@@ -356,21 +581,27 @@ export function DeckPlayer({
           </div>
         </div>
 
-        {exportError !== null && (
+        {exportDone && exportError === null ? (
+          <p class="hint" role="status">
+            {texts.downloadDone}
+          </p>
+        ) : null}
+        {exportError !== null ? (
           <p class="error" role="alert">
             {exportError}
           </p>
-        )}
+        ) : null}
 
-        {!shared && soundtrack.configLoaded && soundtrack.config.links && (
+        {linksEnabled ? (
           <section class="share-panel" aria-label={texts.share.button}>
-            {shareStatus === "created" && createdLink && (
+            {shareStatus === "created" && createdLink ? (
               <>
                 <p class="hint">{texts.share.created}</p>
                 <p class="share-url">{createdLink.url}</p>
                 <div class="share-actions">
                   <button
                     type="button"
+                    data-nav-ignore="true"
                     onClick={() => {
                       void handleCopyLink();
                     }}
@@ -379,6 +610,7 @@ export function DeckPlayer({
                   </button>
                   <button
                     type="button"
+                    data-nav-ignore="true"
                     onClick={() => {
                       void handleDeleteLink();
                     }}
@@ -387,24 +619,24 @@ export function DeckPlayer({
                   </button>
                 </div>
               </>
-            )}
-            {shareStatus === "deleting" && (
+            ) : null}
+            {shareStatus === "deleting" ? (
               <p class="hint" role="status">
                 {texts.share.deleting}
               </p>
-            )}
-            {shareStatus === "deleted" && (
+            ) : null}
+            {shareStatus === "deleted" ? (
               <p class="hint" role="status">
                 {texts.share.deleted}
               </p>
-            )}
-            {shareError !== null && (
+            ) : null}
+            {shareError !== null ? (
               <p class="error" role="alert">
                 {shareError}
               </p>
-            )}
+            ) : null}
           </section>
-        )}
+        ) : null}
       </footer>
 
       <DeckNavigationAnnouncer text={nav.announcerText} />

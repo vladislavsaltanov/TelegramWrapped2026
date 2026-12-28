@@ -155,6 +155,8 @@ export interface TiltSummary {
   share: number;
   signs: string[];
   confidenceNote: string;
+  /** Optional per-tilt shares (NLP probabilities or local shares). */
+  shares?: Partial<Record<TiltCode, number>>;
 }
 
 export interface WordsData {
@@ -166,6 +168,10 @@ export interface WordsData {
   tilt: TiltSummary | null;
   /** Optional L5 YoY block (segment 8). */
   yoy?: YoyData;
+  /** Top words per month after cross-month dedup (only months with >=3 unique words). */
+  monthlyTop?: Array<{ month: string; words: WordCount[] }>;
+  /** Optional chat mood from server NLP sample, "по выборке из N". */
+  mood?: EmotionsData;
   /** Only for DM. */
   pairWords: {
     shared: WordCount[];
@@ -199,6 +205,13 @@ export interface MirrorAxis {
   value: number;
 }
 
+export interface MirrorHighlight {
+  code: string;
+  label: string;
+  value: string;
+  detail?: string;
+}
+
 export interface MirrorCard {
   participantId: string;
   superpower: { code: SuperpowerCode; label: string; evidence: number } | null;
@@ -212,6 +225,8 @@ export interface MirrorCard {
   twinId: string | null;
   /** Optional L4 server tone, "по выборке из N". */
   emotions?: EmotionsData;
+  /** Up to 7 seeded highlight kinds chosen by chat+year+participantId seed. */
+  highlights?: MirrorHighlight[];
 }
 
 export interface PairRole {
@@ -238,6 +253,73 @@ export interface FinaleData {
 
 export interface RecordData {
   records: RecordFact[];
+}
+
+/** Local-only library of the 46 brainstorm records/metrics (FINAL_PLAN §8.2, #60). */
+export type RecordsGroupCode = "A" | "B" | "C" | "D" | "E" | "F" | "G";
+
+export interface RecordsRow {
+  /** Non-name label text (metric, date, word, bigram, domain). Empty when only people are shown. */
+  label: string;
+  value: string | number;
+  participantId?: string;
+  targetParticipantId?: string;
+}
+
+export interface RecordsMonthRow {
+  /** "YYYY-MM" (month precision stays valid under hideDates). */
+  month: string;
+  label: string;
+  value: string | number;
+}
+
+export interface RecordsGuessOption {
+  id: string;
+  /** Empty when participantId carries the label. */
+  label: string;
+  participantId?: string;
+}
+
+/** Guess-before-reveal prompt on big records (FINAL_PLAN §8.2 item 44). */
+export interface RecordsGuess {
+  question: string;
+  options: RecordsGuessOption[];
+  correctOptionId: string;
+}
+
+export interface RecordsLibraryItem {
+  /** 1..46 position from FINAL_PLAN §8.2. */
+  num: number;
+  code: string;
+  group: RecordsGroupCode;
+  title: string;
+  available: boolean;
+  value: string | number;
+  participantId?: string;
+  targetParticipantId?: string;
+  /** Big-number context: percentile, period share or peak-month/author-median comparison (item 46). */
+  context?: string;
+  detail?: string;
+  /** Honest reason when available is false (never fake values). */
+  reason?: string;
+  /** Key auxiliary facts (max 6). */
+  facts?: RecordsRow[];
+  /** Top list up to 20 entries (Receipts item 45). */
+  rows?: RecordsRow[];
+  /** Monthly table up to 12 entries (Receipts item 45). */
+  monthly?: RecordsMonthRow[];
+  /** Full 7x24 matrix (168 ints) or pair curves (48 ints). */
+  grid?: number[];
+  guess?: RecordsGuess;
+}
+
+export interface RecordsLibrary {
+  /** Number of items with available === true (0..46). */
+  totalAvailable: number;
+  /** Up to 20 unique item `num`s chosen by chat seed from available items. */
+  featuredNums: number[];
+  /** Exactly 46 items ordered by num 1..46. */
+  items: RecordsLibraryItem[];
 }
 
 export type SlideData =
@@ -295,4 +377,9 @@ export interface Deck {
   /** 10 segments × 30 s for L1; slides inside a segment are L5 extension. */
   segments: DeckSegment[];
   tracks: DeckTrack[];
+  /**
+   * Local-only 46-record library (seeded 20 + «Остальная статистика»).
+   * Never included in LinkPayload; absent on shared link decks.
+   */
+  recordsLibrary?: RecordsLibrary;
 }

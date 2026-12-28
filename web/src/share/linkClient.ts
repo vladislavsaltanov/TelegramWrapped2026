@@ -617,10 +617,24 @@ function isWindowSnapshot(value: unknown): boolean {
   );
 }
 
+function isTiltShares(value: unknown): boolean {
+  if (!isObject(value) || Object.keys(value).length > TILT_CODES.length) {
+    return false;
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    if (!isOneOf(key, TILT_CODES) || !isNum(entry, 0, 1)) return false;
+  }
+  return true;
+}
+
 function isTiltSummary(value: unknown): boolean {
   if (
     !isObject(value) ||
-    !exactKeys(value, ["code", "label", "share", "signs", "confidenceNote"])
+    !exactKeys(
+      value,
+      ["code", "label", "share", "signs", "confidenceNote"],
+      ["shares"],
+    )
   ) {
     return false;
   }
@@ -629,7 +643,8 @@ function isTiltSummary(value: unknown): boolean {
     isString(value.label, 1, 100) &&
     isNum(value.share, 0, 1) &&
     isArrayOf(value.signs, 20, (item) => isString(item, 0, 100)) &&
-    isString(value.confidenceNote, 1, 100)
+    isString(value.confidenceNote, 1, 100) &&
+    (value.shares === undefined || isTiltShares(value.shares))
   );
 }
 
@@ -705,13 +720,24 @@ function isPairWords(value: unknown): boolean {
   return true;
 }
 
+function isMonthlyTopEntry(value: unknown): boolean {
+  if (!isObject(value) || !exactKeys(value, ["month", "words"])) {
+    return false;
+  }
+  return (
+    typeof value.month === "string" &&
+    MONTH_DATE_RE.test(value.month) &&
+    isArrayOf(value.words, 20, isWordCount, 3)
+  );
+}
+
 function isWordsData(value: unknown): boolean {
   if (
     !isObject(value) ||
     !exactKeys(
       value,
       ["topWords", "born", "died", "thenNow", "tilt", "pairWords"],
-      ["yoy"],
+      ["yoy", "monthlyTop", "mood"],
     )
   ) {
     return false;
@@ -735,6 +761,13 @@ function isWordsData(value: unknown): boolean {
   if (value.tilt !== null && !isTiltSummary(value.tilt)) return false;
   if (value.pairWords !== null && !isPairWords(value.pairWords)) return false;
   if (Object.hasOwn(value, "yoy") && !isYoyData(value.yoy)) return false;
+  if (
+    value.monthlyTop !== undefined &&
+    !isArrayOf(value.monthlyTop, 12, isMonthlyTopEntry)
+  ) {
+    return false;
+  }
+  if (value.mood !== undefined && !isEmotionsData(value.mood)) return false;
   return true;
 }
 
@@ -843,7 +876,7 @@ function isMirrorCard(value: unknown): boolean {
         "type",
         "twinId",
       ],
-      ["emotions"],
+      ["emotions", "highlights"],
     )
   ) {
     return false;
@@ -890,7 +923,28 @@ function isMirrorCard(value: unknown): boolean {
   if (Object.hasOwn(value, "emotions") && !isEmotionsData(value.emotions)) {
     return false;
   }
+  if (
+    value.highlights !== undefined &&
+    !isArrayOf(value.highlights, 7, isMirrorHighlight)
+  ) {
+    return false;
+  }
   return true;
+}
+
+function isMirrorHighlight(value: unknown): boolean {
+  if (
+    !isObject(value) ||
+    !exactKeys(value, ["code", "label", "value"], ["detail"])
+  ) {
+    return false;
+  }
+  return (
+    isString(value.code, 1, 64) &&
+    isString(value.label, 1, 100) &&
+    isString(value.value, 1, 200) &&
+    (value.detail === undefined || isString(value.detail, 1, 200))
+  );
 }
 
 function isMirrorData(value: unknown): boolean {

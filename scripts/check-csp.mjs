@@ -68,7 +68,11 @@ function startStaticServer(apiPort, webPort) {
           port: apiPort,
           path: req.url,
           method: req.method,
-          headers: { ...req.headers, host: `127.0.0.1:${apiPort}` },
+          // Like Caddy reverse_proxy: preserve original Host for Origin checks.
+          headers: {
+            ...req.headers,
+            "x-forwarded-for": "127.0.0.1",
+          },
         },
         (upstream) => {
           res.writeHead(upstream.statusCode ?? 502, {
@@ -304,14 +308,9 @@ try {
     await page
       .getByRole("heading", { name: "Telegram Wrapped 2026" })
       .waitFor({ timeout: 15_000 });
-    const startCanvas = page.locator(".start-topography canvas");
-    await startCanvas.waitFor({ timeout: 15_000 });
-    const startHasWebgl = await startCanvas.evaluate((el) => {
-      const canvas = el;
-      return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
-    });
-    if (!startHasWebgl)
-      throw new Error("start Topography WebGL is not available");
+    await page
+      .locator('input[type="file"]')
+      .waitFor({ state: "visible", timeout: 15_000 });
     await page.getByRole("button", { name: "Смотреть демо" }).click();
     await page.locator(".deck-counter").waitFor({ timeout: 15_000 });
     if ((await page.locator(".deck-counter").textContent()) !== "1 / 10") {
@@ -334,28 +333,19 @@ try {
     );
     const state = await page.evaluate(async () => {
       await document.fonts.ready;
-      const background = document.querySelector(".background-canvas");
-      const audio = window.__audio?.[0];
+      const slide = document
+        .querySelector(".deck-slide")
+        ?.getBoundingClientRect();
       return {
-        backgroundWidth: background?.width ?? 0,
-        backgroundCss: background?.style.background.length ?? 0,
+        slideWidth: slide?.width ?? 0,
+        slideHeight: slide?.height ?? 0,
         fontLoaded: Array.from(document.fonts).some(
           (face) => face.family.includes("Onest") && face.status === "loaded",
         ),
-        displayLoaded: Array.from(document.fonts).some(
-          (face) =>
-            face.family.includes("Unbounded") && face.status === "loaded",
-        ),
-        audioPaused: audio?.paused ?? true,
       };
     });
-    if (
-      state.backgroundWidth <= 0 ||
-      state.backgroundCss <= 0 ||
-      !state.fontLoaded ||
-      !state.displayLoaded
-    ) {
-      throw new Error(`background/font check failed: ${JSON.stringify(state)}`);
+    if (state.slideWidth <= 0 || state.slideHeight <= 0 || !state.fontLoaded) {
+      throw new Error(`render/font check failed: ${JSON.stringify(state)}`);
     }
     const pause = page.locator(".deck-pause");
     await pause.click();
@@ -441,7 +431,7 @@ try {
         null,
         { timeout: 10_000 },
       );
-      await page.getByRole("button", { name: "Следующий слайд" }).click();
+      await page.keyboard.press("ArrowRight");
       await page.waitForFunction(
         () => document.querySelector(".deck-counter")?.textContent === "2 / 10",
       );
@@ -512,7 +502,7 @@ try {
         null,
         { timeout: 15_000 },
       );
-      await viewer.getByRole("button", { name: "Следующий слайд" }).click();
+      await viewer.keyboard.press("ArrowRight");
       await viewer
         .locator(".link-viewer--deck .deck-counter")
         .filter({ hasText: "2 / 10" })

@@ -50,6 +50,8 @@ describe("navigation initial state", () => {
     const state = createNavState();
     expect(state).toEqual({
       index: 0,
+      subIndex: 0,
+      segmentSlideCounts: Array.from({ length: DEFAULT_COUNT }, () => 1),
       count: DEFAULT_COUNT,
       mode: "autoplay",
       paused: false,
@@ -763,5 +765,36 @@ describe("accessibility helpers and Russian labels", () => {
     expect(navigationTexts.slideOf(2, 10, "Глава")).toBe(
       "Слайд 2 из 10: Глава",
     );
+  });
+});
+
+describe("multi-slide segments for DM rubrics", () => {
+  it("steps through sub-slides without changing segment counter and splits 30s budget", () => {
+    let state = createNavState({
+      count: 10,
+      segmentSlideCounts: [2, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    });
+    expect(state.index).toBe(0);
+    expect(state.subIndex).toBe(0);
+    state = navReducer(state, { type: "tick", deltaMs: 15_000 });
+    expect(state.index).toBe(0);
+    expect(state.subIndex).toBe(1);
+    expect(state.elapsedMs).toBe(0);
+    state = navReducer(state, { type: "next" });
+    expect(state.index).toBe(1);
+    expect(state.subIndex).toBe(0);
+    state = navReducer(state, { type: "prev" });
+    expect(state.index).toBe(0);
+    expect(state.subIndex).toBe(1);
+    expect(canGoNext(state)).toBe(true);
+    expect(canGoPrev(state)).toBe(true);
+  });
+
+  it("keeps default behaviour when segmentSlideCounts is omitted", () => {
+    let state = createNavState();
+    state = navReducer(state, { type: "next" });
+    expect(state.index).toBe(1);
+    expect(state.subIndex).toBe(0);
+    expect(canGoNext(state)).toBe(true);
   });
 });

@@ -12,7 +12,8 @@
   "dependencies": {
     "@streamparser/json": "0.0.26",
     "@tgwrapped/contracts": "workspace:*",
-    "preact": "11.3.0"
+    "preact": "11.3.0",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "vite": "8.4.4"

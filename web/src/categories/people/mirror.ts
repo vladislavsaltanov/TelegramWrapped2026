@@ -12,6 +12,7 @@ import type {
   WordCount,
 } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
+import { buildLocalMirrorHighlights } from "../../deck/mirrorHighlights.ts";
 import type { MessageRecord } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
 import {
@@ -214,12 +215,12 @@ function buildType(axes: readonly MirrorAxis[]): MirrorCard["type"] {
   } else if (volume >= 0.5) {
     code = "archivist";
     evidenceCodes = ["volume", "regularity"];
-  } else if (replySpeed >= 0.7 && regularity >= 0.5) {
-    code = "companion";
-    evidenceCodes = ["replySpeed", "regularity"];
   } else if (volume < 0.25 && initiative < 0.3) {
     code = "silenceKeeper";
     evidenceCodes = ["volume", "initiative"];
+  } else if (replySpeed >= 0.7 && regularity >= 0.5) {
+    code = "companion";
+    evidenceCodes = ["replySpeed", "regularity"];
   } else {
     code = "companion";
     evidenceCodes = ["replySpeed", "regularity"];
@@ -638,7 +639,7 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
       }
     }
 
-    return {
+    const assembled: MirrorCard = {
       participantId: base.participant.id,
       superpower,
       fastestReplyToId,
@@ -648,6 +649,21 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
       axes: base.axes,
       type: buildType(base.axes),
       twinId,
+    };
+    const highlights = buildLocalMirrorHighlights(
+      assembled,
+      input.seedKey ?? `${meta.chatKind}|mirror`,
+      {
+        resolveName: (pid) => {
+          if (!pid) return null;
+          const found = input.participants.find((p) => p.id === pid);
+          return found?.name ?? null;
+        },
+      },
+    );
+    return {
+      ...assembled,
+      ...(highlights.length > 0 ? { highlights } : {}),
     };
   });
 
@@ -659,11 +675,44 @@ function computeMirror(input: PeopleAnalysisInput): MirrorComputation {
       let roleFirst = first.superpower?.label ?? peopleTexts.universalRole;
       let roleSecond = second.superpower?.label ?? peopleTexts.universalRole;
       if (roleFirst === roleSecond) {
-        if (roleFirst === peopleTexts.universalRole) {
-          roleFirst = peopleTexts.companionRole;
-        } else {
-          roleSecond = peopleTexts.companionRole;
+        // Distinct roles from the most contrasting behavioral axis, never an arbitrary overwrite.
+        const contrasts: Array<{ axis: string; high: string; low: string }> = [
+          {
+            axis: "initiative",
+            high: "Двигатель разговора",
+            low: "Подхватывает нить",
+          },
+          {
+            axis: "replySpeed",
+            high: "Мгновенный отклик",
+            low: "Отвечает обдуманно",
+          },
+          { axis: "volume", high: "Много пишет", low: "Пишет точечно" },
+          {
+            axis: "expressiveness",
+            high: "Эмоциональный тон",
+            low: "Спокойный тон",
+          },
+          { axis: "night", high: "Ночной ритм", low: "Дневной ритм" },
+        ];
+        let best: { high: string; low: string; diff: number } | null = null;
+        for (const c of contrasts) {
+          const a = axisValue(first.axes, c.axis);
+          const b = axisValue(second.axes, c.axis);
+          const diff = Math.abs(a - b);
+          if (!best || diff > best.diff) {
+            best = {
+              high: a >= b ? c.high : c.low,
+              low: a >= b ? c.low : c.high,
+              diff,
+            };
+          }
         }
+        roleFirst =
+          best?.high ?? first.superpower?.label ?? peopleTexts.companionRole;
+        roleSecond =
+          best?.low ?? second.superpower?.label ?? peopleTexts.companionRole;
+        if (roleFirst === roleSecond) roleSecond = peopleTexts.companionRole;
       }
       const evidenceOf = (card: MirrorCard): string => {
         const initiative = axisValue(card.axes, "initiative");

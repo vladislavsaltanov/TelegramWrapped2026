@@ -16,6 +16,7 @@ import type {
   WordCount,
   WordsData,
 } from "@tgwrapped/contracts";
+import { type DmSceneAggregates, withDmSceneSlides } from "../deck/dmScenes.ts";
 import { texts } from "../ui/texts.ts";
 
 const DEMO_PARTICIPANTS: readonly DeckParticipant[] = [
@@ -354,7 +355,7 @@ function makeSlides(): DeckSlide[] {
       ],
       correctOptionId: "p3",
       reveal:
-        "«дедлайн» первым(ой) сказала Вера 2026-01-02. Потом это слово повторили 87 раз(а). В этой истории чата.",
+        "Первое «дедлайн» в этом году — Вера, 2026-01-02. Повторов за год: 87.",
       detail: {
         word: "дедлайн",
         day: "2026-01-02",
@@ -964,6 +965,76 @@ function makeDmSlides(): DeckSlide[] {
   ];
 }
 
+/** Детерминированная синтетика DM-агрегатов, согласованная с главами демо (15 600 сообщений). */
+function buildDemoDmSceneAggregates(): DmSceneAggregates {
+  // Realistic seasonal profile: warm holidays, quiet early spring, summer rise, peak late autumn.
+  const monthCurve = [
+    1.25, 0.85, 0.72, 0.9, 1.05, 1.38, 1.48, 1.15, 0.78, 1.08, 1.35, 1.62,
+  ];
+  const weights = Array.from({ length: 365 }, (_, day) => {
+    const date = new Date(Date.UTC(2026, 0, 1 + day));
+    const m = monthCurve[date.getUTCMonth()] ?? 1;
+    // Create realistic quiet weekends/gaps so longest streak feels authentic (~47 days).
+    const gap =
+      (day >= 45 && day <= 46) ||
+      (day >= 92 && day <= 94) ||
+      (day >= 145 && day <= 146) ||
+      (day >= 200 && day <= 201) ||
+      (day >= 248 && day <= 249) ||
+      (day >= 302 && day <= 303);
+    if (gap) return { day, w: 0 };
+    const wave =
+      0.85 + 0.35 * Math.sin(day * 0.71) + 0.22 * Math.cos(day * 0.23);
+    return { day, w: Math.max(0.18, m * wave) };
+  });
+  const byDay: Record<string, number> = {};
+  // Главы демо: янв–апр (120 дн.), май–авг (123 дн.), сен–дек (122 дн.).
+  const ranges: Array<[number, number, number]> = [
+    [0, 120, 5100],
+    [120, 243, 5600],
+    [243, 365, 4900],
+  ];
+  for (const [from, to, target] of ranges) {
+    const slice = weights.slice(from, to);
+    const sumW = slice.reduce((sum, item) => sum + item.w, 0);
+    const exact = slice.map((item) => (item.w / sumW) * target);
+    const floors = exact.map(Math.floor);
+    let remainder = target - floors.reduce((sum, v) => sum + v, 0);
+    const order = exact
+      .map((value, idx) => ({ idx, frac: value - Math.floor(value) }))
+      .filter((entry) => (slice[entry.idx]?.w ?? 0) > 0)
+      .sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < order.length && remainder > 0; i += 1, remainder -= 1) {
+      const idx = order[i]?.idx ?? 0;
+      floors[idx] = (floors[idx] ?? 0) + 1;
+    }
+    slice.forEach((item, i) => {
+      const date = new Date(Date.UTC(2026, 0, 1 + item.day));
+      const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(date.getUTCDate()).padStart(2, "0");
+      byDay[`${mm}-${dd}`] = floors[i] ?? 0;
+    });
+  }
+  let maxStreakDays = 0;
+  let run = 0;
+  for (const value of Object.values(byDay)) {
+    run = value > 0 ? run + 1 : 0;
+    if (run > maxStreakDays) maxStreakDays = run;
+  }
+  // 24 часа, сумма = 15 600 (вечерний подъём к 22:00, тихое утро 05:00–08:00).
+  const rawHours = [
+    520, 610, 540, 360, 210, 160, 140, 180, 310, 460, 520, 610, 680, 640, 590,
+    570, 620, 710, 860, 980, 1150, 1240, 1160, 880,
+  ];
+  const rawSum = rawHours.reduce((a, b) => a + b, 0);
+  const hourHist = rawHours.map((v) => Math.round((v / rawSum) * 15600));
+  return {
+    byDay,
+    hourHist,
+    maxStreakDays,
+  };
+}
+
 /** Deterministic synthetic demo deck for a personal chat (DM). */
 export function buildDemoDmDeck(): Deck {
   const slides = makeDmSlides();
@@ -977,7 +1048,7 @@ export function buildDemoDmDeck(): Deck {
     { id: "p1", name: "Аня", msgCount: 8420 },
     { id: "p2", name: "Миша", msgCount: 7180 },
   ];
-  return {
+  const base: Deck = {
     version: 1,
     mode: "dm",
     year: 2026,
@@ -1011,4 +1082,5 @@ export function buildDemoDmDeck(): Deck {
     segments,
     tracks: [],
   };
+  return withDmSceneSlides(base, buildDemoDmSceneAggregates());
 }

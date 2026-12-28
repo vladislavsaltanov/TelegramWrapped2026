@@ -1,6 +1,8 @@
 import { thresholds, type WordCount } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
+import { canonWord } from "../../text/canon.ts";
+import { smartMergeCanons } from "../../text/smartMerge.ts";
 import { forEachWord } from "../../text/tokenize.ts";
 import { becameWindows } from "../people/helpers.ts";
 import {
@@ -192,6 +194,40 @@ export function scanStory(
   let totalEligibleWords = 0;
   const minLength = thresholds.text.minTopWordLength;
   const excludeNumeric = thresholds.text.excludeNumericFromTops;
+  const messageList: readonly MessageRecord[] = Array.isArray(messages)
+    ? messages
+    : [...messages];
+
+  // ChatMap grouping pre-pass: frequency of each normalized eligible word in the year.
+  const freqByNorm = new Map<string, number>();
+  for (const m of messageList) {
+    if (!isInPeriod(m.day, period)) continue;
+    forEachWord(m.text, (raw) => {
+      const info = cache.get(raw);
+      if (info.numeric && excludeNumeric) return;
+      if (info.length < minLength || info.stop) return;
+      freqByNorm.set(info.norm, (freqByNorm.get(info.norm) ?? 0) + 1);
+    });
+  }
+  const canonFreq = new Map<string, number>();
+  const canonCache = new Map<string, string>();
+  for (const [norm, count] of freqByNorm) {
+    const c = canonWord(norm, freqByNorm);
+    canonCache.set(norm, c);
+    canonFreq.set(c, (canonFreq.get(c) ?? 0) + count);
+  }
+  const merge = smartMergeCanons(canonFreq, {
+    minLength: 6,
+    jaccard: 0.5,
+    minSharedTrigrams: 2,
+    postingCap: 300,
+    timeLimitMs: 1500,
+  });
+  const groupOfNorm = (norm: string): string => {
+    const c = canonCache.get(norm) ?? canonWord(norm, freqByNorm);
+    return merge.rootByWord.get(c) ?? c;
+  };
+
   const tiltMasks = Array.isArray(messages)
     ? new Uint32Array(messages.length)
     : null;
@@ -243,7 +279,7 @@ export function scanStory(
     return bit;
   }
 
-  for (const message of messages) {
+  for (const message of messageList) {
     let tiltMask = 0;
     if (!isInPeriod(message.day, period)) {
       forEachWord(message.text, (raw) => {
@@ -289,7 +325,7 @@ export function scanStory(
       if (info.numeric && excludeNumeric) return;
       if (info.length < minLength) return;
       if (info.stop) return;
-      const stem = cache.stemOf(info);
+      const stem = groupOfNorm(norm);
       let wordId = wordIds.get(norm);
       if (wordId === undefined) {
         wordId = wordNorms.length;
@@ -438,6 +474,11 @@ export function scanStory(
   }
   flushCurrent();
 
+  // Group keys for participant/chat names (so isExcludedName matches stems[] keys).
+  nameStems.clear();
+  for (const norm of nameNorms) nameStems.add(groupOfNorm(norm));
+
+  const groupByWordId = wordNorms.map((norm) => groupOfNorm(norm));
   const favoriteWords = new Map<string, WordCount[]>();
   for (let author = 0; author < favoriteAuthorIds.length; author += 1) {
     const authorId = favoriteAuthorIds[author];
@@ -450,11 +491,33 @@ export function scanStory(
     ) {
       continue;
     }
-    const list: WordCount[] = [];
+    const groupTotals = new Map<string, number>();
+    const groupSurfaceMaps = new Map<string, Map<string, number>>();
     for (let wordId = 0; wordId < wordNorms.length; wordId += 1) {
       const count = counts[wordId] ?? 0;
       if (count === 0) continue;
-      list.push({ w: surfaces[wordId] ?? "", c: count });
+      const group = groupByWordId[wordId] ?? wordNorms[wordId] ?? "";
+      groupTotals.set(group, (groupTotals.get(group) ?? 0) + count);
+      let map = groupSurfaceMaps.get(group);
+      if (!map) {
+        map = new Map<string, number>();
+        groupSurfaceMaps.set(group, map);
+      }
+      const surf = surfaces[wordId] || (wordNorms[wordId] ?? "");
+      map.set(surf, (map.get(surf) ?? 0) + count);
+    }
+    const list: WordCount[] = [];
+    for (const [group, total] of groupTotals) {
+      const smap = groupSurfaceMaps.get(group);
+      let bestSurf = group;
+      let bestCount = -1;
+      for (const [surf, c] of smap ?? []) {
+        if (c > bestCount || (c === bestCount && surf < bestSurf)) {
+          bestSurf = surf;
+          bestCount = c;
+        }
+      }
+      list.push({ w: bestSurf, c: total });
     }
     list.sort((a, b) => b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0));
     if (list.length > 0) favoriteWords.set(authorId, list.slice(0, 5));

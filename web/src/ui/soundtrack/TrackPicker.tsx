@@ -1,4 +1,5 @@
 import type { SearchResponse } from "@tgwrapped/contracts";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   isAbortError,
@@ -14,6 +15,7 @@ import {
   toggleSelectedTrack,
   toSelectedTrack,
 } from "../../soundtrack/selection.ts";
+import { OcrTrackImport } from "./OcrTrackImport.tsx";
 import {
   type PrefetchStatus,
   soundtrackTexts,
@@ -34,6 +36,8 @@ export interface TrackPickerViewProps {
   onToggle: (item: SelectedTrack) => void;
   onRemove: (id: string) => void;
   class?: string | undefined;
+  /** Optional OCR import block rendered at the end of the picker section. */
+  ocrSlot?: ComponentChildren;
 }
 
 export function TrackPickerView({
@@ -49,6 +53,7 @@ export function TrackPickerView({
   onToggle,
   onRemove,
   class: className,
+  ocrSlot,
 }: TrackPickerViewProps) {
   const texts = soundtrackTexts.picker;
   const limitReached = selected.length >= maxSelected;
@@ -171,6 +176,7 @@ export function TrackPickerView({
           </p>
         )}
       </div>
+      {ocrSlot}
     </section>
   );
 }
@@ -277,6 +283,13 @@ function TrackPickerEnabled({
       onToggle={(item) => onChange(toggleSelectedTrack(selected, item, limit))}
       onRemove={(id) => onChange(selected.filter((track) => track.id !== id))}
       class={className}
+      ocrSlot={
+        <OcrTrackImport
+          selected={selected}
+          maxSelected={limit}
+          onChange={onChange}
+        />
+      }
     />
   );
 }

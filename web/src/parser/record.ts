@@ -86,6 +86,39 @@ function resolveForwardedFromId(
   return null;
 }
 
+function resolveEntityMetadata(message: Record<string, unknown>): {
+  urls: string[];
+  hashtags: string[];
+  customEmojiCount: number;
+} {
+  const source = Array.isArray(message.text_entities)
+    ? message.text_entities
+    : Array.isArray(message.text)
+      ? message.text
+      : [];
+  const urls: string[] = [];
+  const hashtags: string[] = [];
+  let customEmojiCount = 0;
+  const limit = Math.min(source.length, 500);
+  for (let i = 0; i < limit; i += 1) {
+    const item = source[i];
+    if (!isRecord(item) || typeof item.type !== "string") continue;
+    if (item.type === "url" && typeof item.text === "string") {
+      const u = item.text.trim().slice(0, 300);
+      if (u !== "" && urls.length < 20) urls.push(u);
+    } else if (item.type === "text_link" && typeof item.href === "string") {
+      const u = item.href.trim().slice(0, 300);
+      if (u !== "" && urls.length < 20) urls.push(u);
+    } else if (item.type === "hashtag" && typeof item.text === "string") {
+      const h = item.text.trim().replace(/^#+/u, "").toLowerCase().slice(0, 64);
+      if (h.length > 0 && hashtags.length < 20) hashtags.push(h);
+    } else if (item.type === "custom_emoji") {
+      customEmojiCount += 1;
+    }
+  }
+  return { urls, hashtags, customEmojiCount };
+}
+
 /** Maps a raw Telegram msg_ok object into the shared MessageRecord shape. */
 export function toMessageRecord(
   message: Record<string, unknown>,
@@ -115,6 +148,7 @@ export function toMessageRecord(
   }
   const duration = parseFiniteNumber(message.duration_seconds);
   const { edited, editedSec } = resolveEdited(message);
+  const entityMeta = resolveEntityMetadata(message);
   const photo = message.photo;
   const hasPhoto =
     (typeof photo === "string" && photo !== "") ||
@@ -139,5 +173,10 @@ export function toMessageRecord(
     reactions: resolveReactions(message),
     hasPhoto,
     forwardedFromId: resolveForwardedFromId(message),
+    customEmojiCount: entityMeta.customEmojiCount,
+    ...(entityMeta.urls.length > 0 ? { urls: entityMeta.urls } : {}),
+    ...(entityMeta.hashtags.length > 0
+      ? { hashtags: entityMeta.hashtags }
+      : {}),
   };
 }

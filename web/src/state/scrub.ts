@@ -12,6 +12,7 @@ import {
   scrubRecordFact,
   scrubWindow,
 } from "../deck/scrubDeck.ts";
+import { sanitizeRecordsLibrary } from "../records/sanitize.ts";
 import { createNameScrubber, type NameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import type { VerifiedSettings } from "../ui/verify/logic.ts";
@@ -136,6 +137,7 @@ function scrubMirror(scrubber: NameScrubber, mirror: MirrorData): MirrorData {
 function scrubAnalysis(
   analysis: DeckAnalysis,
   scrubber: NameScrubber,
+  names: readonly (string | null | undefined)[],
 ): DeckAnalysis {
   const typo = analysis.typoOfYear;
   const typoHidden =
@@ -145,6 +147,15 @@ function scrubAnalysis(
     );
   return {
     ...analysis,
+    ...(analysis.recordsLibrary === undefined
+      ? {}
+      : {
+          recordsLibrary: sanitizeRecordsLibrary(analysis.recordsLibrary, {
+            hideNames: true,
+            hideDates: false,
+            names,
+          }),
+        }),
     chapters: {
       ...analysis.chapters,
       chapters: analysis.chapters.chapters.map((chapter) => ({
@@ -184,6 +195,29 @@ function scrubAnalysis(
     riddles: scrubRiddles(scrubber, analysis.riddles),
     tilt: scrubTilt(scrubber, analysis.tilt),
     mirror: scrubMirror(scrubber, analysis.mirror),
+    ...(analysis.monthlyTop === undefined
+      ? {}
+      : {
+          monthlyTop: analysis.monthlyTop
+            .map((entry) => ({
+              month: entry.month,
+              words: scrubber.filterWords(entry.words),
+            }))
+            .filter((entry) => entry.words.length >= 3),
+        }),
+    ...(analysis.pairWords === undefined || analysis.pairWords === null
+      ? {}
+      : {
+          pairWords: {
+            shared: scrubber.filterWords(analysis.pairWords.shared),
+            personal: analysis.pairWords.personal
+              .map((item) => ({
+                participantId: item.participantId,
+                words: scrubber.filterWords(item.words),
+              }))
+              .filter((item) => item.words.length > 0),
+          },
+        }),
   };
 }
 
@@ -197,7 +231,7 @@ export function scrubStatsCheckpointForHideNames(
   if (!scrubber.hasNames) return { aggregates, analysis };
   return {
     aggregates: scrubAggregates(aggregates, scrubber),
-    analysis: scrubAnalysis(analysis, scrubber),
+    analysis: scrubAnalysis(analysis, scrubber, names),
   };
 }
 

@@ -10,6 +10,7 @@ import type {
   YoyData,
 } from "@tgwrapped/contracts";
 import { createNameScrubber, type NameScrubber } from "../share/scrub.ts";
+import { MIRROR_HIGHLIGHT_COUNT } from "./mirrorHighlights.ts";
 
 function scrubOptionalWord(
   scrubber: NameScrubber,
@@ -80,6 +81,24 @@ export function scrubMirrorCard(
     ...(card.emotions === undefined
       ? {}
       : { emotions: scrubEmotions(scrubber, card.emotions) }),
+    ...(card.highlights === undefined
+      ? {}
+      : {
+          highlights: card.highlights
+            .slice(0, MIRROR_HIGHLIGHT_COUNT)
+            .map((item) => {
+              const detail =
+                item.detail !== undefined
+                  ? scrubber.scrub(item.detail, "").slice(0, 200)
+                  : "";
+              return {
+                code: item.code.slice(0, 64),
+                label: scrubber.scrub(item.label, "Факт").slice(0, 100),
+                value: scrubber.scrub(item.value, "—").slice(0, 200),
+                ...(detail.length > 0 ? { detail } : {}),
+              };
+            }),
+        }),
   };
 }
 
@@ -176,6 +195,23 @@ function scrubSlide(scrubber: NameScrubber, slide: DeckSlide): DeckSlide {
       };
       if (slide.data.yoy !== undefined) {
         data.yoy = scrubYoy(scrubber, slide.data.yoy);
+      }
+      if (slide.data.mood !== undefined) {
+        data.mood = scrubEmotions(scrubber, slide.data.mood);
+      }
+      if (slide.data.monthlyTop !== undefined) {
+        data.monthlyTop = slide.data.monthlyTop
+          .map((entry) => ({
+            month: entry.month.slice(0, 7),
+            words: scrubber
+              .filterWords(entry.words)
+              .map((w) => ({
+                w: scrubber.scrub(w.w, "").slice(0, 64),
+                c: w.c,
+              }))
+              .filter((w) => w.w.length > 0),
+          }))
+          .filter((entry) => entry.words.length >= 3);
       }
       return { ...base, kind: "words", data };
     }

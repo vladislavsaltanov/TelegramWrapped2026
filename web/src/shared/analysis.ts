@@ -1,4 +1,9 @@
-import type { MirrorData } from "@tgwrapped/contracts";
+import type {
+  MirrorData,
+  PrologueBalanceEntry,
+  RecordsLibrary,
+  WordsData,
+} from "@tgwrapped/contracts";
 import type {
   ChatTiltResult,
   PeopleRiddles,
@@ -22,4 +27,12 @@ export interface DeckAnalysis {
   riddles: PeopleRiddles;
   tilt: ChatTiltResult;
   mirror: MirrorData;
+  /** Optional top words per month after cross-month dedup (months with >=3 words). */
+  monthlyTop?: Array<{ month: string; words: Array<{ w: string; c: number }> }>;
+  /** Only for DM: shared and personal words of the pair. */
+  pairWords?: WordsData["pairWords"];
+  /** Only for DM: per-participant message and word shares. */
+  prologueBalance?: PrologueBalanceEntry[] | null;
+  /** Local-only 46-record library computed in worker; never in LinkPayload. */
+  recordsLibrary?: RecordsLibrary;
 }

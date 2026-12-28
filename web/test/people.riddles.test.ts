@@ -110,7 +110,10 @@ describe("crownWord riddle", () => {
     expect(riddle?.options.length).toBeGreaterThanOrEqual(2);
     expect(riddle?.options.length).toBeLessThanOrEqual(4);
     expect(riddle?.options.map((o) => o.id)).toContain("p2");
-    expect(riddle?.reveal).toContain("В этой истории чата");
+    // Формулировка без родовых и числовых заглушек («первым(ой)», «раз(а)»).
+    expect(riddle?.reveal).toBe(
+      "Первое «коронное» в этом году — Борис, 2026-01-20. Повторов за год: 19.",
+    );
   });
 
   it("uses 2 authors minimum in DM and exactly 2 options", () => {

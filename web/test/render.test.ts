@@ -673,7 +673,7 @@ describe("renderSlide", () => {
         );
         expect(textCalls.length).toBeGreaterThan(0);
         for (const call of textCalls) {
-          expect(call.font ?? "").toMatch(/"Onest"|"Unbounded"/);
+          expect(call.font ?? "").toContain("Onest");
         }
         expect(ctx.calls.some((call) => call.method === "fill")).toBe(true);
       }
@@ -738,9 +738,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("потом слово повторили");
       expect(
         ctx.calls.some(
-          (call) =>
-            call.method === "fill" &&
-            call.fillStyle === "rgba(189,239,199,0.2)",
+          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
         ),
       ).toBe(false);
     }
@@ -753,9 +751,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("Ответ откроется через");
       expect(
         ctx.calls.some(
-          (call) =>
-            call.method === "fill" &&
-            call.fillStyle === "rgba(189,239,199,0.2)",
+          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
         ),
       ).toBe(true);
     }

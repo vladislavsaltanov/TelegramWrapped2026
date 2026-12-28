@@ -21,8 +21,9 @@ import type {
   YoyData,
 } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
-import { deckMusicSeed } from "../background/deckSource.ts";
 import { safeRecordLabels } from "../categories/people/labels.ts";
+import { MIRROR_HIGHLIGHT_COUNT } from "../deck/mirrorHighlights.ts";
+import { deckMusicSeed } from "../shared/seed.ts";
 import { createNameScrubber, type NameScrubber } from "./scrub.ts";
 
 export interface BuildPayloadOptions {
@@ -135,7 +136,22 @@ function scrubTilt(
   hideNames: boolean,
 ): TiltSummary | null {
   if (!tilt) return null;
-  if (!hideNames) return { ...tilt, signs: [...tilt.signs] };
+  const shares = tilt.shares
+    ? {
+        shares: Object.fromEntries(
+          Object.entries(tilt.shares)
+            .filter(
+              (entry): entry is [string, number] =>
+                typeof entry[1] === "number" && Number.isFinite(entry[1]),
+            )
+            .slice(0, 5)
+            .map(([key, value]) => [key, Math.max(0, Math.min(1, value))]),
+        ),
+      }
+    : {};
+  if (!hideNames) {
+    return { ...tilt, signs: [...tilt.signs], ...shares };
+  }
   return {
     code: tilt.code,
     label: truncate(scrubber.scrub(tilt.label, "Уклон"), 100),
@@ -148,7 +164,36 @@ function scrubTilt(
       scrubber.scrub(tilt.confidenceNote, "на глаз алгоритма"),
       100,
     ),
+    ...shares,
   };
+}
+
+function scrubHighlights(
+  highlights: MirrorCard["highlights"],
+  scrubber: NameScrubber | null,
+): MirrorCard["highlights"] {
+  if (highlights === undefined) return undefined;
+  return highlights.slice(0, MIRROR_HIGHLIGHT_COUNT).map((item) => {
+    const detail =
+      item.detail !== undefined
+        ? truncate(
+            scrubber ? scrubber.scrub(item.detail, "") : item.detail,
+            200,
+          )
+        : "";
+    return {
+      code: truncate(item.code, 64),
+      label: truncate(
+        scrubber ? scrubber.scrub(item.label, "Факт") : item.label,
+        100,
+      ),
+      value: truncate(
+        scrubber ? scrubber.scrub(item.value, "—") : item.value,
+        200,
+      ),
+      ...(detail.length > 0 ? { detail } : {}),
+    };
+  });
 }
 
 function scrubWindow(
@@ -198,6 +243,18 @@ function transformWordsData(
   if (data.yoy !== undefined) {
     next.yoy = hideNames ? scrubYoy(data.yoy, scrubber) : cloneJson(data.yoy);
   }
+  if (data.monthlyTop !== undefined) {
+    next.monthlyTop = data.monthlyTop
+      .slice(0, 12)
+      .map((entry) => ({
+        month: entry.month.slice(0, 7),
+        words: scrubWordList(scrubber, entry.words, hideNames).slice(0, 20),
+      }))
+      .filter((entry) => entry.words.length >= 3);
+  }
+  if (data.mood !== undefined) {
+    next.mood = scrubEmotions(data.mood, scrubber);
+  }
   return next;
 }
 
@@ -226,15 +283,21 @@ function transformMirrorData(
       name: participant.name,
       msgCount: participant.msgCount,
     })),
-    cards: cards.map((card) => ({
-      ...card,
-      fastestReplyToId:
-        card.fastestReplyToId !== null && validIds.has(card.fastestReplyToId)
-          ? card.fastestReplyToId
-          : null,
-      twinId:
-        card.twinId !== null && validIds.has(card.twinId) ? card.twinId : null,
-    })),
+    cards: cards.map((card) => {
+      const highlights = scrubHighlights(card.highlights, null);
+      return {
+        ...card,
+        fastestReplyToId:
+          card.fastestReplyToId !== null && validIds.has(card.fastestReplyToId)
+            ? card.fastestReplyToId
+            : null,
+        twinId:
+          card.twinId !== null && validIds.has(card.twinId)
+            ? card.twinId
+            : null,
+        ...(highlights !== undefined ? { highlights } : {}),
+      };
+    }),
     pairRoles,
   };
   if (data.emotions) next.emotions = cloneJson(data.emotions);
@@ -296,6 +359,8 @@ function scrubCard(
       card.twinId !== null && validIds.has(card.twinId) ? card.twinId : null,
   };
   if (card.emotions) next.emotions = scrubEmotions(card.emotions, scrubber);
+  const highlights = scrubHighlights(card.highlights, scrubber);
+  if (highlights !== undefined) next.highlights = highlights;
   return next;
 }
 
@@ -738,11 +803,12 @@ export function buildLinkPayload(
     : [];
   const scrubber = createNameScrubber(names);
 
+  // 7-дневная ссылка: ровно 1 слайд на сегмент (LinkViewer играет по сегментам).
+  // Дополнительные DM-рубрики живут локально в segment.slides[1..].
   const sourceSlides: DeckSlide[] = [];
   for (const segment of deck.segments) {
-    for (const slide of segment.slides) {
-      sourceSlides.push(cloneJson(slide));
-    }
+    const primary = segment.slides[0];
+    if (primary) sourceSlides.push(cloneJson(primary));
   }
   const slides = sourceSlides.slice(0, 100);
 

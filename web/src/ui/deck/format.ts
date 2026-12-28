@@ -100,6 +100,11 @@ export function participantInitials(
   return String(index + 1);
 }
 
+export function axisNote(code: string): string {
+  const notes: Readonly<Record<string, string>> = texts.axisNotes;
+  return notes[code] ?? "";
+}
+
 export function axisLabel(code: string): string {
   const labels: Readonly<Record<string, string>> = texts.slides.axisLabels;
   if (labels[code] !== undefined) return labels[code] ?? code;

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tgwrapped.local/schemas/api-ai-job-status.schema.json",
+  "title": "AiJobStatusResponse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "state",
+    "position",
+    "queueLength",
+    "cpuLoad",
+    "ramLoad",
+    "progress"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "state": {
+      "enum": ["queued", "running", "done", "error", "cancelled"]
+    },
+    "position": { "type": "integer", "minimum": 0 },
+    "queueLength": { "type": "integer", "minimum": 0 },
+    "cpuLoad": { "type": "number", "minimum": 0, "maximum": 100 },
+    "ramLoad": { "type": "number", "minimum": 0, "maximum": 100 },
+    "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+    "reason": { "enum": ["busy", "cpu_load", "ram_load"] },
+    "error": { "type": "string", "minLength": 1, "maxLength": 64 }
+  }
+}

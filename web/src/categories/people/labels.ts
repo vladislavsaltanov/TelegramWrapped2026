@@ -55,8 +55,9 @@ export const safeRecordLabels: Record<string, string> = {
 export const peopleTexts = {
   crownCaption: "в этой истории чата",
   crownQuestion: (word: string) => `Кто первым сказал «${word}»?`,
+  // Без родовых и числовых скобок: «первым(ой)» и «раз(а)» читаются как заглушки.
   crownReveal: (name: string, word: string, day: string, repeats: number) =>
-    `«${word}» первым(ой) сказал(а) ${name} ${day}. Потом это слово повторили ${repeats} раз(а). В этой истории чата.`,
+    `Первое «${word}» в этом году — ${name}, ${day}. Повторов за год: ${repeats}.`,
   nightQuestion: "Кто был здесь в 3 ночи?",
   nightReveal: (name: string, nights: number, messages: number) =>
     `${name} — ${nights} ночей и ${messages} сообщений с полуночи до пяти утра.`,
@@ -70,7 +71,7 @@ export const peopleTexts = {
     originalName: string,
     days: number,
   ) =>
-    `Спустя ${days} дней ${replyName} ответил(а) на сообщение ${originalName}. Без текста — только факт.`,
+    `Спустя ${days} дней ${replyName} отвечает ${originalName}. Без текста — только факт.`,
   replyFromPastUnknownAuthor: "кого-то из прошлого",
   fingerprintQuestion: (
     emoji: string,

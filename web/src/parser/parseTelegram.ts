@@ -1,6 +1,6 @@
 import { JSONParser } from "@streamparser/json";
 import type { Aggregates, ChatKind } from "@tgwrapped/contracts";
-import type { MessageRecord } from "../shared/pipeline.ts";
+import type { MessageRecord, ServiceCallRecord } from "../shared/pipeline.ts";
 import { MessageAggregator } from "../stats/aggregates.ts";
 import {
   isRecord,
@@ -28,6 +28,8 @@ export interface TelegramChatSummary {
   meId: string | null;
   /** Present on parser output; optional to keep hand-built summaries compatible. */
   aggregates?: Aggregates;
+  /** Service phone_call records of the selected chat (only when non-empty). */
+  calls?: ServiceCallRecord[];
 }
 
 export type ParsedChatSummary = TelegramChatSummary & {
@@ -131,6 +133,7 @@ export class TelegramStreamParser {
   private lastMs: number | null = null;
   private lastDay: string | null = null;
   private meId: string | null = null;
+  private readonly calls: ServiceCallRecord[] = [];
 
   constructor(options: ParseOptions = {}) {
     this.tz = resolveTimeZone(options.tz);
@@ -237,7 +240,12 @@ export class TelegramStreamParser {
   }
 
   private addMessage(value: unknown): void {
-    if (!isRecord(value) || value.type !== "message") return;
+    if (!isRecord(value)) return;
+    if (value.type === "service") {
+      this.addServiceRecord(value);
+      return;
+    }
+    if (value.type !== "message") return;
     this.msgCount += 1;
 
     const fromName = typeof value.from === "string" ? value.from : null;
@@ -269,6 +277,27 @@ export class TelegramStreamParser {
       this.lastMs = seconds;
       this.lastDay = day;
     }
+  }
+
+  private addServiceRecord(value: Record<string, unknown>): void {
+    if (value.action !== "phone_call") return;
+    const seconds = parseUnixSeconds(value.date_unixtime);
+    if (seconds === null) return;
+    const rawDur = value.duration_seconds;
+    const dur =
+      typeof rawDur === "number"
+        ? rawDur
+        : typeof rawDur === "string" && rawDur.trim() !== ""
+          ? Number(rawDur)
+          : Number.NaN;
+    if (!Number.isFinite(dur) || dur < 0) return;
+    this.calls.push({
+      timestampSec: seconds,
+      day: this.dayKey(seconds),
+      durationSec: Math.round(dur * 100) / 100,
+      authorId: resolveAuthorId(value),
+      authorName: typeof value.from === "string" ? value.from : null,
+    });
   }
 
   private dayKey(seconds: number): string {
@@ -337,6 +366,7 @@ export class TelegramStreamParser {
       participants,
       meId: this.meId,
       aggregates: this.aggregator.finish(kind),
+      ...(this.calls.length > 0 ? { calls: [...this.calls] } : {}),
     };
   }
 }

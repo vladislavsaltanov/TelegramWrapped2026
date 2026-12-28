@@ -18,7 +18,7 @@ wrapped.madebykowie.ru {
 	@api path /api /api/*
 	handle @api {
 		reverse_proxy api:8000 {
-			# Stream NDJSON (/api/tone) without response buffering.
+			# Stream NDJSON (/api/ai/jobs/*/events) without response buffering.
 			flush_interval -1
 			# Overwrite any client-supplied header with the real remote IP.
 			header_up X-Forwarded-For {remote_host}

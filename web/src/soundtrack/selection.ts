@@ -96,3 +96,25 @@ export function buildSegmentQueue(
 export function limitSearchQuery(value: string): string {
   return value.slice(0, MAX_SEARCH_QUERY_LENGTH);
 }
+
+/**
+ * Appends new tracks to the existing selection without removing existing ones
+ * and never exceeding `max` (clamped to MAX_SELECTED_TRACKS = 10) or duplicating IDs.
+ */
+export function mergeSelectedTracks(
+  selected: readonly SelectedTrack[],
+  additions: readonly SelectedTrack[],
+  max = MAX_SELECTED_TRACKS,
+): SelectedTrack[] {
+  const limit = Math.max(1, Math.min(MAX_SELECTED_TRACKS, Math.trunc(max)));
+  const merged: SelectedTrack[] = sanitizeSelectedTracks(selected, limit);
+  const seen = new Set(merged.map((track) => track.id));
+  for (const item of additions) {
+    if (merged.length >= limit) break;
+    const [clean] = sanitizeSelectedTracks([item], 1);
+    if (!clean || seen.has(clean.id)) continue;
+    seen.add(clean.id);
+    merged.push(clean);
+  }
+  return merged;
+}

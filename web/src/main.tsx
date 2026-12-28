@@ -1,10 +1,10 @@
 import type { Deck } from "@tgwrapped/contracts";
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { deckMusicSeed } from "./background/index.ts";
 import { type BuildDeckOptions, buildDeck } from "./deck/buildDeck.ts";
 import { buildDemoDeck, buildDemoDmDeck } from "./demo/index.ts";
 import { LinkViewer } from "./link/index.ts";
+import type { NlpSampleItem } from "./nlp/sampler.ts";
 import type {
   ParsedChatSummary,
   TelegramChatInfo,
@@ -12,6 +12,7 @@ import type {
 import type { ParseResponse } from "./parser/protocol.ts";
 import { ensureFontsLoaded } from "./render/fonts.ts";
 import type { DeckAnalysis } from "./shared/analysis.ts";
+import { deckMusicSeed } from "./shared/seed.ts";
 import {
   createSoundtrackController,
   DEFAULT_MUSIC_SEGMENTS,
@@ -32,6 +33,7 @@ import {
 } from "./state/scrub.ts";
 import { DeckPlayer } from "./ui/deck/DeckPlayer.tsx";
 import { ExportSteps, PhoneOpenOnComputer } from "./ui/demo/index.ts";
+import { NlpConsentPanel } from "./ui/nlp/NlpConsentPanel.tsx";
 import { RestorePrompt } from "./ui/restore/index.ts";
 import { TrackPicker } from "./ui/soundtrack/index.ts";
 import {
@@ -68,11 +70,22 @@ function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-function deckOptionsFromSettings(settings: VerifiedSettings): BuildDeckOptions {
+function deckOptionsFromSettings(
+  settings: VerifiedSettings,
+  tracks: readonly SelectedTrack[] = [],
+): BuildDeckOptions {
   return {
     chapters: settings.chapters,
     period: settings.period,
     meId: settings.meId,
+    ...(settings.hideTypoOfYear !== undefined
+      ? { hideTypoOfYear: settings.hideTypoOfYear }
+      : {}),
+    tracks: tracks.map((track) => ({
+      id: track.id,
+      title: track.title,
+      artist: track.artist,
+    })),
   };
 }
 
@@ -132,6 +145,8 @@ function App() {
   >("landing");
   const [progress, setProgress] = useState<ProgressState | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
+  const [nlpSample, setNlpSample] = useState<NlpSampleItem[] | null>(null);
+  const [nlpChatKey, setNlpChatKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
   const [selectedChat, setSelectedChat] = useState(0);
@@ -287,7 +302,7 @@ function App() {
       summary,
       settings.privacy,
       analysis,
-      deckOptionsFromSettings(settings),
+      deckOptionsFromSettings(settings, selectedTracks),
     );
     setDeck(built.deck);
     setPending(null);
@@ -306,6 +321,8 @@ function App() {
     setStatus("parsing");
     setProgress(null);
     setDeck(null);
+    setNlpSample(null);
+    setNlpChatKey(null);
     setError(null);
     setChats(null);
     setPending(null);
@@ -344,6 +361,8 @@ function App() {
       }
       worker.terminate();
       workerRef.current = null;
+      setNlpSample(data.nlpSample ?? null);
+      setNlpChatKey(`${data.summary.chat.id ?? "chat"}|${data.analysis.year}`);
       if (options.verified) {
         const verified = options.verified;
         const period = periodForYear(
@@ -416,6 +435,10 @@ function App() {
   }
 
   function handleRestoreContinue(session: RestoreSession) {
+    setNlpSample(null);
+    setNlpChatKey(
+      `${session.identity.chatId ?? "chat"}|${session.stats?.analysis.year ?? 2026}`,
+    );
     const stats = session.stats;
     startSoundtrack([]);
     const summary = summaryFromRestore(session);
@@ -439,7 +462,15 @@ function App() {
       summary,
       privacy,
       stats.analysis,
-      settings ? deckOptionsFromSettings(settings) : {},
+      settings
+        ? deckOptionsFromSettings(settings, selectedTracks)
+        : {
+            tracks: selectedTracks.map((t) => ({
+              id: t.id,
+              title: t.title,
+              artist: t.artist,
+            })),
+          },
     );
     setDeck(built.deck);
     setPending(null);
@@ -459,6 +490,8 @@ function App() {
   }
 
   function handleWatchDemo(mode: "group" | "dm" = "group") {
+    setNlpSample(null);
+    setNlpChatKey(null);
     startSoundtrack([]);
     setDeck(mode === "dm" ? buildDemoDmDeck() : buildDemoDeck());
     setPending(null);
@@ -584,6 +617,18 @@ function App() {
             deck={deck}
             controller={soundtrackRef.current}
             soundtrack={soundtrack}
+            nlpPanel={
+              soundtrack.configLoaded &&
+              soundtrack.config.serverNlp &&
+              nlpChatKey !== null ? (
+                <NlpConsentPanel
+                  deck={deck}
+                  sample={nlpSample ?? []}
+                  sessionKey={nlpChatKey}
+                  onApplyDeck={setDeck}
+                />
+              ) : undefined
+            }
           />
         </main>
       )}

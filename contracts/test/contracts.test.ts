@@ -3,6 +3,15 @@ import flagsExample from "../../flags.example.json" with { type: "json" };
 import aggregatesSchema from "../schemas/aggregates.schema.json" with {
   type: "json",
 };
+import aiJobCreateSchema from "../schemas/api-ai-job-create.schema.json" with {
+  type: "json",
+};
+import aiJobCreateResponseSchema from "../schemas/api-ai-job-create-response.schema.json" with {
+  type: "json",
+};
+import aiJobStatusSchema from "../schemas/api-ai-job-status.schema.json" with {
+  type: "json",
+};
 import apiConfigSchema from "../schemas/api-config.schema.json" with {
   type: "json",
 };
@@ -50,6 +59,9 @@ describe("contracts", () => {
     for (const schema of [
       aggregatesSchema,
       apiConfigSchema,
+      aiJobCreateSchema,
+      aiJobCreateResponseSchema,
+      aiJobStatusSchema,
       deckSchema,
       linkPayloadSchema,
     ]) {
@@ -57,6 +69,22 @@ describe("contracts", () => {
     }
     expect(linkPayloadSchema.properties.tracks.maxItems).toBe(10);
     expect(linkPayloadSchema.properties.participants.maxItems).toBe(50);
+  });
+
+  it("bounds queued AI job items and allows optional encrypted author token", () => {
+    expect(aiJobCreateSchema.properties.items.minItems).toBe(1);
+    expect(aiJobCreateSchema.properties.items.maxItems).toBe(1000);
+    const itemSchema = aiJobCreateSchema.properties.items.items;
+    expect(itemSchema.additionalProperties).toBe(false);
+    expect(itemSchema.properties.author.pattern).toBe("^[A-Za-z0-9_-]+$");
+
+    const wordsProps = deckSchema.$defs.wordsData.properties;
+    expect(wordsProps.monthlyTop.maxItems).toBe(12);
+    expect(wordsProps.monthlyTop.items.properties.words.minItems).toBe(3);
+    expect(deckSchema.$defs.mirrorCard.properties.highlights.maxItems).toBe(7);
+    expect(deckSchema.$defs.mirrorCard.required.includes("highlights")).toBe(
+      false,
+    );
   });
 
   it("matches flags example to the flags contract", () => {
@@ -124,5 +152,32 @@ describe("contracts", () => {
       ],
     };
     expect(sample.participants[0]?.name).toBeNull();
+  });
+});
+
+describe("recordsLibrary schema (#60, local-only 46 records, seeded 20)", () => {
+  it("declares strict bounds for 46 items, 20 featured and top-20/monthly receipts", () => {
+    const defs = deckSchema.$defs as Record<string, Record<string, unknown>>;
+    const lib = defs.recordsLibrary as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(deckSchema.properties).toHaveProperty("recordsLibrary");
+    expect((deckSchema.required as string[]).includes("recordsLibrary")).toBe(
+      false,
+    );
+    expect(lib.properties.items).toMatchObject({ minItems: 46, maxItems: 46 });
+    expect(lib.properties.featuredNums).toMatchObject({
+      maxItems: 20,
+      uniqueItems: true,
+    });
+    const item = defs.recordsLibraryItem as {
+      additionalProperties: boolean;
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(item.additionalProperties).toBe(false);
+    expect(item.properties.rows).toMatchObject({ maxItems: 20 });
+    expect(item.properties.monthly).toMatchObject({ maxItems: 12 });
+    expect(item.properties.facts).toMatchObject({ maxItems: 6 });
+    expect(item.properties.grid).toMatchObject({ maxItems: 168 });
   });
 });

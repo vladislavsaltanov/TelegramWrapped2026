@@ -24,7 +24,9 @@ async function parseFile(request: ParseRequest): Promise<void> {
     {
       const parser = new TelegramStreamParser({
         tz: request.tz,
-        minimalRecords: true,
+        // Full records keep voice durations, edits, reactions, link/hashtag
+        // entities and custom emoji counts needed by the 46-record library (#60).
+        minimalRecords: false,
         ...(request.chatIndex === undefined
           ? {}
           : { chatIndex: request.chatIndex }),

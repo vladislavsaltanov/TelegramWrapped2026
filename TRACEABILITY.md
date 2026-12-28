@@ -14,7 +14,7 @@
 
 | Проверка | Как проверяется | Статус |
 |---|---|---|
-| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 records (480 unit, 105.2 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
+| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 records (480 unit, 105.2 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, GitHub Actions CI **пройден 29.12.2026** на `d659e90` (run `52391429028`, event `pull_request`, jobs `web` и `server` = `success`, все шаги success; проверено через PR #1, закрытый без мёржа — `main` не менялся) |
 | `cd server && uv run pytest` | CI job `server`, локальный прогон | пройдено локально 28.12.2026 после #58: **98 passed** (симуляция CI без `.onnx`: **95 passed, 3 skipped**, exit 0) |
 | Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #60 records: **105.2 KB gzip** (лимит соблюдён) |
 | CI: frozen lockfile, check, pytest, `pnpm audit`, actions по SHA, `permissions: contents: read` | `.github/workflows/ci.yml` | создано; не запускалось на GitHub |

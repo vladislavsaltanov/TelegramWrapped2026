@@ -155,6 +155,7 @@ describe("JSON Schema conformance of real deck, link and AI wire payloads", () =
           });
           const payload = buildLinkPayload(deck, privacy);
           const plain = JSON.parse(JSON.stringify(payload));
+          expect("recordsLibrary" in plain).toBe(false);
           const errors = validateAgainstSchema(
             plain,
             linkPayloadSchema as unknown as JsonSchema,

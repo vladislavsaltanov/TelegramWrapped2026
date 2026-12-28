@@ -1,6 +1,7 @@
 import type {
   MirrorData,
   PrologueBalanceEntry,
+  RecordsLibrary,
   WordsData,
 } from "@tgwrapped/contracts";
 import type {
@@ -32,4 +33,6 @@ export interface DeckAnalysis {
   pairWords?: WordsData["pairWords"];
   /** Only for DM: per-participant message and word shares. */
   prologueBalance?: PrologueBalanceEntry[] | null;
+  /** Local-only 46-record library computed in worker; never in LinkPayload. */
+  recordsLibrary?: RecordsLibrary;
 }

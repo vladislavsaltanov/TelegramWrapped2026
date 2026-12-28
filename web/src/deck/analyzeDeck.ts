@@ -15,6 +15,7 @@ import {
 } from "../categories/story/index.ts";
 import { distinctAuthors } from "../categories/story/scan.ts";
 import type { ParsedChatSummary } from "../parser/parseTelegram.ts";
+import { buildRecordsLibrary } from "../records/index.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import type { MessageRecord, Pass1Result } from "../shared/pipeline.ts";
 import { WordCache } from "../text/cache.ts";
@@ -220,6 +221,18 @@ export function buildDeckAnalysis(
     }
   }
 
+  const mappedIdSet = new Set(participants.map((p) => p.id));
+  const recordsLibrary = buildRecordsLibrary({
+    messages: sorted,
+    calls: summary.calls ?? [],
+    year,
+    mode: summary.chat.kind,
+    chatId: summary.chat.id,
+    tz: summary.tz,
+    monthlyTop,
+    mapAuthorId: (id) => (mappedIdSet.has(id) ? id : idMap.get(id)),
+  });
+
   return {
     year,
     chapters,
@@ -233,5 +246,6 @@ export function buildDeckAnalysis(
     monthlyTop,
     pairWords,
     prologueBalance,
+    recordsLibrary,
   };
 }

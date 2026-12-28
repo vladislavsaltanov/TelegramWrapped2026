@@ -20,6 +20,7 @@ import type {
   WordsData,
 } from "@tgwrapped/contracts";
 import type { TelegramChatSummary } from "../parser/parseTelegram.ts";
+import { sanitizeRecordsLibrary } from "../records/sanitize.ts";
 import { createNameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
@@ -801,9 +802,18 @@ export function buildDeck(
     .map((segment) => segment.slides[0])
     .filter((slide): slide is DeckSlide => slide !== undefined);
 
+  const recordsLibrary = analysis?.recordsLibrary
+    ? sanitizeRecordsLibrary(analysis.recordsLibrary, {
+        hideNames: privacy.hideNames,
+        hideDates: privacy.hideDates,
+        names: hiddenNames,
+      })
+    : undefined;
+
   const deck: Deck = {
     ...withExtras,
     segments,
+    ...(recordsLibrary !== undefined ? { recordsLibrary } : {}),
   };
 
   return { deck, slides: finalSlides };

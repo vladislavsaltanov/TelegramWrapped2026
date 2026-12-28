@@ -7,16 +7,16 @@
 - `pnpm run check` → exit 0: typecheck (`contracts`, `fixtures`, `web`), Biome (234 файла, 0 ошибок), Vitest **445/445 passed** (46 файлов), `vite build`, гейт размера **90.8 KB gzip** (лимит 150 KB).
 - `pnpm run test:release` → 1/1 passed (гейт отсутствия заглушек в релизе).
 - `cd server && uv run pytest -q` → **98 passed** (реальные ONNX Thymos + MiniLM, `manner` kNN, очередь). В режиме GitHub CI без `.onnx` весов (симуляция отсутствия файлов, явный exit 0) → **95 passed, 3 skipped**. Примечание: тест с реальными весами использует контролируемый `load_monitor`, чтобы не зависеть от фоновой нагрузки RAM самой машины разработчика (при RAM хоста >85% реальный гейт штатно держит задачу в очереди — это проверено отдельными тестами гейта).
-- `pnpm run test:e2e` → **27/27 passed** в Chromium (6 workers, включая 2 теста `e2e/ocr.spec.ts` с реальным WASM `tesseract.js` под продовой CSP: однострочный и нумерованный двухстрочный списки с перекрытием). `pnpm audit` → **0 известных уязвимостей**.
+- `pnpm run test:e2e` → **28/28 passed** в Chromium (6 workers, включая 2 теста `e2e/ocr.spec.ts` с реальным WASM `tesseract.js` под продовой CSP: однострочный и нумерованный двухстрочный списки с перекрытием). `pnpm audit` → **0 известных уязвимостей**.
 - `node scripts/check-csp.mjs` → **3/3 PASS** (demo deck, upload+preview+PNG, share link+viewer) с настоящей CSP из `Caddyfile`; прогон с `pipefail`, exit code 0.
 
 ## L0 — готовность основы
 
 | Проверка | Как проверяется | Статус |
 |---|---|---|
-| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #59 (452 unit, 92.6 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
+| Чистый clone → `pnpm install --frozen-lockfile && pnpm check` | CI job `web`, локальный прогон | `pnpm check` пройден локально 28.12.2026 после #60 OCR (457 unit, 95.4 KB gzip); чистый `git clone` + `--frozen-lockfile` в этой сессии не запускался, CI на GitHub на момент коммита не запускался (workflow срабатывает на `main` и PR) |
 | `cd server && uv run pytest` | CI job `server`, локальный прогон | пройдено локально 28.12.2026 после #58: **98 passed** (симуляция CI без `.onnx`: **95 passed, 3 skipped**, exit 0) |
-| Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #59: **92.6 KB gzip** (лимит соблюдён с запасом ~57 KB) |
+| Гейт initial JS ≤ 150 KB gzip | `scripts/check-size.mjs` в `pnpm check` | пройдено после #60 OCR: **95.4 KB gzip** (лимит соблюдён) |
 | CI: frozen lockfile, check, pytest, `pnpm audit`, actions по SHA, `permissions: contents: read` | `.github/workflows/ci.yml` | создано; не запускалось на GitHub |
 
 ## L1 — ядро (BUILD_SPEC §9)

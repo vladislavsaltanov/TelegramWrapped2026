@@ -28,11 +28,11 @@
 
 ## Последние прогоны после #59 (28.12.2026, локально, Windows, Node v22.23.4)
 - `pnpm install --frozen-lockfile` — exit 0 (ни один install-скрипт не выполнен, защиты pnpm целы).
-- `pnpm run check` — exit 0 (typecheck, Biome **235 файлов** чисто, Vitest **452/452** в **46 файлах**, сборка, **92.6 KB gzip** при лимите 150 KB; `tesseract.js` в отдельном ленивом чанке).
+- `pnpm run check` — exit 0 (typecheck, Biome **236 файлов** чисто, Vitest **457/457** в **46 файлах**, сборка, **95.4 KB gzip** при лимите 150 KB; `tesseract.js` в отдельном ленивом чанке).
 - Повторное ревью безопасности отдельным субагентом с чистым контекстом перед пушем — вердикт **CLEAN TO PUSH** (0 Critical/High/Medium); единственный Low по fallback в IndexedDB и маркеру согласия при `done` исправлен и покрыт тестами.
 - `pnpm run test:release` — **1/1 passed**.
 - `cd server && uv run pytest -q` — **98 passed** (exit 0); симуляция GitHub CI без весов `.onnx` — **95 passed, 3 skipped** (exit 0).
-- `pnpm run test:e2e` — **27/27 passed** (Chromium, включая 2 реальных OCR-теста под продовой CSP — однострочный и двухстрочный списки).
+- `pnpm run test:e2e` — **28/28 passed** (Chromium, включая 3 реальных OCR-теста под продовой CSP — однострочный, двухстрочный и трёхколоночная таблица с перекрытием; проверяется реальная выдача `.ocr-found-list`).
 - `node scripts/check-csp.mjs` — **3/3 PASS** (exit code 0).
 - `pnpm audit` — **0 известных уязвимостей** (exit 0); `cd server && uv lock --check` — ок. Симуляция серверного CI без скачанных весов `.onnx` — `test_model_heads_json_shape_and_finite_values` проходит без весов, два теста инференса штатно `skipped`.
 - `pnpm run bench:browser` (Chromium, синтетика, текущая сборка): 20 MiB — **6 615 мс** / peak RSS 480.1 МБ; 100 MiB — **29 022 мс** / peak RSS 642.1 МБ; ошибок страницы 0. На телефоне не мерилось.

@@ -109,3 +109,137 @@ describe("Telegram stream parser", () => {
     expect(deck.chatTitle).toBe("Синтетическая группа");
   });
 });
+
+describe("parser metadata for records library (urls, hashtags, custom emoji, service calls)", () => {
+  const baseDate = "2026-03-01T12:00:00";
+  const baseTs = "1772366400";
+
+  it("extracts entity urls (url and text_link href), hashtags and custom emoji count", () => {
+    const entities1 = [
+      {
+        type: "text_link",
+        text: "смотри тут",
+        href: "https://music.example.com/track/42",
+      },
+      { type: "plain", text: " " },
+      { type: "url", text: "example.org/page" },
+      { type: "plain", text: " " },
+      { type: "hashtag", text: "#Музыка" },
+      { type: "custom_emoji", text: "✨", custom_emoji_id: "991" },
+      { type: "custom_emoji", text: "🔥", custom_emoji_id: "992" },
+    ];
+    const entities2 = [
+      {
+        type: "text_link",
+        text: "альбом",
+        href: "https://music.example.com/album/7",
+      },
+      { type: "hashtag", text: "#Альбом" },
+    ];
+    const fixture = {
+      name: "Синтетический чат",
+      type: "private_supergroup",
+      id: 777,
+      messages: [
+        {
+          id: 1,
+          type: "message",
+          date: baseDate,
+          date_unixtime: baseTs,
+          from: "Аня",
+          from_id: "user101",
+          text: "fallback",
+          text_entities: entities1,
+        },
+        {
+          id: 2,
+          type: "message",
+          date: baseDate,
+          date_unixtime: String(Number(baseTs) + 60),
+          from: "Борис",
+          from_id: "user102",
+          text: entities2,
+        },
+        {
+          id: 3,
+          type: "service",
+          action: "phone_call",
+          date: baseDate,
+          date_unixtime: String(Number(baseTs) + 120),
+          from: "Аня",
+          from_id: "user101",
+          duration_seconds: 754,
+        },
+        {
+          id: 4,
+          type: "service",
+          action: "invite_members",
+          date: baseDate,
+          date_unixtime: String(Number(baseTs) + 180),
+          from: "Борис",
+          from_id: "user102",
+        },
+      ],
+    };
+    const records: import("../src/shared/pipeline.ts").MessageRecord[] = [];
+    const parser = new TelegramStreamParser({
+      tz: "UTC",
+      onMessageRecord: (r) => records.push(r),
+    });
+    parser.write(JSON.stringify(fixture));
+    const summary = parser.end();
+
+    expect(summary.msgCount).toBe(2);
+    expect(records).toHaveLength(2);
+    expect(records[0]?.urls).toEqual([
+      "https://music.example.com/track/42",
+      "example.org/page",
+    ]);
+    expect(records[0]?.hashtags).toEqual(["музыка"]);
+    expect(records[0]?.customEmojiCount).toBe(2);
+    expect(records[1]?.urls).toEqual(["https://music.example.com/album/7"]);
+    expect(records[1]?.hashtags).toEqual(["альбом"]);
+    expect(records[1]?.customEmojiCount).toBe(0);
+
+    expect(summary.calls).toHaveLength(1);
+    expect(summary.calls?.[0]).toMatchObject({
+      durationSec: 754,
+      day: "2026-03-01",
+      authorName: "Аня",
+    });
+  });
+
+  it("omits summary.calls when there are no phone_call service records and keeps minimal records free of extra fields", () => {
+    const parser = new TelegramStreamParser({
+      tz: "UTC",
+      minimalRecords: true,
+    });
+    parser.write(
+      JSON.stringify({
+        name: "Чат",
+        type: "private_chat",
+        id: 1,
+        messages: [
+          {
+            id: 1,
+            type: "message",
+            date: "2026-01-01T00:00:00",
+            date_unixtime: "1767225600",
+            from: "Аня",
+            from_id: "user1",
+            text: "привет",
+          },
+          {
+            id: 2,
+            type: "service",
+            action: "create_group",
+            date: "2026-01-01T00:01:00",
+            date_unixtime: "1767225660",
+          },
+        ],
+      }),
+    );
+    const summary = parser.end();
+    expect("calls" in summary).toBe(false);
+  });
+});

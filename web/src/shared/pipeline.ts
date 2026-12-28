@@ -31,6 +31,21 @@ export interface MessageRecord {
   reactions?: ReactionRecord[] | null;
   hasPhoto?: boolean;
   forwardedFromId?: string | null;
+  /** Non-minimal records only: link targets from url/text_link entities (max 20). */
+  urls?: string[];
+  /** Non-minimal records only: lowercased hashtag texts without '#' (max 20). */
+  hashtags?: string[];
+  /** Non-minimal records only: count of custom_emoji entities in this message. */
+  customEmojiCount?: number;
+}
+
+/** Service phone_call metadata kept locally for call records (never in links). */
+export interface ServiceCallRecord {
+  timestampSec: number;
+  day: string;
+  durationSec: number;
+  authorId: string;
+  authorName: string | null;
 }
 
 export interface ChatMeta {

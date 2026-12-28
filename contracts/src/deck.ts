@@ -255,6 +255,72 @@ export interface RecordData {
   records: RecordFact[];
 }
 
+/** Local-only library of the 46 brainstorm records/metrics (FINAL_PLAN §8.2, #60). */
+export type RecordsGroupCode = "A" | "B" | "C" | "D" | "E" | "F" | "G";
+
+export interface RecordsRow {
+  /** Non-name label text (metric, date, word, bigram, domain). Empty when only people are shown. */
+  label: string;
+  value: string | number;
+  participantId?: string;
+  targetParticipantId?: string;
+}
+
+export interface RecordsMonthRow {
+  /** "YYYY-MM" (month precision stays valid under hideDates). */
+  month: string;
+  label: string;
+  value: string | number;
+}
+
+export interface RecordsGuessOption {
+  id: string;
+  /** Empty when participantId carries the label. */
+  label: string;
+  participantId?: string;
+}
+
+/** Guess-before-reveal prompt on big records (FINAL_PLAN §8.2 item 44). */
+export interface RecordsGuess {
+  question: string;
+  options: RecordsGuessOption[];
+  correctOptionId: string;
+}
+
+export interface RecordsLibraryItem {
+  /** 1..46 position from FINAL_PLAN §8.2. */
+  num: number;
+  code: string;
+  group: RecordsGroupCode;
+  title: string;
+  available: boolean;
+  value: string | number;
+  participantId?: string;
+  /** Big-number context: percentile, period share or peak-month/author-median comparison (item 46). */
+  context?: string;
+  detail?: string;
+  /** Honest reason when available is false (never fake values). */
+  reason?: string;
+  /** Key auxiliary facts (max 6). */
+  facts?: RecordsRow[];
+  /** Top list up to 20 entries (Receipts item 45). */
+  rows?: RecordsRow[];
+  /** Monthly table up to 12 entries (Receipts item 45). */
+  monthly?: RecordsMonthRow[];
+  /** Full 7x24 matrix (168 ints) or pair curves (48 ints). */
+  grid?: number[];
+  guess?: RecordsGuess;
+}
+
+export interface RecordsLibrary {
+  /** Number of items with available === true (0..46). */
+  totalAvailable: number;
+  /** Up to 20 unique item `num`s chosen by chat seed from available items. */
+  featuredNums: number[];
+  /** Exactly 46 items ordered by num 1..46. */
+  items: RecordsLibraryItem[];
+}
+
 export type SlideData =
   | PrologueData
   | ChapterData
@@ -310,4 +376,9 @@ export interface Deck {
   /** 10 segments × 30 s for L1; slides inside a segment are L5 extension. */
   segments: DeckSegment[];
   tracks: DeckTrack[];
+  /**
+   * Local-only 46-record library (seeded 20 + «Остальная статистика»).
+   * Never included in LinkPayload; absent on shared link decks.
+   */
+  recordsLibrary?: RecordsLibrary;
 }

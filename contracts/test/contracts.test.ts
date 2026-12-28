@@ -154,3 +154,30 @@ describe("contracts", () => {
     expect(sample.participants[0]?.name).toBeNull();
   });
 });
+
+describe("recordsLibrary schema (#60, local-only 46 records, seeded 20)", () => {
+  it("declares strict bounds for 46 items, 20 featured and top-20/monthly receipts", () => {
+    const defs = deckSchema.$defs as Record<string, Record<string, unknown>>;
+    const lib = defs.recordsLibrary as {
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(deckSchema.properties).toHaveProperty("recordsLibrary");
+    expect((deckSchema.required as string[]).includes("recordsLibrary")).toBe(
+      false,
+    );
+    expect(lib.properties.items).toMatchObject({ minItems: 46, maxItems: 46 });
+    expect(lib.properties.featuredNums).toMatchObject({
+      maxItems: 20,
+      uniqueItems: true,
+    });
+    const item = defs.recordsLibraryItem as {
+      additionalProperties: boolean;
+      properties: Record<string, Record<string, unknown>>;
+    };
+    expect(item.additionalProperties).toBe(false);
+    expect(item.properties.rows).toMatchObject({ maxItems: 20 });
+    expect(item.properties.monthly).toMatchObject({ maxItems: 12 });
+    expect(item.properties.facts).toMatchObject({ maxItems: 6 });
+    expect(item.properties.grid).toMatchObject({ maxItems: 168 });
+  });
+});

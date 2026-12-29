@@ -168,11 +168,11 @@ export function ScratchReveal(props: ScratchRevealProps) {
       if (!ctx) return;
       ctx.globalCompositeOperation = "source-over";
       // Gift wrap: flat violet field + periwinkle diagonal stripes + sparkles.
-      ctx.fillStyle = "#A33420";
+      ctx.fillStyle = "#2E1C5B";
       ctx.fillRect(0, 0, width, height);
       ctx.save();
       const stripe = Math.max(10, Math.round(18 * dpr));
-      ctx.fillStyle = "#F2B84B";
+      ctx.fillStyle = "#B5A7FF";
       for (let x = -height; x < width + height; x += stripe * 3) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -183,7 +183,7 @@ export function ScratchReveal(props: ScratchRevealProps) {
         ctx.fill();
       }
       ctx.restore();
-      ctx.fillStyle = "rgba(36, 21, 5, 0.18)";
+      ctx.fillStyle = "rgba(10, 6, 30, 0.2)";
       ctx.fillRect(0, 0, width, height);
 
       // Four-point sparkles.
@@ -198,9 +198,9 @@ export function ScratchReveal(props: ScratchRevealProps) {
         ctx.closePath();
         ctx.fill();
       };
-      star(width * 0.12, height * 0.2, 7 * dpr, "#F7EFE1");
-      star(width * 0.88, height * 0.72, 6 * dpr, "#FFA98C");
-      star(width * 0.78, height * 0.16, 4 * dpr, "#F2B84B");
+      star(width * 0.12, height * 0.2, 7 * dpr, "#F2E9D8");
+      star(width * 0.88, height * 0.72, 6 * dpr, "#FFA494");
+      star(width * 0.78, height * 0.16, 4 * dpr, "#D5FA69");
 
       // Crisp cream label chip with dark text.
       ctx.font = `700 ${Math.round(14 * dpr)}px Rubik, Onest, sans-serif`;
@@ -211,12 +211,12 @@ export function ScratchReveal(props: ScratchRevealProps) {
       const pillH = Math.min(height - 14 * dpr, 34 * dpr);
       const px = (width - pillW) / 2;
       const py = (height - pillH) / 2;
-      ctx.fillStyle = "rgba(247, 239, 225, 0.94)";
+      ctx.fillStyle = "rgba(242, 233, 216, 0.94)";
       ctx.fillRect(px, py, pillW, pillH);
-      ctx.strokeStyle = "rgba(36, 21, 5, 0.32)";
+      ctx.strokeStyle = "rgba(19, 19, 21, 0.32)";
       ctx.lineWidth = 1.5 * dpr;
       ctx.strokeRect(px, py, pillW, pillH);
-      ctx.fillStyle = "#241505";
+      ctx.fillStyle = "#131315";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(labelText, width / 2, height / 2 + 0.5 * dpr);

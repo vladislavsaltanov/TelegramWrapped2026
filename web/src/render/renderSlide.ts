@@ -36,18 +36,18 @@ export const T_END = 1;
 
 const SEGMENT_SEC = 30;
 const MARGIN = 88;
-const BG = "#171310";
-const INK = "#F7EFE1";
-const MUTED = "#D9CDBA";
-const FAINT = "#BBA98F";
+const BG = "#191919";
+const INK = "#FFFFFF";
+const MUTED = "#D9D9E0";
+const FAINT = "#A6A6B2";
 const PANEL = "#1E1E24";
 const PANEL_SOFT = "#25252D";
 const PANEL_STRONG = "#30303B";
 const STROKE = "#3D3D49";
 const TRACK = "#2D2D36";
-const ACCENT = "#F2B84B";
-const ACCENT_FILL = "#FFA98C";
-const SECONDARY = "#9FD6A9";
+const ACCENT = "#D5FA69";
+const ACCENT_FILL = "#B5A7FF";
+const SECONDARY = "#FFA494";
 
 interface RenderPalette {
   accent: string;
@@ -444,9 +444,9 @@ function drawBackground(ctx: Canvas2D, width: number, height: number): void {
 
   // Iridescent silk ribbon in top-right corner (linear gradients only; FakeContext-safe).
   const ribbons: Array<{ dy: number; h: number; stops: string[] }> = [
-    { dy: 0, h: 44, stops: ["#F2B84B", "#FFA98C", "#F7EFE1", "#E4593A"] },
-    { dy: 38, h: 34, stops: ["#E4593A", "#FFE9C9", "#F2B84B", "#FFA98C"] },
-    { dy: 68, h: 30, stops: ["#A33420", "#FFA98C", "#F2B84B"] },
+    { dy: 0, h: 44, stops: ["#FF4D6D", "#FFB86B", "#D4F651", "#7CF5E4"] },
+    { dy: 38, h: 34, stops: ["#B5A7FF", "#D4F651", "#FFA494", "#7CF5E4"] },
+    { dy: 68, h: 30, stops: ["#5B3BFF", "#B5A7FF", "#7CF5E4"] },
   ];
   for (const ribbon of ribbons) {
     const grad = ctx.createLinearGradient(
@@ -488,9 +488,9 @@ function drawProgress(
   const fraction = isNum(t) ? Math.min(1, Math.max(0, t)) : 1;
   const trackWidth = width - MARGIN * 2;
   const y = height - 114;
-  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(247,239,225,0.18)");
+  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(255,255,255,0.18)");
   if (fraction > 0) {
-    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "#F2B84B");
+    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "#D5FA69");
   }
 }
 
@@ -1159,7 +1159,7 @@ function renderRiddle(
         minSize: 22,
         weight: 600,
         maxLines: 1,
-        color: highlighted ? INK : revealed ? "rgba(247,239,225,0.48)" : INK,
+        color: highlighted ? INK : revealed ? "rgba(255,255,255,0.48)" : INK,
       },
     );
     if (highlighted) {
@@ -1186,7 +1186,7 @@ function renderRiddle(
         width - MARGIN * 2,
         panelHeight,
         28,
-        "rgba(247,239,225,0.08)",
+        "rgba(255,255,255,0.08)",
         STROKE,
       );
       const correct = options.find(
@@ -2448,7 +2448,7 @@ function renderFinale(
     width - MARGIN * 2,
     tracksHeight,
     28,
-    "rgba(247,239,225,0.08)",
+    "rgba(255,255,255,0.08)",
     STROKE,
   );
   ctx.textAlign = "left";
@@ -2549,7 +2549,7 @@ function renderRecord(
         color: INK,
       },
     );
-    ctx.fillStyle = "rgba(247,239,225,0.26)";
+    ctx.fillStyle = "rgba(255,255,255,0.26)";
     setFont(ctx, 28, 600);
     ctx.textAlign = "right";
     ctx.fillText(

@@ -23,126 +23,111 @@ export interface SlideBackdropSpec {
 
 export interface SlideTheme {
   palette: SlidePalette;
-  /** Flat SVG art variant: thermal blob frame or none. */
-  art: "blob" | "none";
+  /** Flat SVG art variant: aurora edge band or none. */
+  art: "aurora" | "none";
   backdrop: SlideBackdropSpec | null;
   variant: string;
   style: Record<string, string>;
 }
 
 /*
- * Warm New Year world system (DECISIONS #64/#66): warm charcoal stage with
- * Wrapped 2026 story anatomy — one warm accent world per segment, thermal
- * blob edges kept for slides without a WebGL backdrop.
+ * Owner references ref_01 / ref_06 (Wrapped 2025/2026): matte charcoal
+ * stage, pastel accent typography (lime / periwinkle / salmon), rainbow
+ * thermal aurora hugging the edges, centered sparse statements.
  */
 const DARK_BASE = {
-  ink: "#F7EFE1",
-  muted: "#BBA98F",
-  border: "rgba(247, 239, 225, 0.14)",
+  ink: "#FFFFFF",
+  muted: "#A6A6A6",
+  border: "rgba(255, 255, 255, 0.14)",
   scheme: "dark" as const,
 };
 
 export const PALETTES = {
-  /** Default warm charcoal stage: gold hero, coral + fir support. */
-  emberDark: {
+  /** Charcoal stage: lime hero, periwinkle + salmon support. */
+  charcoal: {
     ...DARK_BASE,
-    bg: "#171310",
-    accent: "#F2B84B",
-    accent2: "#FFA98C",
-    accent3: "#9FD6A9",
-    surface: "#221B14",
-    track: "#2C2418",
+    bg: "#191919",
+    accent: "#D4F651",
+    accent2: "#B5A7FF",
+    accent3: "#FFA494",
+    surface: "#232323",
+    track: "#2E2E2E",
   },
-  chapterCrimson: {
-    bg: "#A33420",
-    ink: "#F7EFE1",
-    muted: "#EBD2BC",
-    accent: "#F2B84B",
-    accent2: "#F7EFE1",
-    accent3: "#241505",
-    surface: "#93301D",
-    border: "rgba(247, 239, 225, 0.24)",
-    track: "#8A2E1B",
-    scheme: "dark",
-  },
-  chapterGold: {
-    bg: "#F2B84B",
-    ink: "#241505",
-    muted: "#4A3210",
-    accent: "#A33420",
-    accent2: "#241505",
-    accent3: "#241505",
-    surface: "#E3A83C",
-    border: "rgba(36, 21, 5, 0.24)",
-    track: "#D9A83F",
-    scheme: "light",
-  },
-  chapterFir: {
-    bg: "#1F4A33",
-    ink: "#F7EFE1",
-    muted: "#C3D6C2",
-    accent: "#F2B84B",
-    accent2: "#FFA98C",
-    accent3: "#F7EFE1",
-    surface: "#26573D",
-    border: "rgba(247, 239, 225, 0.22)",
-    track: "#2C5E44",
-    scheme: "dark",
-  },
-  riddleWine: {
+  chapterLime: {
     ...DARK_BASE,
-    bg: "#3A1626",
-    muted: "#E3CFBB",
-    accent: "#F2B84B",
-    accent2: "#FFA98C",
-    accent3: "#F7EFE1",
-    surface: "#481D30",
-    track: "#54253A",
+    bg: "#191919",
+    accent: "#D4F651",
+    accent2: "#B5A7FF",
+    accent3: "#FFA494",
+    surface: "#232323",
+    track: "#2E2E2E",
   },
-  spikeEmber: {
+  chapterPeriwinkle: {
     ...DARK_BASE,
-    bg: "#1B1210",
-    muted: "#D9CDBA",
-    accent: "#FFA98C",
-    accent2: "#F2B84B",
-    accent3: "#F7EFE1",
-    surface: "#261A15",
-    track: "#33241D",
+    bg: "#191919",
+    accent: "#B5A7FF",
+    accent2: "#D4F651",
+    accent3: "#FFA494",
+    surface: "#232323",
+    track: "#2E2E2E",
   },
-  mirrorEmber: {
+  chapterSalmon: {
     ...DARK_BASE,
-    bg: "#171310",
-    accent: "#F2B84B",
-    accent2: "#FFA98C",
-    accent3: "#F7EFE1",
-    surface: "#221B14",
-    track: "#2C2418",
+    bg: "#191919",
+    accent: "#FFA494",
+    accent2: "#B5A7FF",
+    accent3: "#D4F651",
+    surface: "#232323",
+    track: "#2E2E2E",
   },
-  /** s20 top-author trading card: gold certificate world. */
-  awardGold: {
-    bg: "#F2B84B",
-    ink: "#241505",
-    muted: "#4A3210",
-    accent: "#241505",
-    accent2: "#A33420",
-    accent3: "#241505",
-    surface: "#E3A83C",
-    border: "rgba(36, 21, 5, 0.26)",
-    track: "#D9A83F",
-    scheme: "light",
+  riddleViolet: {
+    ...DARK_BASE,
+    bg: "#1D1630",
+    muted: "#B9B2D6",
+    accent: "#B5A7FF",
+    accent2: "#D4F651",
+    accent3: "#FFA494",
+    surface: "#261C40",
+    track: "#30244E",
   },
-  /** s21 typo card: gold world, crimson wrong / fir right. */
-  typoGold: {
-    bg: "#F2B84B",
-    ink: "#241505",
-    muted: "#4A3210",
-    accent: "#A32A16",
-    accent2: "#1F4A33",
-    accent3: "#241505",
-    surface: "#E3A83C",
-    border: "rgba(36, 21, 5, 0.26)",
-    track: "#D9A83F",
-    scheme: "light",
+  spikeSalmon: {
+    ...DARK_BASE,
+    bg: "#191919",
+    muted: "#C9BDB4",
+    accent: "#FFA494",
+    accent2: "#D4F651",
+    accent3: "#B5A7FF",
+    surface: "#232323",
+    track: "#2E2E2E",
+  },
+  mirrorCharcoal: {
+    ...DARK_BASE,
+    bg: "#191919",
+    accent: "#B5A7FF",
+    accent2: "#D4F651",
+    accent3: "#FFA494",
+    surface: "#232323",
+    track: "#2E2E2E",
+  },
+  /** s20 top-author card: charcoal + lime hero, holo violet card. */
+  awardCard: {
+    ...DARK_BASE,
+    bg: "#191919",
+    accent: "#D4F651",
+    accent2: "#B5A7FF",
+    accent3: "#FFA494",
+    surface: "#232323",
+    track: "#2E2E2E",
+  },
+  /** s21 typo card: charcoal, salmon wrong / lime right. */
+  typoCard: {
+    ...DARK_BASE,
+    bg: "#191919",
+    accent: "#FFA494",
+    accent2: "#D4F651",
+    accent3: "#B5A7FF",
+    surface: "#232323",
+    track: "#2E2E2E",
   },
 } satisfies Record<string, SlidePalette>;
 
@@ -161,21 +146,22 @@ export function paletteVars(p: SlidePalette): Record<string, string> {
 }
 
 export function getSlideTheme(slide: DeckSlide): SlideTheme {
-  let palette: SlidePalette = PALETTES.emberDark;
+  let palette: SlidePalette = PALETTES.charcoal;
   let backdrop: SlideBackdropSpec | null = null;
   let art: SlideTheme["art"] = "none";
   let variant = "dark";
 
   switch (slide.kind) {
     case "prologue": {
-      palette = PALETTES.emberDark;
+      palette = PALETTES.charcoal;
       backdrop = {
         effect: "heatwave",
         needsGlSlot: true,
         variantClass: "slide-backdrop--top-silk",
         props: {
-          colors: ["#F2B84B", "#FFA98C", "#F7EFE1", "#E4593A", "#FFE9C9"],
-          backgroundColor: "#171310",
+          // Rainbow thermal aurora from the owner references.
+          colors: ["#FF4D6D", "#FFB86B", "#D4F651", "#7CF5E4", "#B5A7FF"],
+          backgroundColor: "#191919",
           source: "top",
           tilt: -8,
           spacing: 1.05,
@@ -201,37 +187,37 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
     }
     case "chapter": {
       if (slide.id === "s12" || slide.id === "s15") {
-        palette = PALETTES.emberDark;
+        palette = PALETTES.charcoal;
         variant = slide.id === "s12" ? "calendar" : "hours";
-        art = slide.id === "s15" ? "blob" : "none";
+        art = slide.id === "s15" ? "aurora" : "none";
         break;
       }
       if (slide.data.chapterIndex === 0) {
-        palette = PALETTES.chapterCrimson;
-        variant = "chapter-crimson";
+        palette = PALETTES.chapterLime;
+        variant = "chapter-lime";
       } else if (slide.data.chapterIndex === 1) {
-        palette = PALETTES.chapterGold;
-        variant = "chapter-gold";
+        palette = PALETTES.chapterPeriwinkle;
+        variant = "chapter-periwinkle";
       } else {
-        palette = PALETTES.chapterFir;
-        variant = "chapter-fir";
+        palette = PALETTES.chapterSalmon;
+        variant = "chapter-salmon";
       }
       break;
     }
     case "riddle": {
-      palette = PALETTES.riddleWine;
-      art = "blob";
+      palette = PALETTES.riddleViolet;
+      art = "aurora";
       variant = "riddle";
       break;
     }
     case "spikeDay": {
-      palette = PALETTES.spikeEmber;
+      palette = PALETTES.spikeSalmon;
       backdrop = {
         effect: "lineSpiral",
         needsGlSlot: true,
         variantClass: "slide-backdrop--spiral",
         props: {
-          colors: ["#E4593A", "#FFA98C", "#F2B84B", "#FFE9C9"],
+          colors: ["#FFA494", "#B5A7FF", "#D4F651", "#FFE9C9"],
           lines: 72,
           layers: 2,
           twist: 0.65,
@@ -239,12 +225,12 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
           spin: 0.25,
           thickness: 1.8,
           blur: 0.2,
-          streaks: 0.7,
-          glow: 0.18,
-          brightness: 0.5,
+          streaks: 0.45,
+          glow: 0.08,
+          brightness: 0.32,
           grain: 0.04,
-          fade: 0.22,
-          opacity: 0.95,
+          fade: 0.34,
+          opacity: 0.55,
           intro: false,
           mouseInteraction: false,
           clickBurst: false,
@@ -256,14 +242,14 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
       break;
     }
     case "words": {
-      palette = PALETTES.emberDark;
+      palette = PALETTES.charcoal;
       if (slide.id !== "s16") {
         backdrop = {
           effect: "gradientAscii",
           needsGlSlot: true,
           variantClass: "slide-backdrop--ascii",
           props: {
-            colors: ["#171310", "#F2B84B", "#FFA98C"],
+            colors: ["#191919", "#B5A7FF", "#D4F651"],
             shape: "horizon",
             characters: "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ*+",
             cellSize: 18,
@@ -286,36 +272,36 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
       break;
     }
     case "mirror": {
-      palette = PALETTES.mirrorEmber;
-      art = "blob";
+      palette = PALETTES.mirrorCharcoal;
+      art = "aurora";
       variant = slide.id === "s17" ? "award" : "mirror";
       break;
     }
     case "finale": {
-      palette = PALETTES.emberDark;
-      art = "blob";
+      palette = PALETTES.charcoal;
+      art = "aurora";
       variant = "finale";
       break;
     }
     case "record": {
       if (slide.id === "s20") {
-        palette = PALETTES.awardGold;
+        palette = PALETTES.awardCard;
         variant = "top-author";
       } else if (slide.id === "s21") {
-        palette = PALETTES.typoGold;
+        palette = PALETTES.typoCard;
         variant = "typo";
       } else if (slide.id === "s14") {
-        palette = PALETTES.mirrorEmber;
+        palette = PALETTES.mirrorCharcoal;
         variant = "compare-lavender";
       } else if (slide.id === "s11") {
         palette = {
-          ...PALETTES.spikeEmber,
-          accent: "#FFA98C",
-          accent2: "#F2B84B",
+          ...PALETTES.spikeSalmon,
+          accent: "#FFA494",
+          accent2: "#D4F651",
         };
         variant = "compare-coral";
       } else {
-        palette = PALETTES.emberDark;
+        palette = PALETTES.charcoal;
         variant = "record";
       }
       break;

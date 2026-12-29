@@ -1238,9 +1238,6 @@ function ChapterBody({
 
   return (
     <div class="chapter-body">
-      <span class="chapter-watermark" aria-hidden="true">
-        {texts.slides.roman[data.chapterIndex] ?? data.chapterIndex + 1}
-      </span>
       <p class="chapter-meta-pill">
         {formatDay(data.period.from)} — {formatDay(data.period.to)}
       </p>
@@ -1325,8 +1322,8 @@ function RiddleBody({
           <NeonSign
             id={`neon-${slide.id}`}
             text="03:00"
-            color="#F2B84B"
-            glowColor="#E4593A"
+            color="#B5A7FF"
+            glowColor="#7C5CFF"
             coreColor="#FFF3D9"
           />
         </div>
@@ -1637,7 +1634,7 @@ function FinaleBody({
             shape: "arc",
             fontSize: 28,
             fontWeight: 800,
-            color: "#FFA98C",
+            color: "#FFA494",
             interactive: false,
             pauseOnHover: false,
             separator: "•",
@@ -1755,27 +1752,9 @@ export function SlideDom(props: SlideDomProps) {
       </header>
       <div class="slide-content">{renderBody(props)}</div>
       <footer class="slide-colophon">
-        {slide.kind !== "finale" ? (
-          <span class="slide-next-hint">
-            {texts.slides.nextHint}
-            <svg
-              viewBox="0 0 12 12"
-              width="12"
-              height="12"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                d="M2 4.5 6 8.5 10 4.5"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-              />
-            </svg>
-          </span>
-        ) : (
-          <span />
-        )}
+        <span class="slide-brand-mark" aria-hidden="true">
+          <Sparkle size={15} />
+        </span>
         <span class="slide-colophon-brand">{texts.slides.footer}</span>
       </footer>
     </article>

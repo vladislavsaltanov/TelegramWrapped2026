@@ -466,9 +466,9 @@ export function DeckPlayer({
                 height={20}
                 restHeight={7}
                 gap={2}
-                fillColor="#F2B84B"
-                trackColor="#33291D"
-                crestColor="#FFA98C"
+                fillColor="#D4F651"
+                trackColor="#333333"
+                crestColor="#FFA494"
                 sensitivity={1.2}
                 ariaLabel={texts.deck.volume}
                 onChange={(next) => controller?.setVolume(next / 100)}

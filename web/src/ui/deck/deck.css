@@ -3,7 +3,7 @@
    No nested cards, no chip/pill soup, one chart style, left-aligned editorial type. */
 
 .deck-shell {
-  --deck-chrome: #14100d;
+  --deck-chrome: #141414;
   --deck-line: rgba(255, 255, 255, 0.12);
   background: var(--deck-chrome);
   color: var(--ink-strong);
@@ -27,7 +27,7 @@
   min-height: 0;
   min-width: 0;
   display: flex;
-  background: #100c09;
+  background: #111111;
 }
 
 .deck-shell .deck-surface {
@@ -62,8 +62,8 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(16, 11, 8, 0.55) 0%,
-    rgba(16, 11, 8, 0.22) 55%,
+    rgba(10, 10, 10, 0.55) 0%,
+    rgba(10, 10, 10, 0.22) 55%,
     transparent 100%
   );
 }
@@ -249,7 +249,7 @@
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 14px;
-  background: rgba(24, 18, 13, 0.92);
+  background: rgba(20, 20, 20, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);
   white-space: nowrap;
 }
@@ -262,7 +262,7 @@
   width: min(420px, calc(100vw - 24px));
   margin: 0;
   padding: 14px 16px;
-  background: rgba(24, 18, 13, 0.94);
+  background: rgba(20, 20, 20, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
@@ -315,7 +315,7 @@
     rgba(19, 19, 21, 0.4) 0%,
     rgba(19, 19, 21, 0.46) 40%,
     rgba(19, 19, 21, 0.9) 76%,
-    #241505 100%
+    #131315 100%
   );
 }
 
@@ -355,7 +355,7 @@
   z-index: 2;
   background: linear-gradient(
     180deg,
-    #241505 0%,
+    #131315 0%,
     rgba(19, 19, 21, 0.6) 55%,
     rgba(19, 19, 21, 0) 100%
   );
@@ -395,6 +395,7 @@
 .slide-header {
   flex: 0 0 auto;
   min-width: 0;
+  text-align: center;
 }
 
 /* Wrapped 2026 grammar: tiny accent kicker -> giant statement -> support */
@@ -540,18 +541,10 @@
   color: var(--slide-muted);
 }
 
-.slide-next-hint {
+.slide-brand-mark {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-family: "Onest", system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--slide-muted);
-}
-
-.slide-next-hint svg {
-  display: block;
+  color: var(--slide-accent);
 }
 
 .slide-colophon-brand {
@@ -560,7 +553,7 @@
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--slide-muted);
+  color: var(--slide-accent);
 }
 
 /* ---------- Wrapped receipt rows: rank + big accent value + count ---------- */
@@ -722,6 +715,13 @@
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
   color: var(--slide-accent);
+  text-shadow: 0 0 42px color-mix(in srgb, currentColor 32%, transparent);
+}
+
+.chapter-big-count strong,
+.spike-count strong,
+.calendar-total strong {
+  text-shadow: 0 0 42px color-mix(in srgb, currentColor 30%, transparent);
 }
 
 .prologue-count-up .rb-mount__stage {
@@ -740,6 +740,12 @@
   font-size: 19px;
   font-weight: 600;
   color: var(--slide-ink);
+}
+
+.slide-kind-prologue .slide-content {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .prologue-hero-stat,
@@ -869,21 +875,6 @@
   position: relative;
 }
 
-.chapter-watermark {
-  position: absolute;
-  top: -10px;
-  right: 0;
-  font-family: "Rubik", "Onest", sans-serif;
-  font-style: italic;
-  font-size: clamp(120px, 34vw, 210px);
-  font-weight: 900;
-  line-height: 0.8;
-  letter-spacing: -0.04em;
-  color: var(--slide-ink);
-  opacity: 0.1;
-  pointer-events: none;
-  user-select: none;
-}
 
 .chapter-big-count strong {
   font-family: "Rubik", "Onest", sans-serif;
@@ -1096,7 +1087,7 @@
   font-weight: 900;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  color: #241505;
+  color: #131315;
   overflow-wrap: anywhere;
 }
 
@@ -1399,7 +1390,7 @@
 
 .deck-slide .mirror-person-btn[aria-pressed="true"] {
   background: var(--slide-accent);
-  color: #241505;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -1420,11 +1411,11 @@
   position: relative;
   border-radius: 0;
   overflow: hidden;
-  background: #481D30;
+  background: #2E1C5B;
 }
 
 .slide-variant-award .mirror-card-hero {
-  background: #2c2266;
+  background: #3A2A78;
 }
 
 .foil-canvas-wrap {
@@ -1466,7 +1457,7 @@
   background: rgba(255, 255, 255, 0.94);
   box-shadow:
     0 0 0 4px rgba(255, 255, 255, 0.26),
-    inset 0 0 0 2px rgba(163, 52, 32, 0.32);
+    inset 0 0 0 2px rgba(90, 60, 180, 0.3);
   margin-bottom: 16px;
 }
 
@@ -1474,7 +1465,7 @@
   font-family: "Oswald", "Rubik", sans-serif;
   font-size: 30px;
   font-weight: 700;
-  color: #481D30;
+  color: #3A2A78;
 }
 
 .mirror-person-name {
@@ -1525,7 +1516,7 @@
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 24px;
   font-weight: 800;
-  color: #ffd84d;
+  color: #ffa494;
   letter-spacing: -0.02em;
 }
 
@@ -1826,7 +1817,7 @@
   min-height: 50px;
   padding: 13px 30px;
   background: #ffffff;
-  color: #241505;
+  color: #131315;
   border: 0;
   border-radius: 0;
   font-family: "Rubik", "Onest", sans-serif;
@@ -1913,7 +1904,7 @@
   position: relative;
   border-radius: 0;
   overflow: hidden;
-  background: #f7e5c0;
+  background: #c8b5ff;
   box-shadow: 0 26px 48px -24px rgba(0, 0, 0, 0.85);
 }
 
@@ -1969,7 +1960,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(36, 16, 8, 0.85);
+  background: rgba(24, 16, 56, 0.8);
   box-shadow:
     0 0 0 4px rgba(255, 255, 255, 0.68),
     0 0 0 8px rgba(255, 255, 255, 0.16);
@@ -2013,11 +2004,11 @@
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 18px;
   font-weight: 700;
-  color: #241505;
+  color: #131315;
 }
 
 .scratch-revealed .scratch-person-meta {
-  color: #fff4e0;
+  color: #f2ecff;
 }
 
 .award-ticket-stats {
@@ -2167,7 +2158,7 @@
   min-height: 148px;
   border-radius: 0;
   overflow: hidden;
-  background: #f5e7d2;
+  background: #f3e6ff;
   box-shadow:
     0 0 0 2px rgba(255, 255, 255, 0.9),
     0 12px 26px -14px rgba(0, 0, 0, 0.6);
@@ -2428,7 +2419,7 @@
   padding: 15px 30px;
   border-radius: 0;
   background: #ffffff;
-  color: #241505;
+  color: #131315;
   border: 0;
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 16px;
@@ -2451,7 +2442,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
-  background: rgba(24, 18, 13, 0.76);
+  background: rgba(20, 20, 20, 0.76);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0;
   color: #ffffff;
@@ -2475,10 +2466,7 @@
 }
 
 .deck-song-pill .soundtrack-chip-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
+  display: none;
 }
 
 .deck-song-pill .soundtrack-chip-button {
@@ -2527,7 +2515,7 @@
   min-height: 46px;
   padding: 12px 22px;
   background: #ffffff;
-  color: #241505;
+  color: #131315;
   border: 0;
   border-radius: 0;
   font-family: "Rubik", "Onest", sans-serif;
@@ -2536,7 +2524,7 @@
 }
 
 .records-finale-actions .records-finale-other-btn {
-  background: rgba(24, 18, 13, 0.76);
+  background: rgba(20, 20, 20, 0.76);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
@@ -2590,7 +2578,7 @@
 
 .nlp-panel-body .nlp-actions button:first-child {
   background: var(--accent-lime);
-  color: #241505;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -2711,7 +2699,7 @@
   gap: 8px;
   padding: 6px 0 12px;
   margin-bottom: 12px;
-  background: #241505;
+  background: #131315;
   border-bottom: 1px solid var(--deck-line);
 }
 
@@ -2734,7 +2722,7 @@
 
 .records-library-panel .records-close-btn {
   background: var(--accent-lime);
-  color: #241505;
+  color: #131315;
   border-color: transparent;
   font-weight: 800;
 }
@@ -2961,7 +2949,7 @@
 /* ---------- Desktop poster framing ---------- */
 @media (min-width: 820px) {
   .deck-shell .deck-stage {
-    background: linear-gradient(180deg, #100c09 0%, #17120d 50%, #100c09 100%);
+    background: linear-gradient(180deg, #111111 0%, #171717 50%, #111111 100%);
     padding: 4px 24px;
   }
 

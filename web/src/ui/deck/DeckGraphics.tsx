@@ -89,12 +89,12 @@ export function FoilSilkBand({
         </clipPath>
       </defs>
       <g clip-path={`url(#${gid})`}>
-        <rect x="0" y="0" width="600" height="150" fill="#241505" />
-        <polygon points="0,150 600,10 600,54 0,150" fill="#A33420" />
-        <polygon points="0,150 600,58 600,96 0,150" fill="#F2B84B" />
-        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA98C" />
-        <polygon points="0,150 600,136 600,150 0,150" fill="#F7EFE1" />
-        <rect x="0" y="0" width="600" height="6" fill="#F2B84B" />
+        <rect x="0" y="0" width="600" height="150" fill="#1C1233" />
+        <polygon points="0,150 600,10 600,54 0,150" fill="#B5A7FF" />
+        <polygon points="0,150 600,58 600,96 0,150" fill="#D5FA69" />
+        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA494" />
+        <polygon points="0,150 600,136 600,150 0,150" fill="#F2E9D8" />
+        <rect x="0" y="0" width="600" height="6" fill="#D5FA69" />
       </g>
     </svg>
   );
@@ -153,18 +153,18 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const h = canvas.height;
   const u = Math.min(w, h) / 100;
 
-  ctx.fillStyle = "#481D30";
+  ctx.fillStyle = "#2E1C5B";
   ctx.fillRect(0, 0, w, h);
 
   // Corner wedges (hard color blocks).
-  ctx.fillStyle = "#F2B84B";
+  ctx.fillStyle = "#B5A7FF";
   ctx.beginPath();
   ctx.moveTo(w, 0);
   ctx.lineTo(w - 34 * u, 0);
   ctx.lineTo(w, 34 * u);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#A33420";
+  ctx.fillStyle = "#FFA494";
   ctx.beginPath();
   ctx.moveTo(0, h);
   ctx.lineTo(30 * u, h);
@@ -176,7 +176,7 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const cx = 30 * u;
   const cy = 26 * u;
   ctx.lineWidth = 2 * dpr;
-  const ringColors = ["#F2B84B", "#FFA98C", "#F7EFE1"];
+  const ringColors = ["#B5A7FF", "#D5FA69", "#F2E9D8"];
   ringColors.forEach((color, i) => {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -316,104 +316,53 @@ export function HourClockDial({
   );
 }
 
-/* ---------- Thermal contour bands: hard-edge marbled stripes per world ---------- */
+/* ---------- Aurora edge bands: rainbow thermal glow (owner refs ref_01/ref_06) ---------- */
 
-/**
- * Wrapped 2026-style "topographic" edges: crisp hard-stop colour stripes
- * (deep / bright / echo) displaced by fractal noise into marbled contour
- * bands hugging the top or bottom edge. No blur, no soft gradients — the
- * center of the frame stays clean for the type.
- */
-interface BlobBandSpec {
-  seed: number;
-  /** [bright, deep, echo] colors of the band. */
-  colors: [string, string, string];
-  /** Center line of the band in viewBox units (near 0 = top, near 100 = bottom). */
-  cy: number;
-}
-
-const BLOB_WORLDS: Record<
-  string,
-  { top?: BlobBandSpec; bottom?: BlobBandSpec }
-> = {
-  hours: {
-    top: { seed: 7, colors: ["#F2B84B", "#3A2410", "#FFA98C"], cy: 4 },
-  },
-  riddle: {
-    bottom: { seed: 11, colors: ["#F2B84B", "#6B2A3E", "#FFA98C"], cy: 96 },
-  },
-  mirror: {
-    top: { seed: 5, colors: ["#F2B84B", "#3A2410", "#FFA98C"], cy: 3 },
-    bottom: { seed: 9, colors: ["#FFA98C", "#5A1F2E", "#171310"], cy: 97 },
-  },
-  award: {
-    top: { seed: 13, colors: ["#F2B84B", "#5A3A10", "#FFE9C9"], cy: 3 },
-  },
-  finale: {
-    top: { seed: 3, colors: ["#F2B84B", "#4A2E10", "#FFA98C"], cy: 4 },
-    bottom: { seed: 17, colors: ["#F2B84B", "#7A4A1C", "#F7EFE1"], cy: 97 },
-  },
+const AURORA_EDGES: Record<string, { top?: boolean; bottom?: boolean }> = {
+  hours: { top: true },
+  riddle: { bottom: true },
+  mirror: { top: true, bottom: true },
+  award: { top: true },
+  finale: { top: true, bottom: true },
 };
 
-function bandStops(
-  colors: [string, string, string],
-  top: boolean,
-): Array<{ offset: string; color: string; opacity?: string }> {
-  const [bright, deep, echo] = colors;
-  // Hard stripes, no interpolation: deep | bright | echo | bright | deep
-  const stripes: Array<[string, number, number]> = top
-    ? [
-        [deep, 0, 1],
-        [deep, 0.14, 1],
-        [bright, 0.14, 1],
-        [bright, 0.34, 1],
-        [echo, 0.34, 1],
-        [echo, 0.48, 1],
-        [bright, 0.48, 1],
-        [bright, 0.66, 1],
-        [deep, 0.66, 1],
-        [deep, 0.8, 1],
-        [deep, 0.8, 0],
-        [deep, 1, 0],
-      ]
-    : [
-        [deep, 0, 0],
-        [deep, 0.2, 0],
-        [deep, 0.2, 1],
-        [deep, 0.34, 1],
-        [bright, 0.34, 1],
-        [bright, 0.52, 1],
-        [echo, 0.52, 1],
-        [echo, 0.66, 1],
-        [bright, 0.66, 1],
-        [bright, 0.86, 1],
-        [deep, 0.86, 1],
-        [deep, 1, 1],
-      ];
-  return stripes.map(([color, pos, op]) => ({
-    offset: `${pos * 100}%`,
-    color,
-    ...(op < 1 ? { opacity: String(op) } : {}),
-  }));
-}
+const AURORA_COLORS = ["#FF4D6D", "#FFB86B", "#D4F651", "#7CF5E4", "#B5A7FF"];
 
 /** Full-bleed SVG composition chosen per slide world. */
 export function BackdropArt({ variant, id }: { variant: string; id: string }) {
-  const world = BLOB_WORLDS[variant];
-  if (!world) return null;
-  const filterId = (edge: string) => `blobf-${id}-${edge}`;
-  const gradId = (edge: string) => `blobg-${id}-${edge}`;
-  const band = (edge: "top" | "bottom", spec: BlobBandSpec) => {
+  const edges = AURORA_EDGES[variant];
+  if (!edges) return null;
+  const filterId = (edge: string) => `aur-${id}-${edge}`;
+  const band = (edge: "top" | "bottom") => {
     const top = edge === "top";
+    const cy = top ? 3 : 97;
+    const dir = top ? 1 : -1;
     return (
       <g filter={`url(#${filterId(edge)})`}>
-        <rect
-          x="-12"
-          y={top ? -8 : 76}
-          width="124"
-          height="32"
-          fill={`url(#${gradId(edge)})`}
-        />
+        {AURORA_COLORS.map((color, idx) => (
+          <ellipse
+            key={`a-${color}`}
+            cx={10 + idx * 20}
+            cy={cy + dir * (idx % 2 === 0 ? -1.5 : 2)}
+            rx="21"
+            ry="6.5"
+            fill={color}
+            opacity="0.88"
+          />
+        ))}
+        {AURORA_COLORS.slice()
+          .reverse()
+          .map((color, idx) => (
+            <ellipse
+              key={`b-${color}`}
+              cx={4 + idx * 23}
+              cy={cy + dir * 5}
+              rx="14"
+              ry="4.5"
+              fill={color}
+              opacity="0.5"
+            />
+          ))}
       </g>
     );
   };
@@ -426,61 +375,37 @@ export function BackdropArt({ variant, id }: { variant: string; id: string }) {
       focusable="false"
     >
       <defs>
-        {(["top", "bottom"] as const).map((edge) => {
-          const spec = world[edge];
-          if (!spec) return null;
-          return (
+        {(["top", "bottom"] as const).map((edge) =>
+          edges[edge] ? (
             <filter
               key={`f-${edge}`}
               id={filterId(edge)}
-              x="-25%"
-              y="-25%"
-              width="150%"
-              height="150%"
+              x="-30%"
+              y="-120%"
+              width="160%"
+              height="340%"
             >
               <feTurbulence
                 type="fractalNoise"
-                baseFrequency="0.011 0.03"
+                baseFrequency="0.016 0.05"
                 numOctaves="2"
-                seed={spec.seed}
+                seed={edge === "top" ? 4 : 9}
                 result="noise"
               />
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="noise"
-                scale="42"
+                scale="14"
                 xChannelSelector="R"
                 yChannelSelector="G"
               />
+              <feGaussianBlur stdDeviation="4.6" />
             </filter>
-          );
-        })}
-        {(["top", "bottom"] as const).map((edge) => {
-          const spec = world[edge];
-          if (!spec) return null;
-          return (
-            <linearGradient
-              key={`g-${edge}`}
-              id={gradId(edge)}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
-              {bandStops(spec.colors, edge === "top").map((stop, index) => (
-                <stop
-                  key={`${edge}-${index}`}
-                  offset={stop.offset}
-                  stop-color={stop.color}
-                  stop-opacity={stop.opacity ?? "1"}
-                />
-              ))}
-            </linearGradient>
-          );
-        })}
+          ) : null,
+        )}
       </defs>
-      {world.top ? band("top", world.top) : null}
-      {world.bottom ? band("bottom", world.bottom) : null}
+      {edges.top ? band("top") : null}
+      {edges.bottom ? band("bottom") : null}
     </svg>
   );
 }

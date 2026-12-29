@@ -1730,10 +1730,21 @@ function colophonTag(slide: DeckSlide): string {
  * Pure function of props (no hooks, no innerHTML). Interactive/stateful
  * React Bits effects mount lazily via hook-free <RbMount> portals.
  */
+function normalizeTag(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[«»"''?!.,:;—–\s]+/gu, "")
+    .trim();
+}
+
 export function SlideDom(props: SlideDomProps) {
   const { slide } = props;
   const theme = getSlideTheme(slide);
   const tag = colophonTag(slide);
+  const tagDup =
+    tag.length > 0 &&
+    (normalizeTag(tag) === normalizeTag(slide.title) ||
+      normalizeTag(tag) === normalizeTag(slide.subtitle ?? ""));
   return (
     <article
       class={`deck-slide slide-kind-${slide.kind} slide-variant-${theme.variant}`}
@@ -1742,7 +1753,7 @@ export function SlideDom(props: SlideDomProps) {
       style={theme.style}
     >
       <header class="slide-header">
-        {tag ? <p class="slide-kicker">{tag}</p> : null}
+        {tag && !tagDup ? <p class="slide-kicker">{tag}</p> : null}
         <h2 class="slide-title">{slide.title}</h2>
         {slide.subtitle && slide.subtitle !== slide.title ? (
           <p class="slide-subtitle">{slide.subtitle}</p>

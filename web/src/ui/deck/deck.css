@@ -263,7 +263,7 @@
   height: 100%;
   width: 100%;
   margin: 0;
-  padding: 22px 20px 96px;
+  padding: 22px 20px 118px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -291,7 +291,7 @@
 }
 
 /* Wrapped 2026 grammar: tiny accent kicker -> giant statement -> support */
-.slide-kicker {
+.deck-slide .slide-kicker {
   margin: 0 0 14px;
   font-size: 15px;
   font-weight: 700;

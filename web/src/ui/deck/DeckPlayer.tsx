@@ -338,12 +338,6 @@ export function DeckPlayer({
   return (
     <section class="stage deck-shell" {...carouselProps()}>
       <header class="deck-top">
-        <span class="deck-brand">
-          <span class="deck-brand-text">{texts.deck.brand}</span>
-          <span class="deck-brand-mark" aria-hidden="true">
-            <Sparkle size={18} />
-          </span>
-        </span>
         <nav class="deck-segment-nav" aria-label={texts.deck.progressLabel}>
           {deck.segments.map((segment, segmentIndex) => {
             const fillRatio =
@@ -372,44 +366,199 @@ export function DeckPlayer({
             );
           })}
         </nav>
-        <span class="deck-counter">
-          {index + 1} / {totalSegments}
-        </span>
-        <button
-          type="button"
-          class="deck-pause"
-          aria-label={pauseButtonLabel(nav.state)}
-          onClick={() => {
-            const willPause = !nav.frozen;
-            nav.togglePause();
-            if (!controller) return;
-            if (willPause) controller.pause();
-            else controller.resume();
-          }}
-        >
-          <PauseIcon paused={nav.state.paused} />
-          <span class="sr-only">
-            {nav.state.paused ? texts.deck.resume : texts.deck.pause}
-          </span>
-        </button>
-        <div class="deck-volume" data-nav-ignore="true">
-          <WakeSlider
-            value={volumePercent}
-            min={0}
-            max={100}
-            step={1}
-            bars={12}
-            height={20}
-            restHeight={7}
-            gap={2}
-            fillColor="#D5FA69"
-            trackColor="#333333"
-            crestColor="#FFA494"
-            sensitivity={1.2}
-            ariaLabel={texts.deck.volume}
-            onChange={(next) => controller?.setVolume(next / 100)}
-          />
+        <div class="deck-top-row">
+          <div class="deck-top-cluster" data-nav-ignore="true">
+            <span class="deck-brand-mark" aria-hidden="true">
+              <Sparkle size={16} />
+            </span>
+            <button
+              type="button"
+              class="deck-toc-btn"
+              aria-label={
+                nav.state.mode === "explore"
+                  ? texts.exploreCloseLabel
+                  : texts.exploreOpenLabel
+              }
+              onClick={() => {
+                if (nav.state.mode === "explore") nav.resumeAutoplay();
+                else nav.enterExplore();
+              }}
+            >
+              <IconList />
+            </button>
+            {deck.recordsLibrary && deck.recordsLibrary.totalAvailable > 0 ? (
+              <button
+                type="button"
+                class="deck-records-btn"
+                data-testid="records-showcase-button"
+                aria-label={texts.recordsLibrary.ui.showcaseShortButton}
+                onClick={() => openRecordsPanel("showcase")}
+              >
+                <IconGrid />
+              </button>
+            ) : null}
+            {shared &&
+            soundtrack.state !== "default" &&
+            soundtrack.state !== "playing" ? (
+              <button
+                type="button"
+                class="deck-music-btn"
+                onClick={startSharedMusic}
+              >
+                {texts.deck.playMusic}
+              </button>
+            ) : null}
+          </div>
+          {soundtrack.state !== "idle" && soundtrack.state !== "loading" ? (
+            <div class="deck-song-pill" data-nav-ignore="true">
+              <NowPlayingChip
+                snapshot={soundtrack}
+                onTogglePause={() => {
+                  if (!controller) return;
+                  const snapshot = controller.getSnapshot();
+                  if (snapshot.state === "paused") {
+                    controller.resume();
+                    nav.setPaused(false);
+                  } else {
+                    controller.pause();
+                    nav.setPaused(true);
+                  }
+                }}
+                onNext={() => {
+                  controller?.next();
+                  nav.next();
+                }}
+                onToggleMute={() => controller?.toggleMute()}
+              />
+            </div>
+          ) : null}
+          <div
+            class="deck-top-cluster deck-top-cluster--right"
+            data-nav-ignore="true"
+          >
+            <span class="deck-counter">
+              {index + 1} / {totalSegments}
+            </span>
+            <button
+              type="button"
+              class="deck-pause"
+              aria-label={pauseButtonLabel(nav.state)}
+              onClick={() => {
+                const willPause = !nav.frozen;
+                nav.togglePause();
+                if (!controller) return;
+                if (willPause) controller.pause();
+                else controller.resume();
+              }}
+            >
+              <PauseIcon paused={nav.state.paused} />
+              <span class="sr-only">
+                {nav.state.paused ? texts.deck.resume : texts.deck.pause}
+              </span>
+            </button>
+            <div class="deck-volume" data-nav-ignore="true">
+              <WakeSlider
+                value={volumePercent}
+                min={0}
+                max={100}
+                step={1}
+                bars={12}
+                height={20}
+                restHeight={7}
+                gap={2}
+                fillColor="#D5FA69"
+                trackColor="#333333"
+                crestColor="#FFA494"
+                sensitivity={1.2}
+                ariaLabel={texts.deck.volume}
+                onChange={(next) => controller?.setVolume(next / 100)}
+              />
+            </div>
+            <button
+              type="button"
+              class="deck-action"
+              aria-label={texts.downloadPng}
+              disabled={exporting}
+              onClick={() => {
+                void handleExport();
+              }}
+            >
+              <IconDownload />
+            </button>
+            {linksEnabled ? (
+              <button
+                type="button"
+                class="deck-action"
+                aria-label={texts.share.button}
+                onClick={() => {
+                  void handleShare();
+                }}
+                disabled={
+                  shareStatus === "creating" || shareStatus === "deleting"
+                }
+              >
+                <IconLink />
+              </button>
+            ) : null}
+          </div>
         </div>
+        <div class="deck-toast">
+          {exportDone && exportError === null ? (
+            <p class="hint" role="status">
+              {texts.downloadDone}
+            </p>
+          ) : null}
+          {exportError !== null ? (
+            <p class="error" role="alert">
+              {exportError}
+            </p>
+          ) : null}
+        </div>
+        {linksEnabled && shareStatus !== "idle" ? (
+          <section class="share-panel" aria-label={texts.share.button}>
+            {shareStatus === "created" && createdLink ? (
+              <>
+                <p class="hint">{texts.share.created}</p>
+                <p class="share-url">{createdLink.url}</p>
+                <div class="share-actions">
+                  <button
+                    type="button"
+                    data-nav-ignore="true"
+                    onClick={() => {
+                      void handleCopyLink();
+                    }}
+                  >
+                    {linkCopied ? texts.share.copied : texts.share.copy}
+                  </button>
+                  <button
+                    type="button"
+                    data-nav-ignore="true"
+                    onClick={() => {
+                      void handleDeleteLink();
+                    }}
+                  >
+                    {texts.share.delete}
+                  </button>
+                </div>
+              </>
+            ) : null}
+            {shareStatus === "deleting" ? (
+              <p class="hint" role="status">
+                {texts.share.deleting}
+              </p>
+            ) : null}
+            {shareStatus === "deleted" ? (
+              <p class="hint" role="status">
+                {texts.share.deleted}
+              </p>
+            ) : null}
+            {shareError !== null ? (
+              <p class="error" role="alert">
+                {shareError}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
       </header>
 
       {nlpPanel ? <div class="deck-nlp-slot">{nlpPanel}</div> : null}
@@ -604,158 +753,6 @@ export function DeckPlayer({
           onSwitchMode={openRecordsPanel}
         />
       ) : null}
-
-      <footer class="deck-controls">
-        <div class="deck-controls__row deck-controls__left">
-          <button
-            type="button"
-            class="deck-toc-btn"
-            aria-label={
-              nav.state.mode === "explore"
-                ? texts.exploreCloseLabel
-                : texts.exploreOpenLabel
-            }
-            data-nav-ignore="true"
-            onClick={() => {
-              if (nav.state.mode === "explore") nav.resumeAutoplay();
-              else nav.enterExplore();
-            }}
-          >
-            <IconList />
-          </button>
-          {deck.recordsLibrary && deck.recordsLibrary.totalAvailable > 0 ? (
-            <button
-              type="button"
-              class="deck-records-btn"
-              data-nav-ignore="true"
-              data-testid="records-showcase-button"
-              aria-label={texts.recordsLibrary.ui.showcaseShortButton}
-              onClick={() => openRecordsPanel("showcase")}
-            >
-              <IconGrid />
-            </button>
-          ) : null}
-          {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
-            <NowPlayingChip
-              snapshot={soundtrack}
-              onTogglePause={() => {
-                if (!controller) return;
-                const snapshot = controller.getSnapshot();
-                if (snapshot.state === "paused") {
-                  controller.resume();
-                  nav.setPaused(false);
-                } else {
-                  controller.pause();
-                  nav.setPaused(true);
-                }
-              }}
-              onNext={() => {
-                controller?.next();
-                nav.next();
-              }}
-              onToggleMute={() => controller?.toggleMute()}
-            />
-          )}
-        </div>
-        <div class="deck-controls__row deck-controls__right">
-          {shared &&
-          soundtrack.state !== "default" &&
-          soundtrack.state !== "playing" ? (
-            <button
-              type="button"
-              class="deck-action"
-              onClick={startSharedMusic}
-            >
-              {texts.deck.playMusic}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            class="deck-action"
-            aria-label={texts.downloadPng}
-            disabled={exporting}
-            onClick={() => {
-              void handleExport();
-            }}
-          >
-            <IconDownload />
-          </button>
-          {linksEnabled ? (
-            <button
-              type="button"
-              class="deck-action deck-action--primary"
-              aria-label={texts.share.button}
-              onClick={() => {
-                void handleShare();
-              }}
-              disabled={
-                shareStatus === "creating" || shareStatus === "deleting"
-              }
-            >
-              <IconLink />
-            </button>
-          ) : null}
-        </div>
-
-        <div class="deck-toast">
-          {exportDone && exportError === null ? (
-            <p class="hint" role="status">
-              {texts.downloadDone}
-            </p>
-          ) : null}
-          {exportError !== null ? (
-            <p class="error" role="alert">
-              {exportError}
-            </p>
-          ) : null}
-        </div>
-
-        {linksEnabled && shareStatus !== "idle" ? (
-          <section class="share-panel" aria-label={texts.share.button}>
-            {shareStatus === "created" && createdLink ? (
-              <>
-                <p class="hint">{texts.share.created}</p>
-                <p class="share-url">{createdLink.url}</p>
-                <div class="share-actions">
-                  <button
-                    type="button"
-                    data-nav-ignore="true"
-                    onClick={() => {
-                      void handleCopyLink();
-                    }}
-                  >
-                    {linkCopied ? texts.share.copied : texts.share.copy}
-                  </button>
-                  <button
-                    type="button"
-                    data-nav-ignore="true"
-                    onClick={() => {
-                      void handleDeleteLink();
-                    }}
-                  >
-                    {texts.share.delete}
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {shareStatus === "deleting" ? (
-              <p class="hint" role="status">
-                {texts.share.deleting}
-              </p>
-            ) : null}
-            {shareStatus === "deleted" ? (
-              <p class="hint" role="status">
-                {texts.share.deleted}
-              </p>
-            ) : null}
-            {shareError !== null ? (
-              <p class="error" role="alert">
-                {shareError}
-              </p>
-            ) : null}
-          </section>
-        ) : null}
-      </footer>
 
       <DeckNavigationAnnouncer text={nav.announcerText} />
     </section>

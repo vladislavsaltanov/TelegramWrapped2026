@@ -158,24 +158,15 @@ function BarWordList({
     return <p class="hint">{texts.slides.noWords}</p>;
   }
   const shown = words.slice(0, limit);
-  let maxCount = 1;
-  for (const item of shown) {
-    if (item.c > maxCount) maxCount = item.c;
-  }
   return (
     <ul class={`plain-list bar-word-list ${className}`.trim()}>
       {shown.map((item, index) => (
         <li key={`${item.w}-${index}`} class="bar-word-row">
-          <div class="bar-word-head">
-            <span class="word-text">{item.w}</span>
-            <span class="word-count">{formatNumber(item.c)}</span>
-          </div>
-          <div class="bar-track" aria-hidden="true">
-            <span
-              class="bar-fill"
-              style={{ width: `${Math.max(4, (item.c / maxCount) * 100)}%` }}
-            />
-          </div>
+          <span class="bar-word-rank" aria-hidden="true">
+            {index + 1}
+          </span>
+          <span class="word-text">{item.w}</span>
+          <span class="word-count">{formatNumber(item.c)}</span>
         </li>
       ))}
     </ul>
@@ -1247,6 +1238,9 @@ function ChapterBody({
 
   return (
     <div class="chapter-body">
+      <span class="chapter-watermark" aria-hidden="true">
+        {texts.slides.roman[data.chapterIndex] ?? data.chapterIndex + 1}
+      </span>
       <p class="chapter-meta-pill">
         {formatDay(data.period.from)} — {formatDay(data.period.to)}
       </p>

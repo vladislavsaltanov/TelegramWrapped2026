@@ -17,10 +17,7 @@
   background: var(--deck-chrome);
 }
 
-.deck-shell .deck-top,
 .deck-shell .deck-nlp-slot,
-.deck-shell .deck-stage,
-.deck-shell .deck-controls,
 .deck-shell .records-finale-actions {
   flex: 0 0 auto;
 }
@@ -53,40 +50,36 @@
   isolation: isolate;
 }
 
-/* ---------- Top story chrome ---------- */
+/* ---------- Top story chrome (edge-to-edge progress + ghost row) ---------- */
 .deck-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px 6px;
-  background: var(--deck-chrome);
-  z-index: 5;
+  flex-direction: column;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 10, 10, 0.42) 0%,
+    rgba(10, 10, 10, 0.16) 55%,
+    transparent 100%
+  );
 }
 
-.deck-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: "Rubik", "Onest", sans-serif;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--ink-strong);
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.deck-brand-mark {
-  display: none;
-  color: var(--accent-lime);
+.deck-segment-nav,
+.deck-top-cluster,
+.deck-song-pill,
+.deck-top .deck-toast,
+.deck-top .share-panel {
+  pointer-events: auto;
 }
 
 .deck-segment-nav {
   display: flex;
-  flex: 1 1 auto;
-  flex-wrap: nowrap;
-  align-items: center;
   gap: 5px;
+  padding: 10px 12px 0;
   min-width: 0;
 }
 
@@ -94,7 +87,7 @@
   position: relative;
   flex: 1 1 0;
   min-width: 0;
-  min-height: 28px;
+  height: 16px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -105,10 +98,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 12px;
+  top: 7px;
   height: 3px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.24);
   overflow: hidden;
   display: block;
 }
@@ -126,37 +119,138 @@
   outline-offset: 2px;
 }
 
-.deck-top .deck-pause {
-  flex: none;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
-  padding: 0;
+.deck-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 0;
+  min-height: 42px;
+}
+
+.deck-top-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deck-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  color: var(--accent-lime);
+}
+
+/* Ghost controls: no boxes, Wrapped-style */
+.deck-top .deck-toc-btn,
+.deck-top .deck-records-btn,
+.deck-top .deck-pause,
+.deck-top .deck-action,
+.deck-top .deck-music-btn {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  border-radius: 0;
-  background: var(--accent-lime);
-  color: #131315;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  background: transparent;
   border: 0;
+  border-radius: 0;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: "Onest", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.deck-top .deck-toc-btn svg,
+.deck-top .deck-records-btn svg,
+.deck-top .deck-action svg {
+  width: 18px;
+  height: 18px;
 }
 
 .deck-top .deck-pause svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
+}
+
+.deck-top .deck-music-btn {
+  width: auto;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 
 .deck-top .deck-volume {
-  flex: 0 0 64px;
-  min-width: 64px;
-  max-width: 64px;
+  flex: 0 0 56px;
+  min-width: 56px;
+  max-width: 56px;
 }
 
 .deck-counter {
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-body);
+  color: rgba(255, 255, 255, 0.62);
   white-space: nowrap;
+  margin-right: 2px;
+}
+
+.deck-song-pill {
+  position: absolute;
+  left: 50%;
+  top: 34px;
+  transform: translateX(-50%);
+  max-width: min(46vw, 340px);
+}
+
+.deck-top .share-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.deck-top .share-actions button {
+  min-height: 40px;
+  padding: 9px 16px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.deck-top .share-url {
+  font-size: 12px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.deck-toast {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  background: rgba(20, 20, 20, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+
+.deck-top .share-panel {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  margin: 0;
+  padding: 14px 16px;
+  background: rgba(20, 20, 20, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 /* ---------- Backdrops ---------- */
@@ -263,7 +357,7 @@
   height: 100%;
   width: 100%;
   margin: 0;
-  padding: 22px 20px 118px;
+  padding: 66px 20px 64px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -456,8 +550,7 @@
   color: var(--slide-muted);
 }
 
-/* ---------- The one chart: flat meter rows ---------- */
-.bar-word-list,
+/* ---------- Wrapped receipt rows: rank + big accent value + count ---------- */
 .axis-list,
 .emotion-list,
 .tilt-shares-list,
@@ -467,7 +560,6 @@
   margin-top: 14px;
 }
 
-.bar-word-row,
 .axis-row,
 .emotion-row,
 .tilt-share-row {
@@ -476,11 +568,36 @@
   min-width: 0;
 }
 
-.bar-word-head {
-  display: flex;
+.bar-word-list {
+  display: grid;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.bar-word-row {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
   align-items: baseline;
-  justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+}
+
+.bar-word-rank {
+  font-family: "Onest", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--slide-muted);
+}
+
+.bar-word-row .word-text {
+  font-family: "Rubik", "Onest", sans-serif;
+  font-size: clamp(20px, 6vw, 30px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--slide-accent);
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -494,11 +611,11 @@
 }
 
 .word-count {
-  font-family: "Rubik", "Onest", sans-serif;
-  font-size: 15px;
-  font-weight: 800;
+  font-family: "Onest", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--slide-accent);
+  color: var(--slide-muted);
   flex: none;
 }
 
@@ -612,6 +729,16 @@
   color: var(--slide-ink);
 }
 
+.prologue-hero-stat,
+.prologue-stat-grid {
+  align-items: center;
+  text-align: center;
+}
+
+.prologue-stat-grid .stat-pair {
+  align-items: center;
+}
+
 .prologue-stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -720,7 +847,29 @@
 .chapter-big-count {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 6px;
+}
+
+.chapter-body {
+  position: relative;
+}
+
+.chapter-watermark {
+  position: absolute;
+  top: -10px;
+  right: 0;
+  font-family: "Rubik", "Onest", sans-serif;
+  font-style: italic;
+  font-size: clamp(120px, 34vw, 210px);
+  font-weight: 900;
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  color: var(--slide-ink);
+  opacity: 0.1;
+  pointer-events: none;
+  user-select: none;
 }
 
 .chapter-big-count strong {
@@ -858,6 +1007,7 @@
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.03em;
+  text-align: center;
   color: var(--slide-accent);
   font-variant-numeric: tabular-nums;
 }
@@ -865,6 +1015,8 @@
 .spike-count {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 6px;
 }
 
@@ -1551,7 +1703,7 @@
 /* ---------- Riddles ---------- */
 .riddle-neon {
   display: flex;
-  justify-content: flex-start;
+  justify-content: center;
   padding: 0 0 8px;
 }
 
@@ -1580,14 +1732,12 @@
 
 .riddle-options {
   display: grid;
-  gap: 0;
+  gap: 10px;
   margin-top: 24px;
-  border-top: 1px solid var(--slide-border);
 }
 
 .riddle-options > li {
   min-width: 0;
-  border-bottom: 1px solid var(--slide-border);
 }
 
 .deck-slide .riddle-option {
@@ -1595,22 +1745,22 @@
   justify-content: flex-start;
   text-align: left;
   min-height: 56px;
-  padding: 16px 4px;
+  padding: 14px 4px;
   background: transparent;
   color: var(--slide-ink);
   border: 0;
   gap: 16px;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .riddle-letter {
   flex: none;
-  font-family: "Oswald", "Rubik", sans-serif;
+  font-family: "Rubik", "Onest", sans-serif;
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--slide-accent);
-  min-width: 22px;
+  min-width: 24px;
 }
 
 .riddle-opt-text {
@@ -1660,17 +1810,17 @@
 
 .deck-slide .riddle-reveal-btn {
   align-self: flex-start;
-  min-height: 52px;
-  padding: 15px 28px;
-  background: var(--slide-accent);
+  min-height: 50px;
+  padding: 13px 30px;
+  background: #ffffff;
   color: #131315;
   border: 0;
-  border-radius: 0;
-  font-family: "Oswald", "Rubik", sans-serif;
-  font-weight: 600;
+  border-radius: 999px;
+  font-family: "Rubik", "Onest", sans-serif;
+  font-weight: 700;
   font-size: 15px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .riddle-reveal {
@@ -2279,293 +2429,101 @@
   color: var(--slide-muted);
 }
 
-/* ---------- Bottom player chrome ---------- */
-.deck-controls {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+/* ---------- Floating song pill internals ---------- */
+.deck-song-pill .soundtrack-chip {
+  width: 100%;
+  min-width: 0;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
-  padding: 0 10px calc(10px + env(safe-area-inset-bottom));
-  background: transparent;
-  border: 0;
-  color: var(--ink-body);
-  pointer-events: none;
-  z-index: 40;
+  padding: 5px 10px;
+  background: rgba(20, 20, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  color: #ffffff;
 }
 
-.deck-controls__row,
-.deck-controls .share-panel,
-.deck-controls .deck-toast {
+.deck-song-pill .soundtrack-chip-body {
   display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
-  pointer-events: auto;
+  flex: 1 1 auto;
 }
 
-.deck-controls .share-panel {
-  display: block;
-  flex-wrap: wrap;
-}
-
-.deck-controls .deck-toast {
-  display: block;
-}
-
-.deck-controls__left,
-.deck-controls__right,
-.deck-keys {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 5px;
-  min-width: 0;
-}
-
-.deck-controls button {
-  min-height: 38px;
-  width: 38px;
-  padding: 0;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 0;
-  background: rgba(20, 20, 20, 0.92);
-  color: var(--ink-strong);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  white-space: nowrap;
-}
-
-.deck-controls button svg {
-  width: 16px;
-  height: 16px;
-}
-
-.deck-controls .deck-action--primary,
-.deck-controls .deck-action:not(.deck-key):not(.deck-toc-btn):not(.deck-records-btn):not([aria-label="Скачать PNG"]) {
-  width: auto;
-  min-width: 38px;
-  padding: 0 13px;
-}
-
-@media (hover: hover) {
-  .deck-controls button:hover:not(:disabled) {
-    background: #262626;
-    border-color: rgba(255, 255, 255, 0.3);
-  }
-}
-
-.deck-controls button:disabled {
-  opacity: 1;
-  background: #1a1a1a;
-  color: #8a8a8a;
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-.deck-controls .deck-key {
-  min-width: 40px;
-  width: 40px;
-  padding: 0;
-  justify-content: center;
-}
-
-.deck-controls .deck-key svg {
-  width: 16px;
-  height: 16px;
-}
-
-.deck-controls .deck-key {
-  width: 38px;
-  padding: 0;
-}
-
-.deck-controls .deck-action--primary {
-  background: #ffffff;
-  color: #131315;
-  border-color: transparent;
+.deck-song-pill .soundtrack-chip-title {
+  font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-
-
-.deck-volume {
+.deck-song-pill .soundtrack-chip-controls {
   display: inline-flex;
   align-items: center;
-  flex: 1 1 92px;
-  min-width: 76px;
-  max-width: 132px;
-  color: var(--ink-muted);
-}
-
-.deck-volume .wake-slider {
-  width: 100%;
-}
-
-.deck-volume .wake-slider__track {
-  min-height: 28px;
-}
-
-.deck-volume .wake-slider__handle:focus-visible {
-  outline: 2px solid var(--accent-lime);
-  outline-offset: 3px;
-}
-
-.deck-controls .soundtrack-chip {
-  flex: 0 1 210px;
-  min-width: 0;
-  max-width: 210px;
-  flex-wrap: nowrap;
-  gap: 8px;
-  padding: 4px 6px 4px 10px;
-  border-radius: 0;
-  background: rgba(20, 20, 20, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: var(--ink-body);
-}
-
-.deck-controls .soundtrack-chip-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: 3px;
-}
-
-.deck-controls .soundtrack-chip-title {
-  max-width: none;
-  font-size: 12px;
-  color: var(--ink-body);
-}
-
-.deck-controls .soundtrack-chip-controls {
+  gap: 2px;
   flex: none;
 }
 
-.deck-controls .soundtrack-chip-button {
-  min-height: 30px;
-  min-width: 30px;
-  width: 30px;
-  height: 30px;
+.deck-song-pill .soundtrack-chip-button {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: 0;
+  color: rgba(255, 255, 255, 0.88);
 }
 
-.deck-controls .soundtrack-eq-bar {
+.deck-song-pill .soundtrack-chip-button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.deck-song-pill .soundtrack-eq-bar,
+.deck-song-pill .soundtrack-progress-fill {
   background: var(--accent-lime);
 }
 
-.deck-controls .soundtrack-progress-fill {
-  background: var(--accent-lime);
+.deck-song-pill .soundtrack-progress-fill {
+  height: 2px;
 }
 
-.deck-toast {
-  position: absolute;
-  right: 10px;
-  bottom: calc(100% + 10px);
-  min-width: min(320px, calc(100vw - 20px));
-  z-index: 25;
-  pointer-events: none;
-}
-
-.deck-toast > * {
-  pointer-events: auto;
-  margin: 0 0 8px;
-  padding: 10px 14px;
-  border-radius: 2px;
-  background: #2a2015;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--ink-strong);
-  font-size: 13px;
-  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.8);
-}
-
-.deck-toast .error {
-  border-color: rgba(255, 155, 138, 0.4);
-  color: var(--color-error);
-}
-
-.deck-controls .share-panel {
-  position: absolute;
-  right: 10px;
-  bottom: calc(100% + 10px);
-  width: min(360px, calc(100vw - 20px));
-  z-index: 26;
-  max-height: 30dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 14px 16px;
-  border-radius: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #241c14;
-  color: var(--ink-body);
-  box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.85);
-}
-
-.deck-controls .share-url {
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: 2px;
-  background: #17120d;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 12px;
-  color: var(--ink-strong);
-  word-break: break-all;
-}
-
-.deck-controls .share-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-
-.deck-controls .share-actions button {
-  background: #352818;
-  color: var(--ink-strong);
-}
-
+/* ---------- Finale records actions ---------- */
 .records-finale-actions {
   position: absolute;
+  bottom: 20px;
   left: 0;
   right: 0;
-  bottom: calc(14px + env(safe-area-inset-bottom) + 42px);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: center;
-  padding: 0 12px;
-  background: transparent;
-  border: 0;
-  pointer-events: none;
   z-index: 34;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 16px;
+  pointer-events: none;
 }
 
 .records-finale-actions button {
   pointer-events: auto;
-}
-
-.records-finale-actions button {
-  min-height: 40px;
-  padding: 9px 16px;
-  font-size: 13px;
-  border-radius: 0;
-  background: rgba(20, 20, 20, 0.94);
-  color: var(--ink-strong);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  font-family: "Oswald", "Rubik", sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  min-height: 46px;
+  padding: 12px 22px;
+  background: #ffffff;
+  color: #131315;
+  border: 0;
+  border-radius: 999px;
+  font-family: "Rubik", "Onest", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .records-finale-actions .records-finale-other-btn {
-  background: var(--accent-lime);
-  color: #131315;
-  border-color: transparent;
-  font-weight: 700;
+  background: rgba(20, 20, 20, 0.72);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 /* ---------- Explore / NLP / Records overlays ---------- */
@@ -2988,7 +2946,7 @@
 /* ---------- Desktop poster framing ---------- */
 @media (min-width: 820px) {
   .deck-shell .deck-stage {
-    background: linear-gradient(180deg, #100c09 0%, #17120d 50%, #100c09 100%);
+    background: linear-gradient(180deg, #101010 0%, #171717 50%, #101010 100%);
     padding: 4px 24px;
   }
 
@@ -3002,7 +2960,7 @@
   }
 
   .deck-slide {
-    padding: 24px 28px 100px;
+    padding: 66px 28px 72px;
   }
 
   .deck-top {
@@ -3013,39 +2971,52 @@
     padding-right: 24px;
   }
 
-  .deck-controls {
-    padding-left: 24px;
-    padding-right: 24px;
-  }
-
-  .deck-controls__row {
+  .deck-top-row {
     max-width: 1120px;
+    width: 100%;
     margin: 0 auto;
   }
 
   .deck-volume {
     flex: 0 0 120px;
+    min-width: 120px;
     max-width: 120px;
+  }
+
+  .deck-song-pill {
+    max-width: min(40vw, 420px);
+    top: 36px;
   }
 }
 
 /* ---------- Compact mobile chrome ---------- */
 @media (max-width: 599px) {
-  .deck-top {
-    gap: 10px;
-    padding: 8px 12px 6px;
+  .deck-top .deck-toc-btn,
+  .deck-top .deck-records-btn,
+  .deck-top .deck-pause,
+  .deck-top .deck-action {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
   }
 
-  .deck-brand-text {
-    display: none;
+  .deck-top .deck-volume {
+    flex: 0 0 44px;
+    min-width: 44px;
+    max-width: 44px;
   }
 
   .deck-brand-mark {
-    display: inline-flex;
+    padding: 0 2px;
   }
 
-  .deck-controls__row {
-    flex-wrap: wrap;
+  .deck-song-pill {
+    top: 46px;
+    max-width: 76vw;
+  }
+
+  .deck-slide {
+    padding-top: 100px;
   }
 
   .mirror-card-hero-content {

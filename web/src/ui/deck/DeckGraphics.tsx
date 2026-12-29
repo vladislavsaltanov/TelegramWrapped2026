@@ -350,136 +350,222 @@ export function HourClockDial({
   );
 }
 
-/* ---------- Flat geometric backdrop art (no gradients, no animation) ---------- */
+/* ---------- Layered geometric backdrop art (rings, halftone, grain — Wrapped-style) ---------- */
 
 function Star4({
   x,
   y,
   r,
   color,
+  opacity = 1,
 }: {
   x: number;
   y: number;
   r: number;
   color: string;
+  opacity?: number;
 }) {
   return (
     <path
       d={`M ${x} ${y - r} Q ${x} ${y} ${x + r} ${y} Q ${x} ${y} ${x} ${y + r} Q ${x} ${y} ${x - r} ${y} Q ${x} ${y} ${x} ${y - r} Z`}
       fill={color}
+      opacity={opacity}
     />
   );
 }
 
-/** Full-bleed flat SVG composition chosen per slide world. */
+function Halftone({
+  id,
+  cx,
+  cy,
+  color,
+  maxR = 46,
+}: {
+  id: string;
+  cx: number;
+  cy: number;
+  color: string;
+  maxR?: number;
+}) {
+  const dots = [];
+  const rows = 9;
+  const cols = 14;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const x = cx - maxR + (c / (cols - 1)) * maxR * 2;
+      const y = cy - maxR * 0.8 + (r / (rows - 1)) * maxR * 1.6;
+      const d = Math.hypot(x - cx, y - cy) / (maxR * 1.42);
+      const rad = Math.max(0, 1 - d) * 2.4;
+      if (rad > 0.18) {
+        dots.push(
+          <circle key={`${r}-${c}`} cx={x} cy={y} r={rad} fill={color} />,
+        );
+      }
+    }
+  }
+  return <g opacity="0.5">{dots}</g>;
+}
+
+/** Full-bleed layered SVG composition chosen per slide world. */
 export function BackdropArt({ variant, id }: { variant: string; id: string }) {
-  const vb = "0 0 100 100";
   const common = {
     class: "slide-backdrop__art",
-    viewBox: vb,
+    viewBox: "0 0 100 100",
     preserveAspectRatio: "xMidYMid slice",
     "aria-hidden": true,
     focusable: "false",
   } as const;
+  const grainId = `${id}-grain`;
+  const grain = (
+    <filter id={grainId} x="0" y="0" width="100%" height="100%">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.9"
+        numOctaves="2"
+        stitchTiles="stitch"
+      />
+      <feColorMatrix type="saturate" values="0" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.06" intercept="0" />
+      </feComponentTransfer>
+      <feComposite operator="over" in2="SourceGraphic" />
+    </filter>
+  );
+
   if (variant === "rings") {
     return (
       <svg {...common}>
-        <g stroke="#F2B84B" stroke-width="0.6" fill="none" opacity="0.9">
-          <circle cx="88" cy="10" r="16" />
-          <circle cx="88" cy="10" r="26" stroke="#FFA98C" />
-          <circle cx="88" cy="10" r="36" stroke="#F7EFE1" />
-          <circle cx="88" cy="10" r="47" opacity="0.45" />
+        <defs>{grain}</defs>
+        <rect width="100" height="100" fill="var(--slide-bg)" />
+        <g fill="none" stroke-width="0.9">
+          <circle cx="50" cy="-8" r="30" stroke="#F2B84B" />
+          <circle cx="50" cy="-8" r="42" stroke="#FFA98C" opacity="0.85" />
+          <circle cx="50" cy="-8" r="55" stroke="#F2B84B" opacity="0.5" />
+          <circle cx="50" cy="-8" r="69" stroke="#FFA98C" opacity="0.3" />
         </g>
-        <g fill="#D5FA69">
-          <Star4 x={14} y={78} r={3.4} color="#F2B84B" />
-          <Star4 x={82} y={62} r={2.2} color="#FFA98C" />
-          <Star4 x={64} y={90} r={1.8} color="#F7EFE1" />
-        </g>
-        <g fill="#F5F1E8" opacity="0.5">
-          {Array.from({ length: 5 }, (_, i) => (
-            <circle key={i} cx={10 + i * 4} cy={92} r={0.7} />
-          ))}
-        </g>
-      </svg>
-    );
-  }
-  if (variant === "dots") {
-    const dots = [];
-    for (let r = 0; r < 8; r += 1) {
-      for (let c = 0; c < 12; c += 1) {
-        const fade = 1 - r / 9;
-        dots.push(
-          <circle
-            key={`${r}-${c}`}
-            cx={4 + c * 8}
-            cy={58 + r * 5.4}
-            r={fade > 0.55 ? 0.9 : 0.55}
-            fill={c % 3 === 0 ? "#FFA98C" : "#F2B84B"}
-            opacity={(0.12 + fade * 0.3).toFixed(2)}
-          />,
-        );
-      }
-    }
-    return <svg {...common}>{dots}</svg>;
-  }
-  if (variant === "stripes") {
-    return (
-      <svg {...common}>
-        <g opacity="0.9">
-          <polygon points="0,0 100,0 100,7 0,16" fill="#A33420" />
-          <polygon
-            points="0,16 100,7 100,13 0,26"
-            fill="#F2B84B"
-            opacity="0.85"
-          />
-          <polygon
-            points="0,26 100,13 100,18 0,34"
-            fill="#FFA98C"
-            opacity="0.6"
-          />
-        </g>
-        <g stroke="#F2B84B" stroke-width="0.5" fill="none" opacity="0.7">
-          <circle cx="88" cy="86" r="14" />
-          <circle cx="88" cy="86" r="22" />
-        </g>
-        <Star4 x={12} y={88} r={3} color="#FFA98C" />
+        <Halftone id={id} cx={82} cy={78} color="#F2B84B" maxR={30} />
+        <circle cx="14" cy="52" r="7" fill="#A33420" opacity="0.85" />
+        <circle
+          cx="14"
+          cy="52"
+          r="10.5"
+          fill="none"
+          stroke="#FFA98C"
+          stroke-width="0.7"
+        />
+        <Star4 x={88} y={16} r={3.6} color="#F7EFE1" />
+        <Star4 x={30} y={88} r={2.4} color="#F2B84B" />
+        <rect
+          width="100"
+          height="100"
+          filter={`url(#${grainId})`}
+          opacity="0.5"
+        />
       </svg>
     );
   }
   if (variant === "arcs") {
     return (
       <svg {...common}>
-        <g fill="none" stroke-width="0.8">
+        <defs>{grain}</defs>
+        <rect width="100" height="100" fill="var(--slide-bg)" />
+        <g fill="none" stroke-width="1">
+          <path d="M -14 104 A 64 64 0 0 1 114 104" stroke="#F2B84B" />
           <path
-            d="M -10 96 A 60 60 0 0 1 110 96"
-            stroke="#54253A"
-            opacity="0.95"
-          />
-          <path
-            d="M -10 100 A 66 66 0 0 1 110 100"
-            stroke="#F2B84B"
+            d="M -14 111 A 72 72 0 0 1 114 111"
+            stroke="#FFA98C"
             opacity="0.85"
           />
           <path
-            d="M -10 104 A 72 72 0 0 1 110 104"
-            stroke="#FFA98C"
+            d="M -14 118 A 80 80 0 0 1 114 118"
+            stroke="#F7EFE1"
+            opacity="0.4"
+          />
+        </g>
+        <circle
+          cx="86"
+          cy="20"
+          r="12"
+          fill="none"
+          stroke="#FFA98C"
+          stroke-width="0.8"
+          opacity="0.8"
+        />
+        <circle cx="86" cy="20" r="8" fill="#A33420" opacity="0.7" />
+        <Star4 x={12} y={26} r={3} color="#F2B84B" />
+        <Star4 x={70} y={44} r={2} color="#F7EFE1" opacity={0.8} />
+        <rect
+          width="100"
+          height="100"
+          filter={`url(#${grainId})`}
+          opacity="0.5"
+        />
+      </svg>
+    );
+  }
+  if (variant === "dots") {
+    const dots = [];
+    for (let r = 0; r < 10; r += 1) {
+      for (let c = 0; c < 14; c += 1) {
+        const x = 2 + c * 7.2;
+        const y = 54 + r * 4.8;
+        const fade = 1 - r / 10;
+        dots.push(
+          <circle
+            key={`${r}-${c}`}
+            cx={x}
+            cy={y}
+            r={fade > 0.5 ? 1.1 : 0.6}
+            fill={c % 3 === 0 ? "#FFA98C" : "#F2B84B"}
+            opacity={(0.15 + fade * 0.35).toFixed(2)}
+          />,
+        );
+      }
+    }
+    return (
+      <svg {...common}>
+        <defs>{grain}</defs>
+        <rect width="100" height="100" fill="var(--slide-bg)" />
+        <g fill="none" stroke="#F2B84B" stroke-width="0.7" opacity="0.8">
+          <circle cx="90" cy="8" r="14" />
+          <circle cx="90" cy="8" r="22" opacity="0.5" />
+        </g>
+        {dots}
+        <rect
+          width="100"
+          height="100"
+          filter={`url(#${grainId})`}
+          opacity="0.5"
+        />
+      </svg>
+    );
+  }
+  if (variant === "stripes") {
+    return (
+      <svg {...common}>
+        <defs>{grain}</defs>
+        <rect width="100" height="100" fill="var(--slide-bg)" />
+        <g opacity="0.95">
+          <polygon points="0,0 100,0 100,6 0,14" fill="#A33420" />
+          <polygon
+            points="0,14 100,6 100,12 0,24"
+            fill="#F2B84B"
+            opacity="0.9"
+          />
+          <polygon
+            points="0,24 100,12 100,17 0,32"
+            fill="#FFA98C"
             opacity="0.7"
           />
         </g>
-        <g fill="#B5A7FF">
-          <Star4 x={86} y={22} r={2.6} color="#F2B84B" />
-          <Star4 x={12} y={30} r={1.8} color="#F7EFE1" />
-        </g>
-        <g fill="#F5F1E8" opacity="0.4">
-          {Array.from({ length: 6 }, (_, i) => (
-            <circle
-              key={i}
-              cx={84 + (i % 3) * 5}
-              cy={12 + Math.floor(i / 3) * 5}
-              r={0.6}
-            />
-          ))}
-        </g>
+        <Halftone id={id} cx={50} cy={82} color="#F2B84B" maxR={40} />
+        <Star4 x={88} y={62} r={3.2} color="#FFA98C" />
+        <rect
+          width="100"
+          height="100"
+          filter={`url(#${grainId})`}
+          opacity="0.5"
+        />
       </svg>
     );
   }

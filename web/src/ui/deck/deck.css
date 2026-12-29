@@ -558,9 +558,9 @@
   display: block;
   width: 100%;
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: clamp(76px, 21vw, 128px);
+  font-size: clamp(84px, 23vw, 140px);
   font-weight: 900;
-  line-height: 0.94;
+  line-height: 0.9;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
   color: var(--slide-accent);
@@ -697,9 +697,9 @@
 
 .chapter-big-count strong {
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: clamp(80px, 23vw, 132px);
+  font-size: clamp(88px, 25vw, 144px);
   font-weight: 900;
-  line-height: 0.92;
+  line-height: 0.9;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
   color: var(--slide-ink);
@@ -842,9 +842,9 @@
 
 .spike-count strong {
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: clamp(84px, 24vw, 136px);
+  font-size: clamp(92px, 26vw, 148px);
   font-weight: 900;
-  line-height: 0.92;
+  line-height: 0.9;
   letter-spacing: -0.035em;
   color: var(--slide-ink);
   font-variant-numeric: tabular-nums;

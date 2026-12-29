@@ -28,7 +28,7 @@
   text-align: center;
   color: var(--ink-body);
   background: var(--bg-raised);
-  border-radius: var(--r-md);
+  border-radius: 0;
   box-shadow: var(--shadow-ring);
 }
 

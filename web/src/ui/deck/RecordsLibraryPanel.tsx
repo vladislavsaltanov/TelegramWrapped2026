@@ -139,7 +139,7 @@ export function RecordsItemBody({
                     style={{
                       display: "block",
                       aspectRatio: "1",
-                      borderRadius: "2px",
+                      borderRadius: 0,
                       backgroundColor:
                         intensity < 0.03
                           ? "#282831"

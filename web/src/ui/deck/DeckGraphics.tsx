@@ -316,16 +316,17 @@ export function HourClockDial({
   );
 }
 
-/* ---------- Thermal blob frame: the one graphic gesture per world ---------- */
+/* ---------- Thermal contour bands: hard-edge marbled stripes per world ---------- */
 
 /**
- * Wrapped 2026-style "topographic" edges: turbulence-displaced soft color
- * fields hugging the top and/or bottom edge, center of the frame stays dark
- * and clean for the type. Pure static SVG — no animation, no GL slot.
+ * Wrapped 2026-style "topographic" edges: crisp hard-stop colour stripes
+ * (deep / bright / echo) displaced by fractal noise into marbled contour
+ * bands hugging the top or bottom edge. No blur, no soft gradients — the
+ * center of the frame stays clean for the type.
  */
 interface BlobBandSpec {
   seed: number;
-  /** [bright, deep, echo] colors of the field. */
+  /** [bright, deep, echo] colors of the band. */
   colors: [string, string, string];
   /** Center line of the band in viewBox units (near 0 = top, near 100 = bottom). */
   cy: number;
@@ -354,54 +355,46 @@ const BLOB_WORLDS: Record<
   },
 };
 
-function BlobBand({
-  id,
-  edge,
-  spec,
-}: {
-  id: string;
-  edge: string;
-  spec: BlobBandSpec;
-}) {
-  const { colors, cy } = spec;
+function bandStops(
+  colors: [string, string, string],
+  top: boolean,
+): Array<{ offset: string; color: string; opacity?: string }> {
   const [bright, deep, echo] = colors;
-  const dir = cy < 50 ? -1 : 1;
-  return (
-    <g filter={`url(#blobf-${id}-${edge})`}>
-      <ellipse
-        cx="12"
-        cy={cy + dir * 2}
-        rx="30"
-        ry="14"
-        fill={deep}
-        opacity="0.9"
-      />
-      <ellipse
-        cx="46"
-        cy={cy + dir * 4}
-        rx="34"
-        ry="16"
-        fill={bright}
-        opacity="0.82"
-      />
-      <ellipse
-        cx="82"
-        cy={cy + dir * 1}
-        rx="30"
-        ry="13"
-        fill={echo}
-        opacity="0.6"
-      />
-      <ellipse
-        cx="64"
-        cy={cy - dir * 6}
-        rx="24"
-        ry="10"
-        fill={bright}
-        opacity="0.45"
-      />
-    </g>
-  );
+  // Hard stripes, no interpolation: deep | bright | echo | bright | deep
+  const stripes: Array<[string, number, number]> = top
+    ? [
+        [deep, 0, 1],
+        [deep, 0.14, 1],
+        [bright, 0.14, 1],
+        [bright, 0.34, 1],
+        [echo, 0.34, 1],
+        [echo, 0.48, 1],
+        [bright, 0.48, 1],
+        [bright, 0.66, 1],
+        [deep, 0.66, 1],
+        [deep, 0.8, 1],
+        [deep, 0.8, 0],
+        [deep, 1, 0],
+      ]
+    : [
+        [deep, 0, 0],
+        [deep, 0.2, 0],
+        [deep, 0.2, 1],
+        [deep, 0.34, 1],
+        [bright, 0.34, 1],
+        [bright, 0.52, 1],
+        [echo, 0.52, 1],
+        [echo, 0.66, 1],
+        [bright, 0.66, 1],
+        [bright, 0.86, 1],
+        [deep, 0.86, 1],
+        [deep, 1, 1],
+      ];
+  return stripes.map(([color, pos, op]) => ({
+    offset: `${pos * 100}%`,
+    color,
+    ...(op < 1 ? { opacity: String(op) } : {}),
+  }));
 }
 
 /** Full-bleed SVG composition chosen per slide world. */
@@ -409,6 +402,21 @@ export function BackdropArt({ variant, id }: { variant: string; id: string }) {
   const world = BLOB_WORLDS[variant];
   if (!world) return null;
   const filterId = (edge: string) => `blobf-${id}-${edge}`;
+  const gradId = (edge: string) => `blobg-${id}-${edge}`;
+  const band = (edge: "top" | "bottom", spec: BlobBandSpec) => {
+    const top = edge === "top";
+    return (
+      <g filter={`url(#${filterId(edge)})`}>
+        <rect
+          x="-12"
+          y={top ? -8 : 76}
+          width="124"
+          height="32"
+          fill={`url(#${gradId(edge)})`}
+        />
+      </g>
+    );
+  };
   return (
     <svg
       class="slide-backdrop__art"
@@ -418,57 +426,61 @@ export function BackdropArt({ variant, id }: { variant: string; id: string }) {
       focusable="false"
     >
       <defs>
-        <filter
-          id={filterId("top")}
-          x="-25%"
-          y="-25%"
-          width="150%"
-          height="150%"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.014 0.034"
-            numOctaves="2"
-            seed={world.top?.seed ?? 1}
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="30"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-          <feGaussianBlur stdDeviation="1.1" />
-        </filter>
-        <filter
-          id={filterId("bottom")}
-          x="-25%"
-          y="-25%"
-          width="150%"
-          height="150%"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.014 0.034"
-            numOctaves="2"
-            seed={world.bottom?.seed ?? 2}
-            result="noise"
-          />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="noise"
-            scale="30"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-          <feGaussianBlur stdDeviation="1.1" />
-        </filter>
+        {(["top", "bottom"] as const).map((edge) => {
+          const spec = world[edge];
+          if (!spec) return null;
+          return (
+            <filter
+              key={`f-${edge}`}
+              id={filterId(edge)}
+              x="-25%"
+              y="-25%"
+              width="150%"
+              height="150%"
+            >
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.011 0.03"
+                numOctaves="2"
+                seed={spec.seed}
+                result="noise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="noise"
+                scale="42"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          );
+        })}
+        {(["top", "bottom"] as const).map((edge) => {
+          const spec = world[edge];
+          if (!spec) return null;
+          return (
+            <linearGradient
+              key={`g-${edge}`}
+              id={gradId(edge)}
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              {bandStops(spec.colors, edge === "top").map((stop, index) => (
+                <stop
+                  key={`${edge}-${index}`}
+                  offset={stop.offset}
+                  stop-color={stop.color}
+                  stop-opacity={stop.opacity ?? "1"}
+                />
+              ))}
+            </linearGradient>
+          );
+        })}
       </defs>
-      {world.top ? <BlobBand id={id} edge="top" spec={world.top} /> : null}
-      {world.bottom ? (
-        <BlobBand id={id} edge="bottom" spec={world.bottom} />
-      ) : null}
+      {world.top ? band("top", world.top) : null}
+      {world.bottom ? band("bottom", world.bottom) : null}
     </svg>
   );
 }

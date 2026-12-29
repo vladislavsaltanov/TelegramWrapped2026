@@ -89,12 +89,12 @@ export function FoilSilkBand({
         </clipPath>
       </defs>
       <g clip-path={`url(#${gid})`}>
-        <rect x="0" y="0" width="600" height="150" fill="#1C1233" />
-        <polygon points="0,150 600,10 600,54 0,150" fill="#B5A7FF" />
-        <polygon points="0,150 600,58 600,96 0,150" fill="#D5FA69" />
-        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA494" />
-        <polygon points="0,150 600,136 600,150 0,150" fill="#F2E9D8" />
-        <rect x="0" y="0" width="600" height="6" fill="#D5FA69" />
+        <rect x="0" y="0" width="600" height="150" fill="#1B1440" />
+        <polygon points="0,150 600,10 600,54 0,150" fill="#7CF5E4" />
+        <polygon points="0,150 600,58 600,96 0,150" fill="#D4F651" />
+        <polygon points="0,150 600,100 600,132 0,150" fill="#FFE08A" />
+        <polygon points="0,150 600,136 600,150 0,150" fill="#FF8FB8" />
+        <rect x="0" y="0" width="600" height="6" fill="#7CF5E4" />
       </g>
     </svg>
   );
@@ -153,36 +153,55 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const h = canvas.height;
   const u = Math.min(w, h) / 100;
 
-  ctx.fillStyle = "#2E1C5B";
+  // Holographic card face (owner ref_08): butter -> periwinkle -> violet -> mint.
+  if (typeof ctx.createLinearGradient === "function") {
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, "#FFE08A");
+    grad.addColorStop(0.3, "#8F7BFF");
+    grad.addColorStop(0.58, "#5B45E0");
+    grad.addColorStop(0.82, "#7C6BFF");
+    grad.addColorStop(1, "#9FE8C8");
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = "#5B45E0";
+  }
   ctx.fillRect(0, 0, w, h);
 
-  // Corner wedges (hard color blocks).
-  ctx.fillStyle = "#B5A7FF";
-  ctx.beginPath();
-  ctx.moveTo(w, 0);
-  ctx.lineTo(w - 34 * u, 0);
-  ctx.lineTo(w, 34 * u);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#FFA494";
-  ctx.beginPath();
-  ctx.moveTo(0, h);
-  ctx.lineTo(30 * u, h);
-  ctx.lineTo(0, h - 30 * u);
-  ctx.closePath();
-  ctx.fill();
-
-  // Concentric rings, top-left.
-  const cx = 30 * u;
-  const cy = 26 * u;
-  ctx.lineWidth = 2 * dpr;
-  const ringColors = ["#B5A7FF", "#D5FA69", "#F2E9D8"];
-  ringColors.forEach((color, i) => {
-    ctx.strokeStyle = color;
+  // Light grain dust.
+  let state = 1337;
+  const rnd = () => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    return state / 0x7fffffff;
+  };
+  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+  for (let i = 0; i < 90; i += 1) {
+    const r = 0.4 + rnd() * 0.9;
     ctx.beginPath();
-    ctx.arc(cx, cy, (10 + i * 9) * u, 0, Math.PI * 2);
-    ctx.stroke();
-  });
+    ctx.arc(rnd() * w, rnd() * h, r * dpr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Four-point sparkles (ref_08 card corners).
+  const star = (x: number, y: number, r: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.closePath();
+    ctx.fill();
+  };
+  star(w - 16 * u, 18 * u, 5 * u, "#FFFFFF");
+  star(w - 26 * u, 34 * u, 2.6 * u, "#FFE08A");
+  star(16 * u, h - 22 * u, 4 * u, "#FFFFFF");
+  star(26 * u, h - 36 * u, 2.2 * u, "#D4F651");
+
+  // Bright rim (butter top-left -> mint bottom-right feel via two strokes).
+  ctx.lineWidth = 2 * dpr;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.strokeRect(1, 1, w - 2, h - 2);
 }
 
 export function FoilCanvas({
@@ -316,56 +335,60 @@ export function HourClockDial({
   );
 }
 
-/* ---------- Aurora edge bands: rainbow thermal glow (owner refs ref_01/ref_06) ---------- */
+/* ---------- Rainbow aurora blobs (owner refs ref_01/ref_07): big organic glow clouds ---------- */
 
-const AURORA_EDGES: Record<string, { top?: boolean; bottom?: boolean }> = {
-  hours: { top: true },
-  riddle: { bottom: true },
-  mirror: { top: true, bottom: true },
-  award: { top: true },
-  finale: { top: true, bottom: true },
+interface AuroraBlob {
+  cx: number;
+  cy: number;
+  s: number;
+  seed: number;
+}
+
+const AURORA_WORLDS: Record<string, AuroraBlob[]> = {
+  prologue: [
+    { cx: 16, cy: 1, s: 1.3, seed: 3 },
+    { cx: 88, cy: 100, s: 0.8, seed: 7 },
+  ],
+  hours: [{ cx: 84, cy: 2, s: 1.0, seed: 5 }],
+  riddle: [
+    { cx: 84, cy: 1, s: 1.15, seed: 11 },
+    { cx: 8, cy: 100, s: 0.75, seed: 13 },
+  ],
+  mirror: [
+    { cx: 14, cy: 1, s: 1.25, seed: 17 },
+    { cx: 90, cy: 100, s: 0.75, seed: 19 },
+  ],
+  award: [{ cx: 12, cy: 2, s: 1.1, seed: 23 }],
+  finale: [
+    { cx: 18, cy: 1, s: 1.25, seed: 29 },
+    { cx: 86, cy: 99, s: 0.85, seed: 31 },
+  ],
 };
 
-const AURORA_COLORS = ["#FF4D6D", "#FFB86B", "#D4F651", "#7CF5E4", "#B5A7FF"];
+function AuroraCloud({ id, index, blob }: { id: string; index: number; blob: AuroraBlob }) {
+  const { cx, cy, s } = blob;
+  return (
+    <g filter={`url(#aur-${id}-${index})`} opacity="0.94">
+      <ellipse cx={cx} cy={cy} rx={30 * s} ry={16 * s} fill="#5B3BFF" opacity="0.5" />
+      <ellipse cx={cx - 8 * s} cy={cy + 2} rx={16 * s} ry={9 * s} fill="#7CF5E4" opacity="0.85" />
+      <ellipse cx={cx + 10 * s} cy={cy + 3} rx={14 * s} ry={8 * s} fill="#FF4D8D" opacity="0.8" />
+      <ellipse cx={cx - 2 * s} cy={cy + 6} rx={12 * s} ry={7 * s} fill="#FFB86B" opacity="0.85" />
+      <ellipse cx={cx + 19 * s} cy={cy + 5} rx={10 * s} ry={6 * s} fill="#D4F651" opacity="0.75" />
+      <ellipse cx={cx - 17 * s} cy={cy + 6} rx={10 * s} ry={5 * s} fill="#B5A7FF" opacity="0.8" />
+    </g>
+  );
+}
 
 /** Full-bleed SVG composition chosen per slide world. */
-export function BackdropArt({ variant, id }: { variant: string; id: string }) {
-  const edges = AURORA_EDGES[variant];
-  if (!edges) return null;
-  const filterId = (edge: string) => `aur-${id}-${edge}`;
-  const band = (edge: "top" | "bottom") => {
-    const top = edge === "top";
-    const cy = top ? 3 : 97;
-    const dir = top ? 1 : -1;
-    return (
-      <g filter={`url(#${filterId(edge)})`}>
-        {AURORA_COLORS.map((color, idx) => (
-          <ellipse
-            key={`a-${color}`}
-            cx={10 + idx * 20}
-            cy={cy + dir * (idx % 2 === 0 ? -1.5 : 2)}
-            rx="21"
-            ry="6.5"
-            fill={color}
-            opacity="0.88"
-          />
-        ))}
-        {AURORA_COLORS.slice()
-          .reverse()
-          .map((color, idx) => (
-            <ellipse
-              key={`b-${color}`}
-              cx={4 + idx * 23}
-              cy={cy + dir * 5}
-              rx="14"
-              ry="4.5"
-              fill={color}
-              opacity="0.5"
-            />
-          ))}
-      </g>
-    );
-  };
+export function BackdropArt({
+  variant,
+  id,
+}: {
+  variant: string;
+  id: string;
+}) {
+  const blobs = AURORA_WORLDS[variant];
+  if (!blobs) return null;
   return (
     <svg
       class="slide-backdrop__art"
@@ -375,37 +398,36 @@ export function BackdropArt({ variant, id }: { variant: string; id: string }) {
       focusable="false"
     >
       <defs>
-        {(["top", "bottom"] as const).map((edge) =>
-          edges[edge] ? (
-            <filter
-              key={`f-${edge}`}
-              id={filterId(edge)}
-              x="-30%"
-              y="-120%"
-              width="160%"
-              height="340%"
-            >
-              <feTurbulence
-                type="fractalNoise"
-                baseFrequency="0.016 0.05"
-                numOctaves="2"
-                seed={edge === "top" ? 4 : 9}
-                result="noise"
-              />
-              <feDisplacementMap
-                in="SourceGraphic"
-                in2="noise"
-                scale="14"
-                xChannelSelector="R"
-                yChannelSelector="G"
-              />
-              <feGaussianBlur stdDeviation="4.6" />
-            </filter>
-          ) : null,
-        )}
+        {blobs.map((blob, index) => (
+          <filter
+            key={`f-${blob.seed}`}
+            id={`aur-${id}-${index}`}
+            x="-40%"
+            y="-60%"
+            width="180%"
+            height="220%"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.012 0.04"
+              numOctaves="2"
+              seed={blob.seed}
+              result="noise"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="noise"
+              scale="26"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+            <feGaussianBlur stdDeviation="3.1" />
+          </filter>
+        ))}
       </defs>
-      {edges.top ? band("top") : null}
-      {edges.bottom ? band("bottom") : null}
+      {blobs.map((blob, index) => (
+        <AuroraCloud key={`b-${blob.seed}`} id={id} index={index} blob={blob} />
+      ))}
     </svg>
   );
 }

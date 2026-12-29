@@ -53,42 +53,51 @@ export const PALETTES = {
     surface: "#232323",
     track: "#2E2E2E",
   },
-  chapterLime: {
-    ...DARK_BASE,
-    bg: "#191919",
+  chapterViolet: {
+    bg: "#35287A",
+    ink: "#FFFFFF",
+    muted: "#C9C2F0",
     accent: "#D4F651",
-    accent2: "#B5A7FF",
-    accent3: "#FFA494",
-    surface: "#232323",
-    track: "#2E2E2E",
+    accent2: "#FFA494",
+    accent3: "#FFE08A",
+    surface: "#2E2269",
+    border: "rgba(255, 255, 255, 0.24)",
+    track: "#443399",
+    scheme: "dark",
   },
-  chapterPeriwinkle: {
-    ...DARK_BASE,
-    bg: "#191919",
-    accent: "#B5A7FF",
+  chapterCrimson: {
+    bg: "#B3282D",
+    ink: "#FFFFFF",
+    muted: "#F2C9C4",
+    accent: "#FFE08A",
     accent2: "#D4F651",
-    accent3: "#FFA494",
-    surface: "#232323",
-    track: "#2E2E2E",
+    accent3: "#FFFFFF",
+    surface: "#9E2226",
+    border: "rgba(255, 255, 255, 0.24)",
+    track: "#C4363B",
+    scheme: "dark",
   },
-  chapterSalmon: {
-    ...DARK_BASE,
-    bg: "#191919",
-    accent: "#FFA494",
-    accent2: "#B5A7FF",
-    accent3: "#D4F651",
-    surface: "#232323",
-    track: "#2E2E2E",
+  chapterPine: {
+    bg: "#1E5C3F",
+    ink: "#FFFFFF",
+    muted: "#BFDCCB",
+    accent: "#D4F651",
+    accent2: "#FFE08A",
+    accent3: "#B5A7FF",
+    surface: "#194F36",
+    border: "rgba(255, 255, 255, 0.22)",
+    track: "#2A6E4E",
+    scheme: "dark",
   },
   riddleViolet: {
     ...DARK_BASE,
-    bg: "#1D1630",
-    muted: "#B9B2D6",
+    bg: "#241A4E",
+    muted: "#BCB4DE",
     accent: "#B5A7FF",
     accent2: "#D4F651",
     accent3: "#FFA494",
-    surface: "#261C40",
-    track: "#30244E",
+    surface: "#2E2263",
+    track: "#3A2B7A",
   },
   spikeSalmon: {
     ...DARK_BASE,
@@ -193,14 +202,14 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
         break;
       }
       if (slide.data.chapterIndex === 0) {
-        palette = PALETTES.chapterLime;
-        variant = "chapter-lime";
+        palette = PALETTES.chapterViolet;
+        variant = "chapter-violet";
       } else if (slide.data.chapterIndex === 1) {
-        palette = PALETTES.chapterPeriwinkle;
-        variant = "chapter-periwinkle";
+        palette = PALETTES.chapterCrimson;
+        variant = "chapter-crimson";
       } else {
-        palette = PALETTES.chapterSalmon;
-        variant = "chapter-salmon";
+        palette = PALETTES.chapterPine;
+        variant = "chapter-pine";
       }
       break;
     }

@@ -44,6 +44,27 @@ function PauseIcon({ paused }: { paused: boolean }) {
   );
 }
 
+function ChevronDownIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M3.5 6 8 10.5 12.5 6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
 function IconList() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -81,20 +102,6 @@ function IconDownload() {
         stroke-width="1.8"
         stroke-linecap="round"
         stroke-linejoin="round"
-      />
-    </svg>
-  );
-}
-
-function IconLink() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        d="M6.5 9.5 9.5 6.5M7 4.5l1.6-1.6a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.6 1.6a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
       />
     </svg>
   );
@@ -338,39 +345,8 @@ export function DeckPlayer({
   return (
     <section class="stage deck-shell" {...carouselProps()}>
       <header class="deck-top">
-        <nav class="deck-segment-nav" aria-label={texts.deck.progressLabel}>
-          {deck.segments.map((segment, segmentIndex) => {
-            const fillRatio =
-              segmentIndex < index
-                ? 1
-                : segmentIndex === index
-                  ? Math.max(0.08, subProgress)
-                  : 0;
-            return (
-              <button
-                key={segment.id}
-                type="button"
-                data-nav-ignore="true"
-                aria-current={segmentIndex === index ? "step" : undefined}
-                aria-label={segment.slides[0]?.title ?? segment.id}
-                onClick={() => nav.goTo(segmentIndex)}
-              >
-                <span class="seg-track" aria-hidden="true">
-                  <span
-                    class="seg-fill"
-                    style={{ width: `${fillRatio * 100}%` }}
-                  />
-                </span>
-                <span class="sr-only">{segmentIndex + 1}</span>
-              </button>
-            );
-          })}
-        </nav>
         <div class="deck-top-row">
           <div class="deck-top-cluster" data-nav-ignore="true">
-            <span class="deck-brand-mark" aria-hidden="true">
-              <Sparkle size={16} />
-            </span>
             <button
               type="button"
               class="deck-toc-btn"
@@ -409,53 +385,39 @@ export function DeckPlayer({
               </button>
             ) : null}
           </div>
-          {soundtrack.state !== "idle" && soundtrack.state !== "loading" ? (
-            <div class="deck-song-pill" data-nav-ignore="true">
-              <NowPlayingChip
-                snapshot={soundtrack}
-                onTogglePause={() => {
-                  if (!controller) return;
-                  const snapshot = controller.getSnapshot();
-                  if (snapshot.state === "paused") {
-                    controller.resume();
-                    nav.setPaused(false);
-                  } else {
-                    controller.pause();
-                    nav.setPaused(true);
-                  }
-                }}
-                onNext={() => {
-                  controller?.next();
-                  nav.next();
-                }}
-                onToggleMute={() => controller?.toggleMute()}
-              />
-            </div>
-          ) : null}
+          <div class="deck-top-center" data-nav-ignore="true">
+            {soundtrack.state !== "idle" && soundtrack.state !== "loading" ? (
+              <div class="deck-song-pill">
+                <NowPlayingChip
+                  snapshot={soundtrack}
+                  onTogglePause={() => {
+                    if (!controller) return;
+                    const snapshot = controller.getSnapshot();
+                    if (snapshot.state === "paused") {
+                      controller.resume();
+                      nav.setPaused(false);
+                    } else {
+                      controller.pause();
+                      nav.setPaused(true);
+                    }
+                  }}
+                  onNext={() => {
+                    controller?.next();
+                    nav.next();
+                  }}
+                  onToggleMute={() => controller?.toggleMute()}
+                />
+              </div>
+            ) : (
+              <span class="deck-logo" aria-hidden="true">
+                <Sparkle size={18} />
+              </span>
+            )}
+          </div>
           <div
             class="deck-top-cluster deck-top-cluster--right"
             data-nav-ignore="true"
           >
-            <span class="deck-counter">
-              {index + 1} / {totalSegments}
-            </span>
-            <button
-              type="button"
-              class="deck-pause"
-              aria-label={pauseButtonLabel(nav.state)}
-              onClick={() => {
-                const willPause = !nav.frozen;
-                nav.togglePause();
-                if (!controller) return;
-                if (willPause) controller.pause();
-                else controller.resume();
-              }}
-            >
-              <PauseIcon paused={nav.state.paused} />
-              <span class="sr-only">
-                {nav.state.paused ? texts.deck.resume : texts.deck.pause}
-              </span>
-            </button>
             <div class="deck-volume" data-nav-ignore="true">
               <WakeSlider
                 value={volumePercent}
@@ -476,6 +438,23 @@ export function DeckPlayer({
             </div>
             <button
               type="button"
+              class="deck-pause"
+              aria-label={pauseButtonLabel(nav.state)}
+              onClick={() => {
+                const willPause = !nav.frozen;
+                nav.togglePause();
+                if (!controller) return;
+                if (willPause) controller.pause();
+                else controller.resume();
+              }}
+            >
+              <PauseIcon paused={nav.state.paused} />
+              <span class="sr-only">
+                {nav.state.paused ? texts.deck.resume : texts.deck.pause}
+              </span>
+            </button>
+            <button
+              type="button"
               class="deck-action"
               aria-label={texts.downloadPng}
               disabled={exporting}
@@ -485,21 +464,6 @@ export function DeckPlayer({
             >
               <IconDownload />
             </button>
-            {linksEnabled ? (
-              <button
-                type="button"
-                class="deck-action"
-                aria-label={texts.share.button}
-                onClick={() => {
-                  void handleShare();
-                }}
-                disabled={
-                  shareStatus === "creating" || shareStatus === "deleting"
-                }
-              >
-                <IconLink />
-              </button>
-            ) : null}
           </div>
         </div>
         <div class="deck-toast">
@@ -637,6 +601,74 @@ export function DeckPlayer({
       </div>
 
       <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
+
+      <footer class="deck-bottom" data-nav-ignore="true">
+        <div class="deck-bottom-row">
+          <button
+            type="button"
+            class="deck-next-btn"
+            aria-label={texts.slides.nextHint}
+            onClick={() => nav.next()}
+          >
+            <span class="deck-next-label" aria-hidden="true">
+              {texts.slides.nextHint}
+            </span>
+            <span class="deck-next-circle" aria-hidden="true">
+              <ChevronDownIcon />
+            </span>
+          </button>
+          {linksEnabled && slide?.kind !== "finale" ? (
+            <button
+              type="button"
+              class="deck-share-pill"
+              aria-label={texts.share.button}
+              disabled={
+                shareStatus === "creating" || shareStatus === "deleting"
+              }
+              onClick={() => {
+                void handleShare();
+              }}
+            >
+              {shareStatus === "creating"
+                ? texts.share.creating
+                : texts.share.button}
+            </button>
+          ) : (
+            <span />
+          )}
+          <span class="deck-counter" aria-hidden="true">
+            {index + 1} / {totalSegments}
+          </span>
+        </div>
+        <nav class="deck-segment-nav" aria-label={texts.deck.progressLabel}>
+          {deck.segments.map((segment, segmentIndex) => {
+            const fillRatio =
+              segmentIndex < index
+                ? 1
+                : segmentIndex === index
+                  ? Math.max(0.08, subProgress)
+                  : 0;
+            return (
+              <button
+                key={segment.id}
+                type="button"
+                data-nav-ignore="true"
+                aria-current={segmentIndex === index ? "step" : undefined}
+                aria-label={segment.slides[0]?.title ?? segment.id}
+                onClick={() => nav.goTo(segmentIndex)}
+              >
+                <span class="seg-track" aria-hidden="true">
+                  <span
+                    class="seg-fill"
+                    style={{ width: `${fillRatio * 100}%` }}
+                  />
+                </span>
+                <span class="sr-only">{segmentIndex + 1}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </footer>
 
       {slide?.kind === "finale" &&
       deck.recordsLibrary &&

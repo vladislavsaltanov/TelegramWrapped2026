@@ -335,8 +335,19 @@ export function HourClockDial({
   );
 }
 
-/* ---------- Rainbow aurora blobs (owner refs ref_01/ref_07): big organic glow clouds ---------- */
+/* ---------- Wrapped 2026 backdrop devices (owner device screenshots) ---------- */
 
+/** Concentric sound-wave ripple worlds: prologue, chapters, riddle, finale. */
+const RIPPLE_WORLDS = new Set([
+  "prologue",
+  "chapter-violet",
+  "chapter-coral",
+  "chapter-lime",
+  "riddle",
+  "finale",
+]);
+
+/** Aurora cloud worlds: card screens (violet) and hours (thermal). */
 interface AuroraBlob {
   cx: number;
   cy: number;
@@ -344,51 +355,76 @@ interface AuroraBlob {
   seed: number;
 }
 
-const AURORA_WORLDS: Record<string, AuroraBlob[]> = {
-  prologue: [
-    { cx: 16, cy: 1, s: 1.3, seed: 3 },
-    { cx: 88, cy: 100, s: 0.8, seed: 7 },
-  ],
-  hours: [{ cx: 84, cy: 2, s: 1.0, seed: 5 }],
-  riddle: [
-    { cx: 84, cy: 1, s: 1.15, seed: 11 },
-    { cx: 8, cy: 100, s: 0.75, seed: 13 },
-  ],
-  mirror: [
-    { cx: 14, cy: 1, s: 1.25, seed: 17 },
-    { cx: 90, cy: 100, s: 0.75, seed: 19 },
-  ],
-  award: [{ cx: 12, cy: 2, s: 1.1, seed: 23 }],
-  finale: [
-    { cx: 18, cy: 1, s: 1.25, seed: 29 },
-    { cx: 86, cy: 99, s: 0.85, seed: 31 },
-  ],
+const AURORA_WORLDS: Record<
+  string,
+  { kind: "violet" | "thermal"; blobs: AuroraBlob[] }
+> = {
+  mirror: {
+    kind: "violet",
+    blobs: [
+      { cx: 12, cy: 2, s: 1.1, seed: 17 },
+      { cx: 88, cy: 100, s: 0.7, seed: 19 },
+    ],
+  },
+  award: {
+    kind: "violet",
+    blobs: [{ cx: 14, cy: 2, s: 1.0, seed: 23 }],
+  },
+  "top-author": {
+    kind: "violet",
+    blobs: [{ cx: 12, cy: 2, s: 1.0, seed: 23 }],
+  },
+  typo: {
+    kind: "violet",
+    blobs: [{ cx: 86, cy: 2, s: 1.0, seed: 27 }],
+  },
+  hours: {
+    kind: "thermal",
+    blobs: [{ cx: 84, cy: 2, s: 1.0, seed: 5 }],
+  },
 };
 
-function AuroraCloud({ id, index, blob }: { id: string; index: number; blob: AuroraBlob }) {
-  const { cx, cy, s } = blob;
-  return (
-    <g filter={`url(#aur-${id}-${index})`} opacity="0.94">
-      <ellipse cx={cx} cy={cy} rx={30 * s} ry={16 * s} fill="#5B3BFF" opacity="0.5" />
-      <ellipse cx={cx - 8 * s} cy={cy + 2} rx={16 * s} ry={9 * s} fill="#7CF5E4" opacity="0.85" />
-      <ellipse cx={cx + 10 * s} cy={cy + 3} rx={14 * s} ry={8 * s} fill="#FF4D8D" opacity="0.8" />
-      <ellipse cx={cx - 2 * s} cy={cy + 6} rx={12 * s} ry={7 * s} fill="#FFB86B" opacity="0.85" />
-      <ellipse cx={cx + 19 * s} cy={cy + 5} rx={10 * s} ry={6 * s} fill="#D4F651" opacity="0.75" />
-      <ellipse cx={cx - 17 * s} cy={cy + 6} rx={10 * s} ry={5 * s} fill="#B5A7FF" opacity="0.8" />
+/** Sound-wave ripples: nested ellipses centered mid-frame — only the top and
+ * bottom arcs enter the viewport (clean dark center), lime cores in violet glow.
+ * Under preserveAspectRatio=slice on a 360x800 frame one unit = 8px, so the
+ * visible x window is 27.5..72.5. */
+function RipplesArt({ id }: { id: string }) {
+  const rings = [0, 1, 2, 3].map((k) => ({
+    ry: 32 + k * 6,
+    rx: (32 + k * 6) * 2.1,
+    op: 0.42 + k * 0.19,
+    hot: k >= 2,
+  }));
+  const edge = (edgeId: string) => (
+    <g filter={`url(#rip-${id}-${edgeId})`}>
+      {rings.map((r, i) => (
+        <ellipse
+          key={`g-${i}`}
+          cx="50"
+          cy="50"
+          rx={r.rx + 1.1}
+          ry={r.ry + 1.1}
+          fill="none"
+          stroke="#6C5CFF"
+          stroke-width={2.2}
+          opacity={Math.min(0.7, r.op * 0.55)}
+        />
+      ))}
+      {rings.map((r, i) => (
+        <ellipse
+          key={`c-${i}`}
+          cx="50"
+          cy="50"
+          rx={r.rx}
+          ry={r.ry}
+          fill="none"
+          stroke={r.hot ? "#E9FFD0" : "#B6F04B"}
+          stroke-width={1.3}
+          opacity={Math.min(1, r.op)}
+        />
+      ))}
     </g>
   );
-}
-
-/** Full-bleed SVG composition chosen per slide world. */
-export function BackdropArt({
-  variant,
-  id,
-}: {
-  variant: string;
-  id: string;
-}) {
-  const blobs = AURORA_WORLDS[variant];
-  if (!blobs) return null;
   return (
     <svg
       class="slide-backdrop__art"
@@ -398,18 +434,151 @@ export function BackdropArt({
       focusable="false"
     >
       <defs>
-        {blobs.map((blob, index) => (
+        {[
+          { key: "a", seed: 4 },
+          { key: "b", seed: 9 },
+        ].map(({ key, seed }) => (
           <filter
-            key={`f-${blob.seed}`}
-            id={`aur-${id}-${index}`}
-            x="-40%"
-            y="-60%"
-            width="180%"
-            height="220%"
+            key={key}
+            id={`rip-${id}-${key}`}
+            x="-30%"
+            y="-30%"
+            width="160%"
+            height="160%"
           >
             <feTurbulence
               type="fractalNoise"
-              baseFrequency="0.012 0.04"
+              baseFrequency="0.02 0.05"
+              numOctaves="2"
+              seed={seed}
+              result="noise"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="noise"
+              scale="3.2"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+            <feGaussianBlur stdDeviation="0.5" />
+          </filter>
+        ))}
+      </defs>
+      {edge("a")}
+      <g transform="translate(0 100) scale(1 -1)">{edge("b")}</g>
+    </svg>
+  );
+}
+
+function AuroraCloud({
+  id,
+  index,
+  kind,
+  blob,
+}: {
+  id: string;
+  index: number;
+  kind: "violet" | "thermal";
+  blob: AuroraBlob;
+}) {
+  const { cx, cy, s } = blob;
+  const thermal = kind === "thermal";
+  const outer = thermal ? "#4D5BFF" : "#4B32D8";
+  const mid = thermal ? "#4DE8E8" : "#7B5CFF";
+  const inner = thermal ? "#8FE04A" : "#8B7BFF";
+  const hot = thermal ? "#D4F651" : "#B5A7FF";
+  const rim = thermal ? "#FF4D3D" : "#5B45FF";
+  const warm = thermal ? "#FF9A3D" : "#9B8CFF";
+  return (
+    <g filter={`url(#aur-${id}-${index})`} opacity="0.95">
+      <ellipse
+        cx={cx + 6 * s}
+        cy={cy - 2 * s}
+        rx={30 * s}
+        ry={15 * s}
+        fill={rim}
+        opacity="0.75"
+      />
+      <ellipse
+        cx={cx - 9 * s}
+        cy={cy + 1 * s}
+        rx={20 * s}
+        ry={11 * s}
+        fill={outer}
+        opacity="0.55"
+      />
+      <ellipse
+        cx={cx - 4 * s}
+        cy={cy + 2 * s}
+        rx={19 * s}
+        ry={10 * s}
+        fill={mid}
+        opacity="0.85"
+      />
+      <ellipse
+        cx={cx + 8 * s}
+        cy={cy + 3 * s}
+        rx={13 * s}
+        ry={7 * s}
+        fill={warm}
+        opacity="0.7"
+      />
+      <ellipse
+        cx={cx + 1 * s}
+        cy={cy + 4 * s}
+        rx={14 * s}
+        ry={8 * s}
+        fill={inner}
+        opacity="0.85"
+      />
+      <ellipse
+        cx={cx - 2 * s}
+        cy={cy + 5 * s}
+        rx={9 * s}
+        ry={5 * s}
+        fill={hot}
+        opacity="0.9"
+      />
+      <ellipse
+        cx={cx + 2 * s}
+        cy={cy + 6 * s}
+        rx={4.5 * s}
+        ry={2.6 * s}
+        fill="#FFFFFF"
+        opacity="0.85"
+      />
+    </g>
+  );
+}
+
+/** Full-bleed SVG composition chosen per slide world. */
+export function BackdropArt({ variant, id }: { variant: string; id: string }) {
+  if (RIPPLE_WORLDS.has(variant)) {
+    return <RipplesArt id={id} />;
+  }
+  const world = AURORA_WORLDS[variant];
+  if (!world) return null;
+  return (
+    <svg
+      class="slide-backdrop__art"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        {world.blobs.map((blob, index) => (
+          <filter
+            key={`f-${blob.seed}`}
+            id={`aur-${id}-${index}`}
+            x="-45%"
+            y="-70%"
+            width="190%"
+            height="240%"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.014 0.045"
               numOctaves="2"
               seed={blob.seed}
               result="noise"
@@ -417,16 +586,22 @@ export function BackdropArt({
             <feDisplacementMap
               in="SourceGraphic"
               in2="noise"
-              scale="26"
+              scale="24"
               xChannelSelector="R"
               yChannelSelector="G"
             />
-            <feGaussianBlur stdDeviation="3.1" />
+            <feGaussianBlur stdDeviation="3.4" />
           </filter>
         ))}
       </defs>
-      {blobs.map((blob, index) => (
-        <AuroraCloud key={`b-${blob.seed}`} id={id} index={index} blob={blob} />
+      {world.blobs.map((blob, index) => (
+        <AuroraCloud
+          key={`b-${blob.seed}`}
+          id={id}
+          index={index}
+          kind={world.kind}
+          blob={blob}
+        />
       ))}
     </svg>
   );

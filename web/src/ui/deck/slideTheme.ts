@@ -23,120 +23,123 @@ export interface SlideBackdropSpec {
 
 export interface SlideTheme {
   palette: SlidePalette;
-  /** Flat SVG art variant: aurora edge band or none. */
-  art: "aurora" | "none";
+  /** Flat SVG art device: sound-wave ripples, aurora clouds, or none. */
+  art: "ripples" | "aurora" | "none";
   backdrop: SlideBackdropSpec | null;
   variant: string;
   style: Record<string, string>;
 }
 
 /*
- * Owner references ref_01 / ref_06 (Wrapped 2025/2026): matte charcoal
- * stage, pastel accent typography (lime / periwinkle / salmon), rainbow
- * thermal aurora hugging the edges, centered sparse statements.
+ * Real Spotify Wrapped 2026 device screens (owner screenshots, 29.12):
+ * near-black #121212 stage with film grain, color mass comes ONLY from
+ * graphic devices — concentric sound-wave ripples (lime cores, violet
+ * glow) or big thermal aurora clouds (red/cyan/green edges); pastel
+ * accent typography: lime #D4F651, periwinkle #B5A7FF, coral #FFA494.
+ * Card screens (mirror / award / typo) sit on violet-tinted dark #15121F.
  */
 const DARK_BASE = {
   ink: "#FFFFFF",
-  muted: "#A6A6A6",
+  muted: "#A3A3A3",
   border: "rgba(255, 255, 255, 0.14)",
   scheme: "dark" as const,
 };
 
+const NIGHT = "#121212";
+const CARD_NIGHT = "#15121F";
+
 export const PALETTES = {
-  /** Charcoal stage: lime hero, periwinkle + salmon support. */
+  /** Charcoal stage: lime hero, periwinkle + coral support. */
   charcoal: {
     ...DARK_BASE,
-    bg: "#191919",
+    bg: NIGHT,
     accent: "#D4F651",
     accent2: "#B5A7FF",
     accent3: "#FFA494",
-    surface: "#232323",
+    surface: "#1E1E1E",
     track: "#2E2E2E",
   },
   chapterViolet: {
-    bg: "#35287A",
-    ink: "#FFFFFF",
-    muted: "#C9C2F0",
-    accent: "#D4F651",
-    accent2: "#FFA494",
-    accent3: "#FFE08A",
-    surface: "#2E2269",
-    border: "rgba(255, 255, 255, 0.24)",
-    track: "#443399",
-    scheme: "dark",
-  },
-  chapterCrimson: {
-    bg: "#B3282D",
-    ink: "#FFFFFF",
-    muted: "#F2C9C4",
-    accent: "#FFE08A",
-    accent2: "#D4F651",
-    accent3: "#FFFFFF",
-    surface: "#9E2226",
-    border: "rgba(255, 255, 255, 0.24)",
-    track: "#C4363B",
-    scheme: "dark",
-  },
-  chapterPine: {
-    bg: "#1E5C3F",
-    ink: "#FFFFFF",
-    muted: "#BFDCCB",
-    accent: "#D4F651",
-    accent2: "#FFE08A",
-    accent3: "#B5A7FF",
-    surface: "#194F36",
-    border: "rgba(255, 255, 255, 0.22)",
-    track: "#2A6E4E",
-    scheme: "dark",
-  },
-  riddleViolet: {
     ...DARK_BASE,
-    bg: "#241A4E",
-    muted: "#BCB4DE",
+    bg: NIGHT,
+    muted: "#B3ACD6",
     accent: "#B5A7FF",
     accent2: "#D4F651",
     accent3: "#FFA494",
-    surface: "#2E2263",
-    track: "#3A2B7A",
+    surface: "#1E1E1E",
+    track: "#2E2E2E",
+  },
+  chapterCoral: {
+    ...DARK_BASE,
+    bg: NIGHT,
+    muted: "#C9B4AC",
+    accent: "#FFA494",
+    accent2: "#D4F651",
+    accent3: "#B5A7FF",
+    surface: "#1E1E1E",
+    track: "#2E2E2E",
+  },
+  chapterLime: {
+    ...DARK_BASE,
+    bg: NIGHT,
+    muted: "#BFC9A8",
+    accent: "#D4F651",
+    accent2: "#B5A7FF",
+    accent3: "#FFA494",
+    surface: "#1E1E1E",
+    track: "#2E2E2E",
+  },
+  riddleViolet: {
+    ...DARK_BASE,
+    bg: NIGHT,
+    muted: "#B3ACD6",
+    accent: "#B5A7FF",
+    accent2: "#D4F651",
+    accent3: "#FFA494",
+    surface: "#1E1E1E",
+    track: "#2E2E2E",
   },
   spikeSalmon: {
     ...DARK_BASE,
-    bg: "#191919",
+    bg: NIGHT,
     muted: "#C9BDB4",
     accent: "#FFA494",
     accent2: "#D4F651",
     accent3: "#B5A7FF",
-    surface: "#232323",
+    surface: "#1E1E1E",
     track: "#2E2E2E",
   },
   mirrorCharcoal: {
     ...DARK_BASE,
-    bg: "#191919",
+    bg: CARD_NIGHT,
+    muted: "#ABA6C4",
     accent: "#B5A7FF",
     accent2: "#D4F651",
     accent3: "#FFA494",
-    surface: "#232323",
-    track: "#2E2E2E",
+    surface: "#1E1B2E",
+    track: "#2E2A44",
   },
-  /** s20 top-author card: charcoal + lime hero, holo violet card. */
+  /** s20 top-author card: violet night + lime hero, holo violet card. */
   awardCard: {
     ...DARK_BASE,
-    bg: "#191919",
+    bg: CARD_NIGHT,
+    muted: "#ABA6C4",
     accent: "#D4F651",
     accent2: "#B5A7FF",
     accent3: "#FFA494",
-    surface: "#232323",
-    track: "#2E2E2E",
+    surface: "#1E1B2E",
+    track: "#2E2A44",
   },
-  /** s21 typo card: charcoal, salmon wrong / lime right. */
+  /** s21 typo card: violet night, coral wrong / lime right. */
   typoCard: {
     ...DARK_BASE,
-    bg: "#191919",
+    bg: CARD_NIGHT,
+    muted: "#ABA6C4",
     accent: "#FFA494",
     accent2: "#D4F651",
     accent3: "#B5A7FF",
-    surface: "#232323",
-    track: "#2E2E2E",
+    surface: "#1E1B2E",
+    track: "#2E2A44",
   },
 } satisfies Record<string, SlidePalette>;
 
@@ -163,34 +166,7 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
   switch (slide.kind) {
     case "prologue": {
       palette = PALETTES.charcoal;
-      backdrop = {
-        effect: "heatwave",
-        needsGlSlot: true,
-        variantClass: "slide-backdrop--top-silk",
-        props: {
-          // Rainbow thermal aurora from the owner references.
-          colors: ["#FF4D6D", "#FFB86B", "#D4F651", "#7CF5E4", "#B5A7FF"],
-          backgroundColor: "#191919",
-          source: "top",
-          tilt: -8,
-          spacing: 1.05,
-          spread: 1.25,
-          stretch: 1.1,
-          sharpness: 1.05,
-          heat: 1.15,
-          fill: 0.42,
-          haze: 0.12,
-          shimmer: 0.35,
-          speed: 0.45,
-          grain: 0.05,
-          fade: 0.12,
-          opacity: 0.92,
-          intro: false,
-          mouseInteraction: false,
-          clickWave: false,
-          dpr: 1,
-        },
-      };
+      art = "ripples";
       variant = "prologue";
       break;
     }
@@ -205,17 +181,18 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
         palette = PALETTES.chapterViolet;
         variant = "chapter-violet";
       } else if (slide.data.chapterIndex === 1) {
-        palette = PALETTES.chapterCrimson;
-        variant = "chapter-crimson";
+        palette = PALETTES.chapterCoral;
+        variant = "chapter-coral";
       } else {
-        palette = PALETTES.chapterPine;
-        variant = "chapter-pine";
+        palette = PALETTES.chapterLime;
+        variant = "chapter-lime";
       }
+      art = "ripples";
       break;
     }
     case "riddle": {
       palette = PALETTES.riddleViolet;
-      art = "aurora";
+      art = "ripples";
       variant = "riddle";
       break;
     }
@@ -258,7 +235,7 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
           needsGlSlot: true,
           variantClass: "slide-backdrop--ascii",
           props: {
-            colors: ["#191919", "#B5A7FF", "#D4F651"],
+            colors: ["#121212", "#B5A7FF", "#D4F651"],
             shape: "horizon",
             characters: "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ*+",
             cellSize: 18,
@@ -288,16 +265,18 @@ export function getSlideTheme(slide: DeckSlide): SlideTheme {
     }
     case "finale": {
       palette = PALETTES.charcoal;
-      art = "aurora";
+      art = "ripples";
       variant = "finale";
       break;
     }
     case "record": {
       if (slide.id === "s20") {
         palette = PALETTES.awardCard;
+        art = "aurora";
         variant = "top-author";
       } else if (slide.id === "s21") {
         palette = PALETTES.typoCard;
+        art = "aurora";
         variant = "typo";
       } else if (slide.id === "s14") {
         palette = PALETTES.mirrorCharcoal;

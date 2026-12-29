@@ -638,17 +638,12 @@ function MirrorBody({
           class="mirror-person mirror-person--active"
           data-participant-id={activeCard.participantId}
         >
-          <div class="mirror-stack">
-            <span class="mirror-stack-sheet sheet-a" aria-hidden="true" />
-            <span class="mirror-stack-sheet sheet-b" aria-hidden="true" />
-            <span class="mirror-stack-sheet sheet-c" aria-hidden="true" />
-            <div class="mirror-stack-active">
-              <MirrorCardHero
-                card={activeCard}
-                deck={deck}
-                personIndex={activePersonIndex}
-              />
-            </div>
+          <div class="mirror-stack-active">
+            <MirrorCardHero
+              card={activeCard}
+              deck={deck}
+              personIndex={activePersonIndex}
+            />
           </div>
           <MirrorCardDetails card={activeCard} deck={deck} />
         </section>
@@ -825,9 +820,7 @@ function RecordBody({
           <span class="award-ticket-side" aria-hidden="true">
             {texts.slides.footer}
           </span>
-          <Sparkle size={26} className="foil-sparkle award-sparkle s1" />
-          <Sparkle size={16} className="foil-sparkle award-sparkle s2" />
-          <Sparkle size={20} className="foil-sparkle award-sparkle s3" />
+          <Sparkle size={22} className="foil-sparkle award-sparkle s1" />
           <div class="award-ticket-inner">
             <div class="award-medallion" aria-hidden="true">
               <span>{initials}</span>

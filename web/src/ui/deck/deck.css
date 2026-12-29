@@ -96,6 +96,7 @@
   flex: 1 1 0;
   min-width: 0;
   height: 16px;
+  min-height: 16px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -2442,6 +2443,7 @@
   width: 100%;
   min-width: 0;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
@@ -2453,8 +2455,9 @@
 
 .deck-song-pill .soundtrack-chip-body {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -2968,7 +2971,7 @@
   }
 
   .deck-slide {
-    padding: 66px 28px 72px;
+    padding: 80px 28px 72px;
   }
 
   .deck-top {
@@ -2993,7 +2996,7 @@
 
   .deck-song-pill {
     max-width: min(40vw, 420px);
-    top: 36px;
+    top: 32px;
   }
 }
 
@@ -3019,13 +3022,13 @@
   }
 
   .deck-song-pill {
-    top: 74px;
-    max-width: 78vw;
+    top: 84px;
+    max-width: 86vw;
   }
 
   .deck-toast,
   .deck-top .share-panel {
-    top: 112px;
+    top: 124px;
   }
 
   .deck-slide {

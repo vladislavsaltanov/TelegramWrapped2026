@@ -183,6 +183,7 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
     ctx.arc(cx, cy, (10 + i * 9) * u, 0, Math.PI * 2);
     ctx.stroke();
   });
+}
 
 export function FoilCanvas({
   className = "foil-canvas",

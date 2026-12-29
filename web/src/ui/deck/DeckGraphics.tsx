@@ -89,12 +89,12 @@ export function FoilSilkBand({
         </clipPath>
       </defs>
       <g clip-path={`url(#${gid})`}>
-        <rect x="0" y="0" width="600" height="150" fill="#241505" />
-        <polygon points="0,150 600,10 600,54 0,150" fill="#A33420" />
-        <polygon points="0,150 600,58 600,96 0,150" fill="#F2B84B" />
-        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA98C" />
-        <polygon points="0,150 600,136 600,150 0,150" fill="#F7EFE1" />
-        <rect x="0" y="0" width="600" height="6" fill="#F2B84B" />
+        <rect x="0" y="0" width="600" height="150" fill="#1C1233" />
+        <polygon points="0,150 600,10 600,54 0,150" fill="#B5A7FF" />
+        <polygon points="0,150 600,58 600,96 0,150" fill="#D5FA69" />
+        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA494" />
+        <polygon points="0,150 600,136 600,150 0,150" fill="#F2E9D8" />
+        <rect x="0" y="0" width="600" height="6" fill="#D5FA69" />
       </g>
     </svg>
   );
@@ -153,18 +153,18 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const h = canvas.height;
   const u = Math.min(w, h) / 100;
 
-  ctx.fillStyle = "#481D30";
+  ctx.fillStyle = "#2E1C5B";
   ctx.fillRect(0, 0, w, h);
 
   // Corner wedges (hard color blocks).
-  ctx.fillStyle = "#F2B84B";
+  ctx.fillStyle = "#B5A7FF";
   ctx.beginPath();
   ctx.moveTo(w, 0);
   ctx.lineTo(w - 34 * u, 0);
   ctx.lineTo(w, 34 * u);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#A33420";
+  ctx.fillStyle = "#FFA494";
   ctx.beginPath();
   ctx.moveTo(0, h);
   ctx.lineTo(30 * u, h);
@@ -176,7 +176,7 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const cx = 30 * u;
   const cy = 26 * u;
   ctx.lineWidth = 2 * dpr;
-  const ringColors = ["#F2B84B", "#FFA98C", "#F7EFE1"];
+  const ringColors = ["#B5A7FF", "#D5FA69", "#F2E9D8"];
   ringColors.forEach((color, i) => {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -205,11 +205,9 @@ export function FoilCanvas({
 /** 24-ray hour dial for DM hours slide (s15) — pure SVG. */
 export function HourClockDial({
   words,
-  id,
   label,
 }: {
   words: ReadonlyArray<{ w: string; c: number }>;
-  id: string;
   label: string;
 }) {
   const counts = new Array<number>(24).fill(0);
@@ -318,44 +316,159 @@ export function HourClockDial({
   );
 }
 
-/* ---------- Minimal backdrop art: ONE graphic gesture per world ---------- */
+/* ---------- Thermal blob frame: the one graphic gesture per world ---------- */
+
+/**
+ * Wrapped 2026-style "topographic" edges: turbulence-displaced soft color
+ * fields hugging the top and/or bottom edge, center of the frame stays dark
+ * and clean for the type. Pure static SVG — no animation, no GL slot.
+ */
+interface BlobBandSpec {
+  seed: number;
+  /** [bright, deep, echo] colors of the field. */
+  colors: [string, string, string];
+  /** Center line of the band in viewBox units (near 0 = top, near 100 = bottom). */
+  cy: number;
+}
+
+const BLOB_WORLDS: Record<
+  string,
+  { top?: BlobBandSpec; bottom?: BlobBandSpec }
+> = {
+  hours: {
+    top: { seed: 7, colors: ["#B5A7FF", "#2E1C5B", "#D5FA69"], cy: 4 },
+  },
+  riddle: {
+    bottom: { seed: 11, colors: ["#B5A7FF", "#4A2FA8", "#221547"], cy: 96 },
+  },
+  mirror: {
+    top: { seed: 5, colors: ["#B5A7FF", "#3A2A78", "#D5FA69"], cy: 3 },
+    bottom: { seed: 9, colors: ["#FFA494", "#7A2E1E", "#181818"], cy: 97 },
+  },
+  award: {
+    top: { seed: 13, colors: ["#FFD84D", "#8A5A00", "#FFF3C4"], cy: 3 },
+  },
+  finale: {
+    top: { seed: 3, colors: ["#D5FA69", "#3A4A12", "#B1A4F5"], cy: 4 },
+    bottom: { seed: 17, colors: ["#D5FA69", "#6E7C2C", "#F2E9D8"], cy: 97 },
+  },
+};
+
+function BlobBand({
+  id,
+  edge,
+  spec,
+}: {
+  id: string;
+  edge: string;
+  spec: BlobBandSpec;
+}) {
+  const { colors, cy } = spec;
+  const [bright, deep, echo] = colors;
+  const dir = cy < 50 ? -1 : 1;
+  return (
+    <g filter={`url(#blobf-${id}-${edge})`}>
+      <ellipse
+        cx="12"
+        cy={cy + dir * 2}
+        rx="30"
+        ry="14"
+        fill={deep}
+        opacity="0.9"
+      />
+      <ellipse
+        cx="46"
+        cy={cy + dir * 4}
+        rx="34"
+        ry="16"
+        fill={bright}
+        opacity="0.82"
+      />
+      <ellipse
+        cx="82"
+        cy={cy + dir * 1}
+        rx="30"
+        ry="13"
+        fill={echo}
+        opacity="0.6"
+      />
+      <ellipse
+        cx="64"
+        cy={cy - dir * 6}
+        rx="24"
+        ry="10"
+        fill={bright}
+        opacity="0.45"
+      />
+    </g>
+  );
+}
 
 /** Full-bleed SVG composition chosen per slide world. */
 export function BackdropArt({ variant, id }: { variant: string; id: string }) {
-  const common = {
-    class: "slide-backdrop__art",
-    viewBox: "0 0 100 100",
-    preserveAspectRatio: "xMidYMid slice",
-    "aria-hidden": true,
-    focusable: "false",
-  } as const;
-
-  if (variant === "rings") {
-    return (
-      <svg {...common}>
-        <g fill="none" stroke-width="1.4">
-          <circle cx="88" cy="6" r="26" stroke="#F2B84B" />
-          <circle cx="88" cy="6" r="38" stroke="#FFA98C" opacity="0.6" />
-        </g>
-        <circle cx="10" cy="90" r="9" fill="#A33420" opacity="0.9" />
-      </svg>
-    );
-  }
-  if (variant === "arcs") {
-    return (
-      <svg {...common}>
-        <g fill="none" stroke-width="1.6">
-          <path d="M -14 108 A 66 66 0 0 1 114 108" stroke="#F2B84B" />
-        </g>
-        <path
-          d="M -14 115 A 76 76 0 0 1 114 115"
-          stroke="#FFA98C"
-          opacity="0.5"
-          stroke-width="1.2"
-          fill="none"
-        />
-      </svg>
-    );
-  }
-  return null;
+  const world = BLOB_WORLDS[variant];
+  if (!world) return null;
+  const filterId = (edge: string) => `blobf-${id}-${edge}`;
+  return (
+    <svg
+      class="slide-backdrop__art"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <filter
+          id={filterId("top")}
+          x="-25%"
+          y="-25%"
+          width="150%"
+          height="150%"
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.014 0.034"
+            numOctaves="2"
+            seed={world.top?.seed ?? 1}
+            result="noise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="noise"
+            scale="30"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+          <feGaussianBlur stdDeviation="1.1" />
+        </filter>
+        <filter
+          id={filterId("bottom")}
+          x="-25%"
+          y="-25%"
+          width="150%"
+          height="150%"
+        >
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.014 0.034"
+            numOctaves="2"
+            seed={world.bottom?.seed ?? 2}
+            result="noise"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="noise"
+            scale="30"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+          <feGaussianBlur stdDeviation="1.1" />
+        </filter>
+      </defs>
+      {world.top ? <BlobBand id={id} edge="top" spec={world.top} /> : null}
+      {world.bottom ? (
+        <BlobBand id={id} edge="bottom" spec={world.bottom} />
+      ) : null}
+    </svg>
+  );
 }

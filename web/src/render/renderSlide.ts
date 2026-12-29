@@ -36,8 +36,8 @@ export const T_END = 1;
 
 const SEGMENT_SEC = 30;
 const MARGIN = 88;
-const BG = "#131315";
-const INK = "#F5F1E8";
+const BG = "#181818";
+const INK = "#FFFFFF";
 const MUTED = "#DDD8E2";
 const FAINT = "#B8B2C4";
 const PANEL = "#1E1E24";
@@ -488,7 +488,7 @@ function drawProgress(
   const fraction = isNum(t) ? Math.min(1, Math.max(0, t)) : 1;
   const trackWidth = width - MARGIN * 2;
   const y = height - 114;
-  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(245,241,232,0.18)");
+  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(255,255,255,0.18)");
   if (fraction > 0) {
     drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "#D5FA69");
   }
@@ -1159,7 +1159,7 @@ function renderRiddle(
         minSize: 22,
         weight: 600,
         maxLines: 1,
-        color: highlighted ? INK : revealed ? "rgba(245,241,232,0.48)" : INK,
+        color: highlighted ? INK : revealed ? "rgba(255,255,255,0.48)" : INK,
       },
     );
     if (highlighted) {
@@ -1186,7 +1186,7 @@ function renderRiddle(
         width - MARGIN * 2,
         panelHeight,
         28,
-        "rgba(245,241,232,0.08)",
+        "rgba(255,255,255,0.08)",
         STROKE,
       );
       const correct = options.find(
@@ -2448,7 +2448,7 @@ function renderFinale(
     width - MARGIN * 2,
     tracksHeight,
     28,
-    "rgba(245,241,232,0.08)",
+    "rgba(255,255,255,0.08)",
     STROKE,
   );
   ctx.textAlign = "left";
@@ -2549,7 +2549,7 @@ function renderRecord(
         color: INK,
       },
     );
-    ctx.fillStyle = "rgba(245,241,232,0.26)";
+    ctx.fillStyle = "rgba(255,255,255,0.26)";
     setFont(ctx, 28, 600);
     ctx.textAlign = "right";
     ctx.fillText(

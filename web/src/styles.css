@@ -4,31 +4,31 @@
 :root {
   color-scheme: dark;
 
-  --bg-base: #171310;
-  --bg-raised: #221b14;
-  --bg-sunken: #2c2418;
-  --bg-panel-strong: #3a3025;
+  --bg-base: #141414;
+  --bg-raised: #1f1f1f;
+  --bg-sunken: #292929;
+  --bg-panel-strong: #333333;
 
-  --ink-strong: #f7efe1;
-  --ink-body: #d9cdba;
-  --ink-muted: #bba98f;
+  --ink-strong: #ffffff;
+  --ink-body: #e3e3e3;
+  --ink-muted: #a9a9a9;
 
-  --accent-lime: #f2b84b;
-  --accent-on-lime: #241505;
-  --accent-lavender: #ffa98c;
-  --accent-coral: #e4593a;
-  --accent-sky: #9fd6a9;
-  --accent-butter: #f2b84b;
-  --accent-cobalt: #a33420;
-  --color-ok: #9fd6a9;
+  --accent-lime: #d5fa69;
+  --accent-on-lime: #131315;
+  --accent-lavender: #b5a7ff;
+  --accent-coral: #ffa494;
+  --accent-sky: #8be39b;
+  --accent-butter: #ffd84d;
+  --accent-cobalt: #2b3bff;
+  --color-ok: #8be39b;
   --color-error: #ff8a70;
 
   /* Compatibility aliases (all point to Wrapped 2026 tokens) */
   --accent-amber: var(--accent-lime);
   --accent-on-amber: var(--accent-on-lime);
 
-  --border-subtle: rgba(247, 239, 225, 0.13);
-  --border-strong: rgba(247, 239, 225, 0.26);
+  --border-subtle: rgba(255, 255, 255, 0.13);
+  --border-strong: rgba(255, 255, 255, 0.26);
 
   --color-text: var(--ink-strong);
   --color-muted: var(--ink-muted);
@@ -42,9 +42,9 @@
   --r-lg: 28px;
   --r-pill: 999px;
 
-  --shadow-ring: 0 0 0 1px rgba(247, 239, 225, 0.09);
+  --shadow-ring: 0 0 0 1px rgba(255, 255, 255, 0.09);
   --shadow-ticket:
-    0 22px 48px -24px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(247, 239, 225, 0.1);
+    0 22px 48px -24px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.1);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --font-sans: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -509,7 +509,7 @@ summary {
 
 .btn-quiet--solid {
   background: #f7efe1;
-  color: #241505;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -517,7 +517,7 @@ summary {
 @media (hover: hover) {
   .btn-quiet--solid:hover:not(:disabled) {
     background-color: #fff8ea;
-    color: #241505;
+    color: #131315;
   }
 }
 

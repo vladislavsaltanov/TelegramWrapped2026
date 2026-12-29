@@ -3,8 +3,8 @@
    No nested cards, no chip/pill soup, one chart style, left-aligned editorial type. */
 
 .deck-shell {
-  --deck-chrome: #14100d;
-  --deck-line: rgba(247, 239, 225, 0.12);
+  --deck-chrome: #141414;
+  --deck-line: rgba(255, 255, 255, 0.12);
   background: var(--deck-chrome);
   color: var(--ink-strong);
 }
@@ -30,7 +30,7 @@
   min-height: 0;
   min-width: 0;
   display: flex;
-  background: #0f0c09;
+  background: #101010;
 }
 
 .deck-shell .deck-surface {
@@ -108,7 +108,7 @@
   top: 12px;
   height: 3px;
   border-radius: 999px;
-  background: rgba(247, 239, 225, 0.18);
+  background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
   display: block;
 }
@@ -117,7 +117,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #f7efe1;
+  background: #ffffff;
   transition: width 220ms linear;
 }
 
@@ -135,7 +135,7 @@
   justify-content: center;
   border-radius: 0;
   background: var(--accent-lime);
-  color: #241505;
+  color: #131315;
   border: 0;
 }
 
@@ -223,10 +223,10 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(21, 15, 20, 0.55) 0%,
-    rgba(21, 15, 20, 0.28) 40%,
-    rgba(21, 15, 20, 0.78) 84%,
-    #150f14 100%
+    rgba(12, 12, 12, 0.55) 0%,
+    rgba(12, 12, 12, 0.28) 40%,
+    rgba(12, 12, 12, 0.78) 84%,
+    #141414 100%
   );
 }
 
@@ -290,18 +290,29 @@
   min-width: 0;
 }
 
+/* Wrapped 2026 grammar: tiny accent kicker -> giant statement -> support */
+.slide-kicker {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--slide-accent);
+  font-family: "Onest", system-ui, sans-serif;
+}
+
 .deck-slide .slide-title {
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: clamp(32px, 9vw, 50px);
+  font-size: clamp(36px, 11vw, 58px);
   font-weight: 900;
-  line-height: 1.02;
+  line-height: 0.98;
   letter-spacing: -0.034em;
   color: var(--slide-ink);
   text-wrap: balance;
 }
 
 .deck-slide .slide-subtitle {
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 14px;
   line-height: 1.4;
   color: var(--slide-muted);
@@ -412,21 +423,37 @@
 .slide-colophon {
   flex: 0 0 auto;
   margin-top: auto;
-  padding-top: 28px;
+  padding-top: 20px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  border-top: 1px solid var(--slide-border);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--slide-muted);
+}
+
+.slide-next-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Onest", system-ui, sans-serif;
+  font-size: 13px;
   font-weight: 600;
   color: var(--slide-muted);
 }
 
+.slide-next-hint svg {
+  display: block;
+}
+
 .slide-colophon-brand {
   font-family: "Rubik", "Onest", sans-serif;
-  font-weight: 800;
-  color: var(--slide-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--slide-muted);
 }
 
 /* ---------- The one chart: flat meter rows ---------- */
@@ -904,7 +931,7 @@
   font-weight: 900;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  color: #17131f;
+  color: #131315;
   overflow-wrap: anywhere;
 }
 
@@ -918,7 +945,7 @@
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 17px;
   font-weight: 700;
-  color: #2c2542;
+  color: #555555;
 }
 
 .scratch-revealed .hero-word-count {
@@ -1207,7 +1234,7 @@
 
 .deck-slide .mirror-person-btn[aria-pressed="true"] {
   background: var(--slide-accent);
-  color: #121412;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -1228,11 +1255,11 @@
   position: relative;
   border-radius: 0;
   overflow: hidden;
-  background: #481D30;
+  background: #2E1C5B;
 }
 
 .slide-variant-award .mirror-card-hero {
-  background: #2c2266;
+  background: #3A2A78;
 }
 
 .foil-canvas-wrap {
@@ -1282,7 +1309,7 @@
   font-family: "Oswald", "Rubik", sans-serif;
   font-size: 30px;
   font-weight: 700;
-  color: #3a2396;
+  color: #3A2A78;
 }
 
 .mirror-person-name {
@@ -1636,7 +1663,7 @@
   min-height: 52px;
   padding: 15px 28px;
   background: var(--slide-accent);
-  color: #121412;
+  color: #131315;
   border: 0;
   border-radius: 0;
   font-family: "Oswald", "Rubik", sans-serif;
@@ -1823,7 +1850,7 @@
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 18px;
   font-weight: 700;
-  color: #17131f;
+  color: #131315;
 }
 
 .scratch-revealed .scratch-person-meta {
@@ -2053,7 +2080,7 @@
 .finale-ticket {
   border-radius: 0;
   overflow: hidden;
-  background: #151519;
+  background: #1f1f1f;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 24px 46px -24px rgba(0, 0, 0, 0.85);
 }
@@ -2102,7 +2129,7 @@
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: #f5f1e8;
+  color: #ffffff;
 }
 
 .finale-barcode-row {
@@ -2111,7 +2138,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  color: rgba(245, 241, 232, 0.66);
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .ticket-barcode {
@@ -2129,13 +2156,13 @@
 
 .finale-ticket-stub {
   padding: 20px 22px 22px;
-  border-top: 1px dashed rgba(245, 241, 232, 0.28);
-  background: #1b1b20;
-  color: #f5f1e8;
+  border-top: 1px dashed rgba(255, 255, 255, 0.28);
+  background: #242424;
+  color: #ffffff;
 }
 
 .finale-ticket-stub h3 {
-  color: #f5f1e8;
+  color: #ffffff;
   font-size: 16px;
 }
 
@@ -2143,11 +2170,11 @@
   display: grid;
   gap: 0;
   margin: 12px 0;
-  border-top: 1px solid rgba(245, 241, 232, 0.12);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .finale-track-list > li {
-  border-bottom: 1px solid rgba(245, 241, 232, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .deck-slide .track-replay-btn {
@@ -2158,7 +2185,7 @@
   padding: 13px 2px;
   background: transparent;
   border: 0;
-  color: #f5f1e8;
+  color: #ffffff;
   font-size: 14px;
   gap: 12px;
 }
@@ -2171,6 +2198,49 @@
 .track-replay-label {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Wrapped grammar: bold accent highlights inside body copy */
+.slide-content p strong,
+.slide-content .hint strong {
+  color: var(--slide-accent);
+  font-weight: 700;
+}
+
+/* ---------- Finale logotype (solid year + outlined word) ---------- */
+.finale-logotype {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-top: 6px;
+}
+
+.finale-logotype-year {
+  font-family: "Rubik", "Onest", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(64px, 20vw, 118px);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: var(--slide-accent);
+}
+
+.finale-logotype-word {
+  font-family: "Rubik", "Onest", sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(20px, 6vw, 36px);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--slide-ink);
+}
+
+@supports not (-webkit-text-stroke: 1px #fff) {
+  .finale-logotype-word {
+    color: var(--slide-ink);
+  }
 }
 
 .curved-loop-stamp {
@@ -2191,17 +2261,17 @@
 
 .deck-slide .finale-share-btn {
   width: 100%;
-  min-height: 58px;
-  padding: 16px 26px;
-  border-radius: 0;
-  background: #f5f1e8;
-  color: #121412;
+  min-height: 52px;
+  padding: 15px 30px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #131315;
   border: 0;
-  font-family: "Oswald", "Rubik", sans-serif;
+  font-family: "Rubik", "Onest", sans-serif;
   font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .deck-slide .finale-share-btn:disabled {
@@ -2265,9 +2335,9 @@
   font-size: 13px;
   font-weight: 600;
   border-radius: 0;
-  background: rgba(24, 18, 13, 0.92);
+  background: rgba(20, 20, 20, 0.92);
   color: var(--ink-strong);
-  border: 1px solid rgba(247, 239, 225, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   white-space: nowrap;
 }
 
@@ -2285,16 +2355,16 @@
 
 @media (hover: hover) {
   .deck-controls button:hover:not(:disabled) {
-    background: #2e2418;
-    border-color: rgba(247, 239, 225, 0.3);
+    background: #262626;
+    border-color: rgba(255, 255, 255, 0.3);
   }
 }
 
 .deck-controls button:disabled {
   opacity: 1;
-  background: #1c1712;
-  color: #8a7c6a;
-  border-color: rgba(247, 239, 225, 0.08);
+  background: #1a1a1a;
+  color: #8a8a8a;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .deck-controls .deck-key {
@@ -2315,8 +2385,8 @@
 }
 
 .deck-controls .deck-action--primary {
-  background: #f7efe1;
-  color: #241505;
+  background: #ffffff;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -2353,8 +2423,8 @@
   gap: 8px;
   padding: 4px 6px 4px 10px;
   border-radius: 0;
-  background: rgba(24, 18, 13, 0.92);
-  border: 1px solid rgba(247, 239, 225, 0.14);
+  background: rgba(20, 20, 20, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: var(--ink-body);
 }
 
@@ -2407,7 +2477,7 @@
   padding: 10px 14px;
   border-radius: 2px;
   background: #2a2015;
-  border: 1px solid rgba(245, 241, 232, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--ink-strong);
   font-size: 13px;
   box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.8);
@@ -2429,7 +2499,7 @@
   overscroll-behavior: contain;
   padding: 14px 16px;
   border-radius: 0;
-  border: 1px solid rgba(245, 241, 232, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   background: #241c14;
   color: var(--ink-body);
   box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.85);
@@ -2483,9 +2553,9 @@
   padding: 9px 16px;
   font-size: 13px;
   border-radius: 0;
-  background: rgba(24, 18, 13, 0.94);
+  background: rgba(20, 20, 20, 0.94);
   color: var(--ink-strong);
-  border: 1px solid rgba(247, 239, 225, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   font-family: "Oswald", "Rubik", sans-serif;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2493,7 +2563,7 @@
 
 .records-finale-actions .records-finale-other-btn {
   background: var(--accent-lime);
-  color: #241505;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -2542,12 +2612,12 @@
   font-size: 13px;
   background: #322718;
   color: var(--ink-strong);
-  border: 1px solid rgba(245, 241, 232, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .nlp-panel-body .nlp-actions button:first-child {
   background: var(--accent-lime);
-  color: #121412;
+  color: #131315;
   border-color: transparent;
   font-weight: 700;
 }
@@ -2563,7 +2633,7 @@
   overscroll-behavior: contain;
   padding: 16px 18px 128px;
   background: rgba(23, 18, 13, 0.98);
-  border-top: 1px solid rgba(245, 241, 232, 0.16);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--ink-body);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -2680,7 +2750,7 @@
   border-radius: 0;
   background: #292015;
   color: var(--ink-strong);
-  border: 1px solid rgba(245, 241, 232, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .records-library-panel button:disabled {
@@ -2691,7 +2761,7 @@
 
 .records-library-panel .records-close-btn {
   background: var(--accent-lime);
-  color: #241505;
+  color: #131315;
   border-color: transparent;
   font-weight: 800;
 }
@@ -2728,13 +2798,13 @@
   padding: 12px 16px;
   border-radius: 2px;
   background: #241c14;
-  border: 1px solid rgba(245, 241, 232, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 14px;
   line-height: 1.35;
 }
 
 .records-library-panel .records-open-card-btn:hover {
-  background: #2e2418;
+  background: #262626;
   border-color: rgba(242, 184, 75, 0.5);
 }
 
@@ -2760,7 +2830,7 @@
   margin: 12px 0;
   border-radius: 0;
   background: #221a13;
-  border: 1px solid rgba(245, 241, 232, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -2860,7 +2930,7 @@
 
 .records-item-body li {
   padding: 6px 0;
-  border-bottom: 1px solid rgba(245, 241, 232, 0.07);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   color: var(--ink-body);
 }
 
@@ -2928,7 +2998,7 @@
     border-radius: 32px;
     box-shadow:
       0 30px 70px -28px rgba(0, 0, 0, 0.85),
-      0 0 0 1px rgba(247, 239, 225, 0.14);
+      0 0 0 1px rgba(255, 255, 255, 0.14);
   }
 
   .deck-slide {

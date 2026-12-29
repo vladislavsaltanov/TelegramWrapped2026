@@ -20,7 +20,6 @@ import WakeSlider from "../effects/rb/WakeSlider.tsx";
 import {
   carouselProps,
   DeckNavigationAnnouncer,
-  navigationTexts,
   pauseButtonLabel,
   slideProps,
   useDeckNavigation,
@@ -96,21 +95,6 @@ function IconLink() {
         stroke="currentColor"
         stroke-width="1.6"
         stroke-linecap="round"
-      />
-    </svg>
-  );
-}
-
-function ChevronIcon({ direction }: { direction: "prev" | "next" }) {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <path
-        d={direction === "prev" ? "M10 3L5 8l5 5" : "M6 3l5 5-5 5"}
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
       />
     </svg>
   );
@@ -418,9 +402,9 @@ export function DeckPlayer({
             height={20}
             restHeight={7}
             gap={2}
-            fillColor="#F2B84B"
-            trackColor="#33291D"
-            crestColor="#FFA98C"
+            fillColor="#D5FA69"
+            trackColor="#333333"
+            crestColor="#FFA494"
             sensitivity={1.2}
             ariaLabel={texts.deck.volume}
             onChange={(next) => controller?.setVolume(next / 100)}
@@ -451,7 +435,7 @@ export function DeckPlayer({
                 data-nav-ignore="true"
               >
                 {theme.art !== "none" ? (
-                  <BackdropArt variant={theme.art} id={`art-${slide.id}`} />
+                  <BackdropArt variant={theme.variant} id={`art-${slide.id}`} />
                 ) : null}
                 {theme.backdrop ? (
                   <RbMount

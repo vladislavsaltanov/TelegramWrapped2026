@@ -20,6 +20,8 @@ export const texts = {
   slides: {
     prologueTitle: "С чего начался год",
     prologueKicker: "Пролог",
+    nextHint: "далее",
+    finaleWord: "итоги года",
     messages: "сообщений",
     activeDays: "активных дней",
     participants: "участников",

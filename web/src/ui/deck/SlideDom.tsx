@@ -1215,11 +1215,7 @@ function ChapterBody({
           {formatDay(data.period.from)} — {formatDay(data.period.to)}
         </p>
         <div class="hour-dial-wrap">
-          <HourClockDial
-            words={data.topWords}
-            id={`${slide.id}-dial`}
-            label={slide.title}
-          />
+          <HourClockDial words={data.topWords} label={slide.title} />
         </div>
         {data.record ? (
           <section class="chapter-record">
@@ -1335,8 +1331,8 @@ function RiddleBody({
           <NeonSign
             id={`neon-${slide.id}`}
             text="03:00"
-            color="#F2B84B"
-            glowColor="#E4593A"
+            color="#B5A7FF"
+            glowColor="#7C5CFF"
             coreColor="#FFF3D9"
           />
         </div>
@@ -1579,6 +1575,10 @@ function FinaleBody({
   const data = slide.data;
   return (
     <div class="finale-body">
+      <div class="finale-logotype" aria-hidden="true">
+        <span class="finale-logotype-year">{deck.year}</span>
+        <span class="finale-logotype-word">{texts.slides.finaleWord}</span>
+      </div>
       <div class="finale-ticket">
         <FoilSilkBand id={`silk-${slide.id}`} className="foil-silk-band" />
         <div class="finale-ticket-body">
@@ -1733,6 +1733,7 @@ function colophonTag(slide: DeckSlide): string {
 export function SlideDom(props: SlideDomProps) {
   const { slide } = props;
   const theme = getSlideTheme(slide);
+  const tag = colophonTag(slide);
   return (
     <article
       class={`deck-slide slide-kind-${slide.kind} slide-variant-${theme.variant}`}
@@ -1741,6 +1742,7 @@ export function SlideDom(props: SlideDomProps) {
       style={theme.style}
     >
       <header class="slide-header">
+        {tag ? <p class="slide-kicker">{tag}</p> : null}
         <h2 class="slide-title">{slide.title}</h2>
         {slide.subtitle && slide.subtitle !== slide.title ? (
           <p class="slide-subtitle">{slide.subtitle}</p>
@@ -1748,8 +1750,28 @@ export function SlideDom(props: SlideDomProps) {
       </header>
       <div class="slide-content">{renderBody(props)}</div>
       <footer class="slide-colophon">
+        {slide.kind !== "finale" ? (
+          <span class="slide-next-hint">
+            {texts.slides.nextHint}
+            <svg
+              viewBox="0 0 12 12"
+              width="12"
+              height="12"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M2 4.5 6 8.5 10 4.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              />
+            </svg>
+          </span>
+        ) : (
+          <span />
+        )}
         <span class="slide-colophon-brand">{texts.slides.footer}</span>
-        <span class="slide-colophon-tag">{colophonTag(slide)}</span>
       </footer>
     </article>
   );

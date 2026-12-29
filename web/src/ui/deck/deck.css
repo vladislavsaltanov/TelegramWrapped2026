@@ -3,7 +3,7 @@
    No nested cards, no chip/pill soup, one chart style, left-aligned editorial type. */
 
 .deck-shell {
-  --deck-chrome: #141414;
+  --deck-chrome: #14100d;
   --deck-line: rgba(255, 255, 255, 0.12);
   background: var(--deck-chrome);
   color: var(--ink-strong);
@@ -27,7 +27,7 @@
   min-height: 0;
   min-width: 0;
   display: flex;
-  background: #101010;
+  background: #100c09;
 }
 
 .deck-shell .deck-surface {
@@ -62,17 +62,25 @@
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(10, 10, 10, 0.42) 0%,
-    rgba(10, 10, 10, 0.16) 55%,
+    rgba(16, 11, 8, 0.44) 0%,
+    rgba(16, 11, 8, 0.16) 55%,
     transparent 100%
   );
 }
 
 .deck-segment-nav,
 .deck-top-cluster,
-.deck-song-pill,
 .deck-top .deck-toast,
 .deck-top .share-panel {
+  pointer-events: auto;
+}
+
+.deck-song-pill {
+  pointer-events: none;
+}
+
+.deck-song-pill .soundtrack-chip-controls,
+.deck-song-pill button {
   pointer-events: auto;
 }
 
@@ -236,7 +244,7 @@
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 14px;
-  background: rgba(20, 20, 20, 0.9);
+  background: rgba(24, 18, 13, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);
   white-space: nowrap;
 }
@@ -249,7 +257,7 @@
   width: min(420px, calc(100vw - 24px));
   margin: 0;
   padding: 14px 16px;
-  background: rgba(20, 20, 20, 0.94);
+  background: rgba(24, 18, 13, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
@@ -302,7 +310,7 @@
     rgba(19, 19, 21, 0.4) 0%,
     rgba(19, 19, 21, 0.46) 40%,
     rgba(19, 19, 21, 0.9) 76%,
-    #131315 100%
+    #241505 100%
   );
 }
 
@@ -342,7 +350,7 @@
   z-index: 2;
   background: linear-gradient(
     180deg,
-    #131315 0%,
+    #241505 0%,
     rgba(19, 19, 21, 0.6) 55%,
     rgba(19, 19, 21, 0) 100%
   );
@@ -1083,7 +1091,7 @@
   font-weight: 900;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  color: #131315;
+  color: #241505;
   overflow-wrap: anywhere;
 }
 
@@ -1386,7 +1394,7 @@
 
 .deck-slide .mirror-person-btn[aria-pressed="true"] {
   background: var(--slide-accent);
-  color: #131315;
+  color: #241505;
   border-color: transparent;
   font-weight: 700;
 }
@@ -1407,11 +1415,11 @@
   position: relative;
   border-radius: 0;
   overflow: hidden;
-  background: #2E1C5B;
+  background: #481D30;
 }
 
 .slide-variant-award .mirror-card-hero {
-  background: #3A2A78;
+  background: #2c2266;
 }
 
 .foil-canvas-wrap {
@@ -1453,7 +1461,7 @@
   background: rgba(255, 255, 255, 0.94);
   box-shadow:
     0 0 0 4px rgba(255, 255, 255, 0.26),
-    inset 0 0 0 2px rgba(90, 60, 180, 0.3);
+    inset 0 0 0 2px rgba(163, 52, 32, 0.32);
   margin-bottom: 16px;
 }
 
@@ -1461,7 +1469,7 @@
   font-family: "Oswald", "Rubik", sans-serif;
   font-size: 30px;
   font-weight: 700;
-  color: #3A2A78;
+  color: #481D30;
 }
 
 .mirror-person-name {
@@ -1813,7 +1821,7 @@
   min-height: 50px;
   padding: 13px 30px;
   background: #ffffff;
-  color: #131315;
+  color: #241505;
   border: 0;
   border-radius: 999px;
   font-family: "Rubik", "Onest", sans-serif;
@@ -1900,7 +1908,7 @@
   position: relative;
   border-radius: 0;
   overflow: hidden;
-  background: #c8b5ff;
+  background: #f7e5c0;
   box-shadow: 0 26px 48px -24px rgba(0, 0, 0, 0.85);
 }
 
@@ -2000,11 +2008,11 @@
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 18px;
   font-weight: 700;
-  color: #131315;
+  color: #241505;
 }
 
 .scratch-revealed .scratch-person-meta {
-  color: #f2ecff;
+  color: #fff4e0;
 }
 
 .award-ticket-stats {
@@ -2154,7 +2162,7 @@
   min-height: 148px;
   border-radius: 0;
   overflow: hidden;
-  background: #f3e6ff;
+  background: #f5e7d2;
   box-shadow:
     0 0 0 2px rgba(255, 255, 255, 0.9),
     0 12px 26px -14px rgba(0, 0, 0, 0.6);
@@ -2415,7 +2423,7 @@
   padding: 15px 30px;
   border-radius: 999px;
   background: #ffffff;
-  color: #131315;
+  color: #241505;
   border: 0;
   font-family: "Rubik", "Onest", sans-serif;
   font-size: 16px;
@@ -2437,7 +2445,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
-  background: rgba(20, 20, 20, 0.72);
+  background: rgba(24, 18, 13, 0.76);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   color: #ffffff;
@@ -2512,7 +2520,7 @@
   min-height: 46px;
   padding: 12px 22px;
   background: #ffffff;
-  color: #131315;
+  color: #241505;
   border: 0;
   border-radius: 999px;
   font-family: "Rubik", "Onest", sans-serif;
@@ -2521,7 +2529,7 @@
 }
 
 .records-finale-actions .records-finale-other-btn {
-  background: rgba(20, 20, 20, 0.72);
+  background: rgba(24, 18, 13, 0.76);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
@@ -2575,7 +2583,7 @@
 
 .nlp-panel-body .nlp-actions button:first-child {
   background: var(--accent-lime);
-  color: #131315;
+  color: #241505;
   border-color: transparent;
   font-weight: 700;
 }
@@ -2696,7 +2704,7 @@
   gap: 8px;
   padding: 6px 0 12px;
   margin-bottom: 12px;
-  background: #131315;
+  background: #241505;
   border-bottom: 1px solid var(--deck-line);
 }
 
@@ -2719,7 +2727,7 @@
 
 .records-library-panel .records-close-btn {
   background: var(--accent-lime);
-  color: #131315;
+  color: #241505;
   border-color: transparent;
   font-weight: 800;
 }
@@ -2946,7 +2954,7 @@
 /* ---------- Desktop poster framing ---------- */
 @media (min-width: 820px) {
   .deck-shell .deck-stage {
-    background: linear-gradient(180deg, #101010 0%, #171717 50%, #101010 100%);
+    background: linear-gradient(180deg, #100c09 0%, #17120d 50%, #100c09 100%);
     padding: 4px 24px;
   }
 
@@ -3011,12 +3019,17 @@
   }
 
   .deck-song-pill {
-    top: 46px;
-    max-width: 76vw;
+    top: 74px;
+    max-width: 78vw;
+  }
+
+  .deck-toast,
+  .deck-top .share-panel {
+    top: 112px;
   }
 
   .deck-slide {
-    padding-top: 100px;
+    padding-top: 128px;
   }
 
   .mirror-card-hero-content {

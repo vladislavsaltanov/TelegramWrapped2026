@@ -19,7 +19,7 @@ const STEP_ITEMS = [
   texts.processing.steps.deck,
 ] as const;
 
-const HERO_GRAIN_COLORS = ["#141414", "#2E1C5B", "#B5A7FF", "#D5FA69"] as const;
+const HERO_GRAIN_COLORS = ["#171310", "#2A1710", "#B03A24", "#F2B84B"] as const;
 
 function processingStage(percent: number): number {
   if (percent < 18) return 0;
@@ -164,8 +164,8 @@ export function StartScreen({
             <TextPressure
               text="Telegram Wrapped 2026"
               fontFamily="Rubik, Onest, sans-serif"
-              textColor="#FFFFFF"
-              pressureColor="#D5FA69"
+              textColor="#F7EFE1"
+              pressureColor="#F2B84B"
               width
               weight
               italic={false}
@@ -192,11 +192,11 @@ export function StartScreen({
               <StarBorder
                 type="button"
                 className="start-star-btn"
-                color="#B5A7FF"
-                trailColor="#2B3BFF"
-                borderColor="rgba(46, 59, 255, 0.4)"
-                backgroundColor="#D5FA69"
-                textColor="#121412"
+                color="#FFA98C"
+                trailColor="#A33420"
+                borderColor="rgba(163, 52, 32, 0.4)"
+                backgroundColor="#F2B84B"
+                textColor="#241505"
                 radius={0}
                 thickness={1}
                 stars={3}
@@ -375,9 +375,9 @@ export function ProcessingScreen({
           <div class="processing-art" aria-hidden="true" data-nav-ignore="true">
             <Suspense fallback={null}>
               <LazyLightTunnel
-                cableColor="#3A2A78"
-                pulseColor="#D5FA69"
-                tunnelColor="#141414"
+                cableColor="#5A2E1F"
+                pulseColor="#F2B84B"
+                tunnelColor="#1B1210"
                 tunnelOpacity={0.85}
                 speed={0.6}
                 pulseSpeed={1.0}

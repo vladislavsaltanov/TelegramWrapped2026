@@ -143,7 +143,7 @@ export function RecordsItemBody({
                       backgroundColor:
                         intensity < 0.03
                           ? "#282831"
-                          : `rgba(213, 250, 105, ${(0.2 + intensity * 0.8).toFixed(2)})`,
+                          : `rgba(242, 184, 75, ${(0.2 + intensity * 0.8).toFixed(2)})`,
                     }}
                   />
                 );
@@ -188,7 +188,7 @@ export function RecordsItemBody({
                   key={series}
                   points={pts}
                   fill="none"
-                  stroke={series === 0 ? "#D5FA69" : "#B5A7FF"}
+                  stroke={series === 0 ? "#F2B84B" : "#FFA98C"}
                   stroke-width="2.5"
                   stroke-linecap="round"
                   stroke-linejoin="round"

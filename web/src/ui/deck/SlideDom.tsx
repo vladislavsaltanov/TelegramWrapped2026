@@ -1325,8 +1325,8 @@ function RiddleBody({
           <NeonSign
             id={`neon-${slide.id}`}
             text="03:00"
-            color="#B5A7FF"
-            glowColor="#7C5CFF"
+            color="#F2B84B"
+            glowColor="#E4593A"
             coreColor="#FFF3D9"
           />
         </div>
@@ -1637,7 +1637,7 @@ function FinaleBody({
             shape: "arc",
             fontSize: 28,
             fontWeight: 800,
-            color: "#B5A7FF",
+            color: "#FFA98C",
             interactive: false,
             pauseOnHover: false,
             separator: "•",

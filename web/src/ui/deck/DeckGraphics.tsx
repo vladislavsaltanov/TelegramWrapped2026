@@ -89,12 +89,12 @@ export function FoilSilkBand({
         </clipPath>
       </defs>
       <g clip-path={`url(#${gid})`}>
-        <rect x="0" y="0" width="600" height="150" fill="#1C1233" />
-        <polygon points="0,150 600,10 600,54 0,150" fill="#B5A7FF" />
-        <polygon points="0,150 600,58 600,96 0,150" fill="#D5FA69" />
-        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA494" />
-        <polygon points="0,150 600,136 600,150 0,150" fill="#F2E9D8" />
-        <rect x="0" y="0" width="600" height="6" fill="#D5FA69" />
+        <rect x="0" y="0" width="600" height="150" fill="#241505" />
+        <polygon points="0,150 600,10 600,54 0,150" fill="#A33420" />
+        <polygon points="0,150 600,58 600,96 0,150" fill="#F2B84B" />
+        <polygon points="0,150 600,100 600,132 0,150" fill="#FFA98C" />
+        <polygon points="0,150 600,136 600,150 0,150" fill="#F7EFE1" />
+        <rect x="0" y="0" width="600" height="6" fill="#F2B84B" />
       </g>
     </svg>
   );
@@ -153,18 +153,18 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const h = canvas.height;
   const u = Math.min(w, h) / 100;
 
-  ctx.fillStyle = "#2E1C5B";
+  ctx.fillStyle = "#481D30";
   ctx.fillRect(0, 0, w, h);
 
   // Corner wedges (hard color blocks).
-  ctx.fillStyle = "#B5A7FF";
+  ctx.fillStyle = "#F2B84B";
   ctx.beginPath();
   ctx.moveTo(w, 0);
   ctx.lineTo(w - 34 * u, 0);
   ctx.lineTo(w, 34 * u);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#FFA494";
+  ctx.fillStyle = "#A33420";
   ctx.beginPath();
   ctx.moveTo(0, h);
   ctx.lineTo(30 * u, h);
@@ -176,7 +176,7 @@ export function paintPearlescentFoil(canvas: HTMLCanvasElement): void {
   const cx = 30 * u;
   const cy = 26 * u;
   ctx.lineWidth = 2 * dpr;
-  const ringColors = ["#B5A7FF", "#D5FA69", "#F2E9D8"];
+  const ringColors = ["#F2B84B", "#FFA98C", "#F7EFE1"];
   ringColors.forEach((color, i) => {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -336,21 +336,21 @@ const BLOB_WORLDS: Record<
   { top?: BlobBandSpec; bottom?: BlobBandSpec }
 > = {
   hours: {
-    top: { seed: 7, colors: ["#B5A7FF", "#2E1C5B", "#D5FA69"], cy: 4 },
+    top: { seed: 7, colors: ["#F2B84B", "#3A2410", "#FFA98C"], cy: 4 },
   },
   riddle: {
-    bottom: { seed: 11, colors: ["#B5A7FF", "#4A2FA8", "#221547"], cy: 96 },
+    bottom: { seed: 11, colors: ["#F2B84B", "#6B2A3E", "#FFA98C"], cy: 96 },
   },
   mirror: {
-    top: { seed: 5, colors: ["#B5A7FF", "#3A2A78", "#D5FA69"], cy: 3 },
-    bottom: { seed: 9, colors: ["#FFA494", "#7A2E1E", "#181818"], cy: 97 },
+    top: { seed: 5, colors: ["#F2B84B", "#3A2410", "#FFA98C"], cy: 3 },
+    bottom: { seed: 9, colors: ["#FFA98C", "#5A1F2E", "#171310"], cy: 97 },
   },
   award: {
-    top: { seed: 13, colors: ["#FFD84D", "#8A5A00", "#FFF3C4"], cy: 3 },
+    top: { seed: 13, colors: ["#F2B84B", "#5A3A10", "#FFE9C9"], cy: 3 },
   },
   finale: {
-    top: { seed: 3, colors: ["#D5FA69", "#3A4A12", "#B1A4F5"], cy: 4 },
-    bottom: { seed: 17, colors: ["#D5FA69", "#6E7C2C", "#F2E9D8"], cy: 97 },
+    top: { seed: 3, colors: ["#F2B84B", "#4A2E10", "#FFA98C"], cy: 4 },
+    bottom: { seed: 17, colors: ["#F2B84B", "#7A4A1C", "#F7EFE1"], cy: 97 },
   },
 };
 

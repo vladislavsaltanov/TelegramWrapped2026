@@ -152,8 +152,8 @@
 
 .deck-counter {
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-body);
   white-space: nowrap;
@@ -263,7 +263,7 @@
   height: 100%;
   width: 100%;
   margin: 0;
-  padding: 16px 20px 96px;
+  padding: 22px 20px 96px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -292,10 +292,10 @@
 
 .deck-slide .slide-title {
   font-family: "Rubik", "Onest", sans-serif;
-  font-size: clamp(30px, 8vw, 44px);
+  font-size: clamp(32px, 9vw, 50px);
   font-weight: 900;
-  line-height: 1.04;
-  letter-spacing: -0.032em;
+  line-height: 1.02;
+  letter-spacing: -0.034em;
   color: var(--slide-ink);
   text-wrap: balance;
 }
@@ -312,7 +312,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding-top: 22px;
+  justify-content: flex-start;
+  padding-top: 26px;
 }
 
 .slide-content > * + * {

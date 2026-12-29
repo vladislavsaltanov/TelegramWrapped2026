@@ -28,10 +28,78 @@ import {
 import { NowPlayingChip } from "../soundtrack/NowPlayingChip.tsx";
 import { texts } from "../texts.ts";
 import "./deck.css";
-import { AmbientAura } from "./DeckGraphics.tsx";
+import { BackdropArt, Sparkle } from "./DeckGraphics.tsx";
 import { ReceiptsTables, RecordsLibraryPanel } from "./RecordsLibraryPanel.tsx";
 import { SlideDom } from "./SlideDom.tsx";
 import { getSlideTheme } from "./slideTheme.ts";
+
+function PauseIcon({ paused }: { paused: boolean }) {
+  return paused ? (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M4.5 2.5v11l9-5.5z" fill="currentColor" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d="M4 3h3.2v10H4zM8.8 3H12v10H8.8z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconList() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M2 4h12M2 8h12M2 12h8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </svg>
+  );
+}
+
+function IconGrid() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M2.5 2.5h4.4v4.4H2.5zM9.1 2.5h4.4v4.4H9.1zM2.5 9.1h4.4v4.4H2.5zM9.1 9.1h4.4v4.4H9.1z"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+      />
+    </svg>
+  );
+}
+
+function IconDownload() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M8 2v7.5M5 6.5 8 9.5l3-3M2.5 12.5h11"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
+function IconLink() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M6.5 9.5 9.5 6.5M7 4.5l1.6-1.6a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.6 1.6a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      />
+    </svg>
+  );
+}
 
 function ChevronIcon({ direction }: { direction: "prev" | "next" }) {
   return (
@@ -286,7 +354,12 @@ export function DeckPlayer({
   return (
     <section class="stage deck-shell" {...carouselProps()}>
       <header class="deck-top">
-        <span class="deck-brand">{texts.deck.brand}</span>
+        <span class="deck-brand">
+          <span class="deck-brand-text">{texts.deck.brand}</span>
+          <span class="deck-brand-mark" aria-hidden="true">
+            <Sparkle size={18} />
+          </span>
+        </span>
         <nav class="deck-segment-nav" aria-label={texts.deck.progressLabel}>
           {deck.segments.map((segment, segmentIndex) => {
             const fillRatio =
@@ -318,6 +391,41 @@ export function DeckPlayer({
         <span class="deck-counter">
           {index + 1} / {totalSegments}
         </span>
+        <button
+          type="button"
+          class="deck-pause"
+          aria-label={pauseButtonLabel(nav.state)}
+          onClick={() => {
+            const willPause = !nav.frozen;
+            nav.togglePause();
+            if (!controller) return;
+            if (willPause) controller.pause();
+            else controller.resume();
+          }}
+        >
+          <PauseIcon paused={nav.state.paused} />
+          <span class="sr-only">
+            {nav.state.paused ? texts.deck.resume : texts.deck.pause}
+          </span>
+        </button>
+        <div class="deck-volume" data-nav-ignore="true">
+          <WakeSlider
+            value={volumePercent}
+            min={0}
+            max={100}
+            step={1}
+            bars={12}
+            height={20}
+            restHeight={7}
+            gap={2}
+            fillColor="#F2B84B"
+            trackColor="#33291D"
+            crestColor="#FFA98C"
+            sensitivity={1.2}
+            ariaLabel={texts.deck.volume}
+            onChange={(next) => controller?.setVolume(next / 100)}
+          />
+        </div>
       </header>
 
       {nlpPanel ? <div class="deck-nlp-slot">{nlpPanel}</div> : null}
@@ -342,12 +450,8 @@ export function DeckPlayer({
                 aria-hidden="true"
                 data-nav-ignore="true"
               >
-                {theme.aura ? (
-                  <AmbientAura
-                    id={`aura-${slide.id}`}
-                    colors={theme.aura}
-                    position={slide.kind === "words" ? "bottom" : "top"}
-                  />
+                {theme.art !== "none" ? (
+                  <BackdropArt variant={theme.art} id={`art-${slide.id}`} />
                 ) : null}
                 {theme.backdrop ? (
                   <RbMount
@@ -518,161 +622,111 @@ export function DeckPlayer({
       ) : null}
 
       <footer class="deck-controls">
-        <div class="deck-controls__row">
-          <div class="deck-controls__left">
+        <div class="deck-controls__row deck-controls__left">
+          <button
+            type="button"
+            class="deck-toc-btn"
+            aria-label={
+              nav.state.mode === "explore"
+                ? texts.exploreCloseLabel
+                : texts.exploreOpenLabel
+            }
+            data-nav-ignore="true"
+            onClick={() => {
+              if (nav.state.mode === "explore") nav.resumeAutoplay();
+              else nav.enterExplore();
+            }}
+          >
+            <IconList />
+          </button>
+          {deck.recordsLibrary && deck.recordsLibrary.totalAvailable > 0 ? (
             <button
               type="button"
-              class="deck-toc-btn"
+              class="deck-records-btn"
               data-nav-ignore="true"
-              onClick={() => {
-                if (nav.state.mode === "explore") nav.resumeAutoplay();
-                else nav.enterExplore();
-              }}
+              data-testid="records-showcase-button"
+              aria-label={texts.recordsLibrary.ui.showcaseShortButton}
+              onClick={() => openRecordsPanel("showcase")}
             >
-              {nav.state.mode === "explore"
-                ? texts.exploreCloseLabel
-                : texts.exploreOpenLabel}
+              <IconGrid />
             </button>
-            {deck.recordsLibrary && deck.recordsLibrary.totalAvailable > 0 ? (
-              <button
-                type="button"
-                class="deck-records-btn"
-                data-nav-ignore="true"
-                data-testid="records-showcase-button"
-                onClick={() => openRecordsPanel("showcase")}
-              >
-                {texts.recordsLibrary.ui.showcaseShortButton}
-              </button>
-            ) : null}
-            <div class="deck-keys">
-              <button
-                type="button"
-                class="deck-key"
-                aria-label={navigationTexts.previous}
-                disabled={index === 0 && subIndex === 0}
-                onClick={() => nav.prev()}
-              >
-                <ChevronIcon direction="prev" />
-              </button>
-              <button
-                type="button"
-                class="deck-key deck-pause"
-                aria-label={pauseButtonLabel(nav.state)}
-                onClick={() => {
-                  const willPause = !nav.frozen;
-                  nav.togglePause();
-                  if (!controller) return;
-                  if (willPause) controller.pause();
-                  else controller.resume();
-                }}
-              >
-                {nav.state.paused ? texts.deck.resume : texts.deck.pause}
-              </button>
-              <button
-                type="button"
-                class="deck-key"
-                aria-label={navigationTexts.next}
-                disabled={
-                  index >= totalSegments - 1 && subIndex >= subCount - 1
+          ) : null}
+          {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
+            <NowPlayingChip
+              snapshot={soundtrack}
+              onTogglePause={() => {
+                if (!controller) return;
+                const snapshot = controller.getSnapshot();
+                if (snapshot.state === "paused") {
+                  controller.resume();
+                  nav.setPaused(false);
+                } else {
+                  controller.pause();
+                  nav.setPaused(true);
                 }
-                onClick={() => nav.next()}
-              >
-                <ChevronIcon direction="next" />
-              </button>
-            </div>
-            {soundtrack.state !== "idle" && soundtrack.state !== "loading" && (
-              <NowPlayingChip
-                snapshot={soundtrack}
-                onTogglePause={() => {
-                  if (!controller) return;
-                  const snapshot = controller.getSnapshot();
-                  if (snapshot.state === "paused") {
-                    controller.resume();
-                    nav.setPaused(false);
-                  } else {
-                    controller.pause();
-                    nav.setPaused(true);
-                  }
-                }}
-                onNext={() => {
-                  controller?.next();
-                  nav.next();
-                }}
-                onToggleMute={() => controller?.toggleMute()}
-              />
-            )}
-          </div>
-          <div class="deck-controls__right">
-            <div class="deck-volume" data-nav-ignore="true">
-              <WakeSlider
-                value={volumePercent}
-                min={0}
-                max={100}
-                step={1}
-                bars={18}
-                height={26}
-                restHeight={8}
-                gap={2}
-                fillColor="#D5FA69"
-                trackColor="#32323B"
-                crestColor="#B5A7FF"
-                sensitivity={1.2}
-                ariaLabel={texts.deck.volume}
-                onChange={(next) => controller?.setVolume(next / 100)}
-              />
-            </div>
+              }}
+              onNext={() => {
+                controller?.next();
+                nav.next();
+              }}
+              onToggleMute={() => controller?.toggleMute()}
+            />
+          )}
+        </div>
+        <div class="deck-controls__row deck-controls__right">
+          {shared &&
+          soundtrack.state !== "default" &&
+          soundtrack.state !== "playing" ? (
             <button
               type="button"
               class="deck-action"
-              disabled={exporting}
-              onClick={() => {
-                void handleExport();
-              }}
+              onClick={startSharedMusic}
             >
-              {texts.downloadPng}
+              {texts.deck.playMusic}
             </button>
-            {linksEnabled ? (
-              <button
-                type="button"
-                class="deck-action deck-action--primary"
-                onClick={() => {
-                  void handleShare();
-                }}
-                disabled={
-                  shareStatus === "creating" || shareStatus === "deleting"
-                }
-              >
-                {shareStatus === "creating"
-                  ? texts.share.creating
-                  : texts.share.button}
-              </button>
-            ) : null}
-            {shared &&
-              soundtrack.state !== "default" &&
-              soundtrack.state !== "playing" && (
-                <button
-                  type="button"
-                  class="deck-action"
-                  onClick={startSharedMusic}
-                >
-                  {texts.deck.playMusic}
-                </button>
-              )}
-          </div>
+          ) : null}
+          <button
+            type="button"
+            class="deck-action"
+            aria-label={texts.downloadPng}
+            disabled={exporting}
+            onClick={() => {
+              void handleExport();
+            }}
+          >
+            <IconDownload />
+          </button>
+          {linksEnabled ? (
+            <button
+              type="button"
+              class="deck-action deck-action--primary"
+              aria-label={texts.share.button}
+              onClick={() => {
+                void handleShare();
+              }}
+              disabled={
+                shareStatus === "creating" || shareStatus === "deleting"
+              }
+            >
+              <IconLink />
+            </button>
+          ) : null}
         </div>
 
-        {exportDone && exportError === null ? (
-          <p class="hint" role="status">
-            {texts.downloadDone}
-          </p>
-        ) : null}
-        {exportError !== null ? (
-          <p class="error" role="alert">
-            {exportError}
-          </p>
-        ) : null}
+        <div class="deck-toast">
+          {exportDone && exportError === null ? (
+            <p class="hint" role="status">
+              {texts.downloadDone}
+            </p>
+          ) : null}
+          {exportError !== null ? (
+            <p class="error" role="alert">
+              {exportError}
+            </p>
+          ) : null}
+        </div>
 
-        {linksEnabled ? (
+        {linksEnabled && shareStatus !== "idle" ? (
           <section class="share-panel" aria-label={texts.share.button}>
             {shareStatus === "created" && createdLink ? (
               <>

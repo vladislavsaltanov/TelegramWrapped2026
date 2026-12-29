@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { lazy, Suspense } from "preact/compat";
 import { useState } from "preact/hooks";
+import { FoilSilkBand } from "../deck/DeckGraphics.tsx";
 import StarBorder from "../effects/rb/StarBorder.tsx";
 import TextPressure from "../effects/rb/TextPressure.tsx";
 import { texts } from "../texts.ts";
@@ -18,7 +19,7 @@ const STEP_ITEMS = [
   texts.processing.steps.deck,
 ] as const;
 
-const HERO_GRAIN_COLORS = ["#141210", "#201812", "#8A4B28", "#D99B4E"] as const;
+const HERO_GRAIN_COLORS = ["#171310", "#2A1710", "#B03A24", "#F2B84B"] as const;
 
 function processingStage(percent: number): number {
   if (percent < 18) return 0;
@@ -135,12 +136,12 @@ export function StartScreen({
           <LazyGrainGradient
             preset="velvet"
             colors={HERO_GRAIN_COLORS}
-            grain={0.24}
-            speed={0.25}
-            warp={1.2}
-            angle={12}
-            scale={1.06}
-            loopDuration={26}
+            grain={0.12}
+            speed={0.3}
+            warp={1.35}
+            angle={16}
+            scale={1.12}
+            loopDuration={24}
             interactive={false}
             staticGrain
           />
@@ -162,9 +163,9 @@ export function StartScreen({
           <div class="start-title-slot">
             <TextPressure
               text="Telegram Wrapped 2026"
-              fontFamily="Onest, sans-serif"
-              textColor="#F5EFE6"
-              pressureColor="#F4B860"
+              fontFamily="Rubik, Onest, sans-serif"
+              textColor="#F5F1E8"
+              pressureColor="#D5FA69"
               width
               weight
               italic={false}
@@ -173,13 +174,13 @@ export function StartScreen({
               wrapWords
               stroke={false}
               scale={false}
-              radius={0.55}
-              smoothing={0.55}
+              radius={0.5}
+              smoothing={0.5}
               idle="wave"
-              idleSpeed={0.7}
+              idleSpeed={0.65}
               clickRipple
-              minFontSize={24}
-              maxFontSize={80}
+              minFontSize={28}
+              maxFontSize={88}
             />
           </div>
           <p class="start-lead">{texts.start.lead}</p>
@@ -191,12 +192,12 @@ export function StartScreen({
               <StarBorder
                 type="button"
                 className="start-star-btn"
-                color="#F4B860"
-                trailColor="#E8765B"
-                borderColor="rgba(244, 184, 96, 0.42)"
-                backgroundColor="#1E1A17"
-                textColor="#F5EFE6"
-                radius={12}
+                color="#B5A7FF"
+                trailColor="#2B3BFF"
+                borderColor="rgba(46, 59, 255, 0.4)"
+                backgroundColor="#D5FA69"
+                textColor="#121412"
+                radius={0}
                 thickness={1}
                 stars={3}
                 trailLength={0.24}
@@ -244,6 +245,10 @@ export function StartScreen({
             }}
           >
             <legend class="sr-only">{texts.uploadLabel}</legend>
+            <FoilSilkBand
+              id="start-upload-silk"
+              className="start-upload-silk"
+            />
             <div class="dropzone-main">
               <span class="dropzone-barcode">
                 <TicketBarcode />
@@ -370,25 +375,25 @@ export function ProcessingScreen({
           <div class="processing-art" aria-hidden="true" data-nav-ignore="true">
             <Suspense fallback={null}>
               <LazyLightTunnel
-                cableColor="#7A5230"
-                pulseColor="#F4B860"
-                tunnelColor="#1E1A17"
+                cableColor="#5A2E1F"
+                pulseColor="#F2B84B"
+                tunnelColor="#1B1210"
                 tunnelOpacity={0.85}
-                speed={0.55}
-                pulseSpeed={0.9}
-                pulseDensity={0.55}
+                speed={0.6}
+                pulseSpeed={1.0}
+                pulseDensity={0.6}
                 cableCount={56}
-                waviness={0.45}
-                sway={0.35}
-                glow={0.75}
-                brightness={0.95}
+                waviness={0.4}
+                sway={0.3}
+                glow={0.8}
+                brightness={1}
                 fadeNear={0.18}
                 fadeFar={1.15}
                 mouseInteraction={false}
                 clickSurge={false}
-                intro
+                intro={false}
                 grain
-                grainIntensity={0.04}
+                grainIntensity={0.02}
                 dpr={1}
               />
             </Suspense>

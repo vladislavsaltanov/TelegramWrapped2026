@@ -738,7 +738,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("потом слово повторили");
       expect(
         ctx.calls.some(
-          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
+          (call) => call.method === "fill" && call.fillStyle === "#B5A7FF",
         ),
       ).toBe(false);
     }
@@ -751,7 +751,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("Ответ откроется через");
       expect(
         ctx.calls.some(
-          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
+          (call) => call.method === "fill" && call.fillStyle === "#B5A7FF",
         ),
       ).toBe(true);
     }

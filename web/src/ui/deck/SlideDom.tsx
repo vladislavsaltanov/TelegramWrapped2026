@@ -412,14 +412,14 @@ function FingerprintBlock({ fp }: { fp: Fingerprint }) {
   );
 }
 
-function MirrorCardFull({
+function MirrorCardHero({
   card,
   deck,
-  personIndex = 0,
+  personIndex,
 }: {
   card: MirrorCard;
   deck: Deck;
-  personIndex?: number;
+  personIndex: number;
 }) {
   const superFact = superpowerFact(card);
   const participant = deck.participants.find(
@@ -427,47 +427,43 @@ function MirrorCardFull({
   );
   const initials = participantInitials(participant, personIndex);
   return (
-    <section class="mirror-person" data-participant-id={card.participantId}>
-      <div class="mirror-card-hero">
-        <FoilCanvas className="foil-canvas mirror-card-foil" />
-        <div class="mirror-card-hero-content">
-          <div class="mirror-card-topline" aria-hidden="true">
-            <span class="mirror-card-num">№{personIndex + 1}</span>
-            <Sparkle size={18} className="foil-sparkle" />
-          </div>
-          <div class="mirror-medallion" aria-hidden="true">
-            <span>{initials}</span>
-          </div>
-          <h3 class="mirror-person-name">
-            {participantLabel(deck, card.participantId)}
-          </h3>
-          <p class="mirror-type">
-            {texts.slides.conditionalType}:{" "}
-            <strong class="mirror-type-name">{card.type.label}</strong>
-          </p>
-          <p class="mirror-type-note hint">
-            {texts.slides.conditionalTypeNote}
-          </p>
-          <div class="mirror-superpower">
-            <span class="mirror-field-label">{texts.slides.superpower}</span>
-            {card.superpower ? (
-              <>
-                <strong class="superpower-title">
-                  {card.superpower.label}
-                </strong>
-                <span class="superpower-fact">
-                  {superFact.value
-                    ? `${superFact.value} · ${superFact.label}`
-                    : superFact.label}
-                </span>
-              </>
-            ) : (
-              <span class="superpower-fact">{texts.slides.noSuperpower}</span>
-            )}
-          </div>
+    <div class="mirror-card-hero">
+      <FoilCanvas className="foil-canvas mirror-card-foil" />
+      <div class="mirror-card-hero-content">
+        <div class="mirror-medallion" aria-hidden="true">
+          <span>{initials}</span>
+        </div>
+        <h3 class="mirror-person-name">
+          {participantLabel(deck, card.participantId)}
+        </h3>
+        <p class="mirror-type">
+          {texts.slides.conditionalType}:{" "}
+          <strong class="mirror-type-name">{card.type.label}</strong>
+        </p>
+        <p class="mirror-type-note">{texts.slides.conditionalTypeNote}</p>
+        <div class="mirror-superpower">
+          <span class="mirror-field-label">{texts.slides.superpower}</span>
+          {card.superpower ? (
+            <>
+              <strong class="superpower-title">{card.superpower.label}</strong>
+              <span class="superpower-fact">
+                {superFact.value
+                  ? `${superFact.value} · ${superFact.label}`
+                  : superFact.label}
+              </span>
+            </>
+          ) : (
+            <span class="superpower-fact">{texts.slides.noSuperpower}</span>
+          )}
         </div>
       </div>
+    </div>
+  );
+}
 
+function MirrorCardDetails({ card, deck }: { card: MirrorCard; deck: Deck }) {
+  return (
+    <div class="mirror-person-details">
       {card.highlights && card.highlights.length > 0 ? (
         <section class="mirror-highlights">
           <h4>{texts.slides.highlightsTitle}</h4>
@@ -561,6 +557,23 @@ function MirrorCardFull({
           subHeading
         />
       ) : null}
+    </div>
+  );
+}
+
+function MirrorCardFull({
+  card,
+  deck,
+  personIndex = 0,
+}: {
+  card: MirrorCard;
+  deck: Deck;
+  personIndex?: number;
+}) {
+  return (
+    <section class="mirror-person" data-participant-id={card.participantId}>
+      <MirrorCardHero card={card} deck={deck} personIndex={personIndex} />
+      <MirrorCardDetails card={card} deck={deck} />
     </section>
   );
 }
@@ -621,18 +634,24 @@ function MirrorBody({
       ) : null}
 
       {activeCard ? (
-        <div class="mirror-stack">
-          <span class="mirror-stack-sheet sheet-a" aria-hidden="true" />
-          <span class="mirror-stack-sheet sheet-b" aria-hidden="true" />
-          <span class="mirror-stack-sheet sheet-c" aria-hidden="true" />
-          <div class="mirror-stack-active">
-            <MirrorCardFull
-              card={activeCard}
-              deck={deck}
-              personIndex={activePersonIndex}
-            />
+        <section
+          class="mirror-person mirror-person--active"
+          data-participant-id={activeCard.participantId}
+        >
+          <div class="mirror-stack">
+            <span class="mirror-stack-sheet sheet-a" aria-hidden="true" />
+            <span class="mirror-stack-sheet sheet-b" aria-hidden="true" />
+            <span class="mirror-stack-sheet sheet-c" aria-hidden="true" />
+            <div class="mirror-stack-active">
+              <MirrorCardHero
+                card={activeCard}
+                deck={deck}
+                personIndex={activePersonIndex}
+              />
+            </div>
           </div>
-        </div>
+          <MirrorCardDetails card={activeCard} deck={deck} />
+        </section>
       ) : (
         <p class="hint">{texts.slides.noData}</p>
       )}
@@ -907,21 +926,6 @@ function RecordBody({
           return (
             <li key={`${record.code}-${i}`} class="record-compare-item">
               <div class="record-compare-top">
-                {record.participantId ? (
-                  <span class="mini-monogram" aria-hidden="true">
-                    {participantInitials(
-                      deck.participants.find(
-                        (p) => p.id === record.participantId,
-                      ),
-                      Math.max(
-                        0,
-                        deck.participants.findIndex(
-                          (p) => p.id === record.participantId,
-                        ),
-                      ),
-                    )}
-                  </span>
-                ) : null}
                 <span class="record-compare-label">{record.label}</span>
                 <strong class="record-compare-value">
                   {formatRecordValue(record)}
@@ -999,8 +1003,6 @@ function WordsBody({
         <section class="words-hero">
           <p class="words-hero-label">{texts.scenes.wordsHeroLabel}</p>
           <div class="words-scratch-card">
-            <Sparkle size={22} className="foil-sparkle words-sparkle sp-a" />
-            <Sparkle size={14} className="foil-sparkle words-sparkle sp-b" />
             <p class="hero-word">
               <ScratchReveal
                 revealKey={`${slide.id}:topWord`}
@@ -1340,9 +1342,9 @@ function RiddleBody({
           <NeonSign
             id={`neon-${slide.id}`}
             text="03:00"
-            color="#D5FA69"
-            glowColor="#B5A7FF"
-            coreColor="#FAFFF0"
+            color="#F2B84B"
+            glowColor="#E4593A"
+            coreColor="#FFF3D9"
           />
         </div>
       ) : null}
@@ -1539,18 +1541,11 @@ function SpikeBody({
         <section class="spike-people">
           <h3>{texts.slides.spikeParticipants}</h3>
           <ul class="plain-list person-chip-list">
-            {data.participantIds.map((id) => {
-              const idx = deck.participants.findIndex((p) => p.id === id);
-              const participant = idx >= 0 ? deck.participants[idx] : undefined;
-              return (
-                <li key={id} class="person-chip">
-                  <span class="mini-monogram" aria-hidden="true">
-                    {participantInitials(participant, Math.max(0, idx))}
-                  </span>
-                  <span>{participantLabel(deck, id)}</span>
-                </li>
-              );
-            })}
+            {data.participantIds.map((id) => (
+              <li key={id} class="person-chip">
+                {participantLabel(deck, id)}
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}

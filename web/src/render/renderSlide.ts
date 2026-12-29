@@ -36,18 +36,18 @@ export const T_END = 1;
 
 const SEGMENT_SEC = 30;
 const MARGIN = 88;
-const BG = "#fafafa";
-const INK = "#111111";
-const MUTED = "rgba(17,17,17,0.72)";
-const FAINT = "rgba(17,17,17,0.55)";
-const PANEL = "#f2f2f2";
-const PANEL_SOFT = "#f7f7f7";
-const PANEL_STRONG = "#e9e9e9";
-const STROKE = "#cccccc";
-const TRACK = "#e4e4e4";
-const ACCENT = "#222222";
-const ACCENT_FILL = "#d8d8d8";
-const SECONDARY = "#666666";
+const BG = "#131315";
+const INK = "#F5F1E8";
+const MUTED = "#DDD8E2";
+const FAINT = "#B8B2C4";
+const PANEL = "#1E1E24";
+const PANEL_SOFT = "#25252D";
+const PANEL_STRONG = "#30303B";
+const STROKE = "#3D3D49";
+const TRACK = "#2D2D36";
+const ACCENT = "#D5FA69";
+const ACCENT_FILL = "#B5A7FF";
+const SECONDARY = "#FFA494";
 
 interface RenderPalette {
   accent: string;
@@ -128,7 +128,7 @@ function participantNames(participants: MirrorData["participants"]) {
 
 function setFont(ctx: Canvas2D, size: number, weight = 700): void {
   const px = Math.max(1, Math.round(size));
-  ctx.font = `${weight} ${px}px "${FONT_FAMILY}", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  ctx.font = `${weight} ${px}px "Rubik", "${FONT_FAMILY}", system-ui, sans-serif`;
 }
 
 function ellipsize(ctx: Canvas2D, text: string, maxWidth: number): string {
@@ -441,10 +441,38 @@ function drawCheck(
 function drawBackground(ctx: Canvas2D, width: number, height: number): void {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
+
+  // Iridescent silk ribbon in top-right corner (linear gradients only; FakeContext-safe).
+  const ribbons: Array<{ dy: number; h: number; stops: string[] }> = [
+    { dy: 0, h: 44, stops: ["#FF8FB8", "#C9A7FF", "#8CE8FF", "#D5FA69"] },
+    { dy: 38, h: 34, stops: ["#B5A7FF", "#F6D7FF", "#D5FA69", "#FFA494"] },
+    { dy: 68, h: 30, stops: ["#5B3BFF", "#B5A7FF", "#8CE8FF"] },
+  ];
+  for (const ribbon of ribbons) {
+    const grad = ctx.createLinearGradient(
+      width * 0.42,
+      ribbon.dy,
+      width,
+      ribbon.dy + ribbon.h,
+    );
+    ribbon.stops.forEach((color, i) => {
+      grad.addColorStop(i / Math.max(1, ribbon.stops.length - 1), color);
+    });
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    const startX = width * 0.48;
+    const topY = ribbon.dy - 26;
+    ctx.moveTo(startX, topY);
+    ctx.lineTo(width, topY + 42);
+    ctx.lineTo(width, topY + 42 + ribbon.h + 14);
+    ctx.lineTo(startX, topY + ribbon.h);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawFooter(ctx: Canvas2D, width: number, height: number): void {
-  ctx.fillStyle = "rgba(17,17,17,0.55)";
+  ctx.fillStyle = "#B8B2C4";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setFont(ctx, 30, 500);
@@ -460,9 +488,9 @@ function drawProgress(
   const fraction = isNum(t) ? Math.min(1, Math.max(0, t)) : 1;
   const trackWidth = width - MARGIN * 2;
   const y = height - 114;
-  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(17,17,17,0.16)");
+  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(245,241,232,0.18)");
   if (fraction > 0) {
-    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(17,17,17,0.75)");
+    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "#D5FA69");
   }
 }
 
@@ -495,7 +523,7 @@ function drawChips(
   const gapY = opts.gapY ?? 12;
   const maxRows = opts.maxRows ?? 2;
   const color = opts.color ?? INK;
-  const subColor = opts.subColor ?? "rgba(17,17,17,0.65)";
+  const subColor = opts.subColor ?? "#CFCAD8";
   const subSize = Math.max(12, size - 6);
   let cursorX = x;
   let row = 0;
@@ -655,7 +683,7 @@ function drawHeader(
 ): number {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(17,17,17,0.65)";
+  ctx.fillStyle = "#CFCAD8";
   ctx.globalAlpha = 1;
   setFont(ctx, 30, 600);
   ctx.fillText(opts.kicker.toUpperCase(), MARGIN, 150);
@@ -728,9 +756,9 @@ function renderPrologue(
     {
       size: 250,
       minSize: 96,
-      weight: 800,
+      weight: 900,
       maxLines: 1,
-      color: INK,
+      color: palette.accent,
     },
   );
   ctx.fillStyle = MUTED;
@@ -1131,7 +1159,7 @@ function renderRiddle(
         minSize: 22,
         weight: 600,
         maxLines: 1,
-        color: highlighted ? INK : revealed ? "rgba(17,17,17,0.45)" : INK,
+        color: highlighted ? INK : revealed ? "rgba(245,241,232,0.48)" : INK,
       },
     );
     if (highlighted) {
@@ -1158,7 +1186,7 @@ function renderRiddle(
         width - MARGIN * 2,
         panelHeight,
         28,
-        "rgba(17,17,17,0.1)",
+        "rgba(245,241,232,0.08)",
         STROKE,
       );
       const correct = options.find(
@@ -2420,7 +2448,7 @@ function renderFinale(
     width - MARGIN * 2,
     tracksHeight,
     28,
-    "rgba(17,17,17,0.1)",
+    "rgba(245,241,232,0.08)",
     STROKE,
   );
   ctx.textAlign = "left";
@@ -2521,7 +2549,7 @@ function renderRecord(
         color: INK,
       },
     );
-    ctx.fillStyle = "rgba(17,17,17,0.3)";
+    ctx.fillStyle = "rgba(245,241,232,0.26)";
     setFont(ctx, 28, 600);
     ctx.textAlign = "right";
     ctx.fillText(

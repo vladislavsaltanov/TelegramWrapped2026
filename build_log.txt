@@ -1,0 +1,35 @@
+[36mvite v8.4.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 158 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.55 kB │ gzip:   0.65 kB
+dist/assets/defaultMusicWorker-oT4m3ERh.js    4.93 kB
+dist/assets/parseWorker-B8Nwg7Kc.js         221.96 kB
+dist/assets/Heatwave-DSMC7XRl.css             0.15 kB │ gzip:   0.12 kB
+dist/assets/LineSpiral-xPxB33Tq.css           0.16 kB │ gzip:   0.12 kB
+dist/assets/LightTunnel-DAfi-r9J.css          0.16 kB │ gzip:   0.12 kB
+dist/assets/GradientASCII-B_79ZVJz.css        0.17 kB │ gzip:   0.12 kB
+dist/assets/GrainGradient-D2HIWvwp.css        0.22 kB │ gzip:   0.14 kB
+dist/assets/CurvedLoop-DYFehv8R.css           0.28 kB │ gzip:   0.19 kB
+dist/assets/HoloCard-Bxd_Ksfn.css             1.18 kB │ gzip:   0.50 kB
+dist/assets/index-C0mJonUM.css               71.34 kB │ gzip:  14.09 kB
+dist/assets/CurvedLoop-iCf44ugA.js            6.84 kB │ gzip:   3.10 kB
+dist/assets/CountUp-C92k2NLm.js               7.09 kB │ gzip:   3.42 kB
+dist/assets/LightTunnel-Bl3pjpkv.js          12.49 kB │ gzip:   4.94 kB
+dist/assets/Heatwave-DoBezucb.js             12.97 kB │ gzip:   5.48 kB
+dist/assets/src-BqiUtpvr.js                  17.22 kB │ gzip:   7.29 kB
+dist/assets/HoloCard-jJWXcARm.js             17.84 kB │ gzip:   6.61 kB
+dist/assets/LineSpiral-DTrc3fj9.js           20.34 kB │ gzip:   7.79 kB
+dist/assets/GradientASCII-8UICkDre.js        21.18 kB │ gzip:   7.93 kB
+dist/assets/GrainGradient-BjCXFnF-.js        25.01 kB │ gzip:   8.79 kB
+dist/assets/index-CjKXaR-A.js               405.42 kB │ gzip: 130.93 kB
+
+[32m✓ built in 22.96s[39m
+[33m[PLUGIN_TIMINGS] JavaScript callbacks ran for 22.8s of the 22.9s build (99%).
+
+  total  %build  calls    avg    max  callback
+  22.5s     98%      1  22.5s  22.5s  plugin vite:prepare-out-dir · renderStart
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+[39m

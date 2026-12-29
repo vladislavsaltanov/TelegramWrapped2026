@@ -1,4 +1,4 @@
-/* Soundtrack picker and Now Playing chip — dark warm theme. */
+/* Soundtrack picker and Now Playing chip — Wrapped charcoal + lime. */
 
 .soundtrack-picker {
   display: grid;
@@ -103,11 +103,11 @@
 }
 
 .soundtrack-result[aria-pressed="true"] {
-  background: rgba(244, 184, 96, 0.1);
+  background: rgba(213, 250, 105, 0.12);
 }
 
 .soundtrack-result[aria-pressed="true"] .soundtrack-track-action {
-  color: var(--accent-amber);
+  color: var(--accent-lime);
 }
 
 .soundtrack-selected {
@@ -232,7 +232,7 @@
 .soundtrack-progress-fill {
   display: block;
   height: 100%;
-  background: var(--accent-amber);
+  background: var(--accent-lime);
   transition: width 200ms linear;
 }
 
@@ -255,8 +255,8 @@
 }
 
 .soundtrack-chip-button[aria-pressed="true"] {
-  color: var(--accent-amber);
-  background: rgba(244, 184, 96, 0.12);
+  color: var(--accent-lime);
+  background: rgba(213, 250, 105, 0.14);
 }
 
 .soundtrack-eq {
@@ -274,7 +274,7 @@
   width: 3px;
   height: 12px;
   border-radius: 1px;
-  background: var(--accent-amber);
+  background: var(--accent-lime);
   transform-origin: bottom;
   animation: soundtrack-eq-bounce 1.1s ease-in-out infinite;
 }
@@ -400,7 +400,7 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--accent-amber);
+  color: var(--accent-lime);
 }
 
 .ocr-candidate-list {
@@ -471,8 +471,8 @@
 }
 
 .ocr-found-list button[aria-pressed="true"] {
-  color: var(--accent-amber);
-  border-color: rgba(244, 184, 96, 0.45);
+  color: var(--accent-lime);
+  border-color: rgba(213, 250, 105, 0.45);
 }
 
 .ocr-rate-limit {

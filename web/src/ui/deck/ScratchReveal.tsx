@@ -167,56 +167,42 @@ export function ScratchReveal(props: ScratchRevealProps) {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.globalCompositeOperation = "source-over";
-      const base = ctx.createLinearGradient(0, 0, width, height);
-      const stops: Array<[number, string]> = [
-        [0, "#FFD6EC"],
-        [0.16, "#CBB6FF"],
-        [0.32, "#9FE8FF"],
-        [0.48, "#C8F79B"],
-        [0.64, "#FFF2B8"],
-        [0.82, "#FFB8A6"],
-        [1, "#F3C8FF"],
-      ];
-      for (const [offset, color] of stops) base.addColorStop(offset, color);
-      ctx.fillStyle = base;
+      // Gift wrap: flat crimson field + gold diagonal stripes + sparkles.
+      ctx.fillStyle = "#A33420";
       ctx.fillRect(0, 0, width, height);
-
-      // Glossy interference sheen bands across the foil.
-      for (let i = 0; i < 12; i += 1) {
-        const offset = (i / 12) * width * 2 - width * 0.5;
-        const band = ctx.createLinearGradient(
-          offset,
-          0,
-          offset + width * 0.24,
-          height,
-        );
-        band.addColorStop(0, "rgba(255,255,255,0)");
-        band.addColorStop(
-          0.5,
-          i % 2 === 0 ? "rgba(255,255,255,0.34)" : "rgba(147,112,255,0.14)",
-        );
-        band.addColorStop(1, "rgba(255,255,255,0)");
-        ctx.fillStyle = band;
-        ctx.fillRect(0, 0, width, height);
-      }
-
-      // Deterministic micro glitter.
-      let seed = 20261231;
-      const rand = () => {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
-      for (let i = 0; i < 110; i += 1) {
-        const x = rand() * width;
-        const y = rand() * height;
-        const r = (0.7 + rand() * 1.3) * dpr;
-        ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.save();
+      const stripe = Math.max(10, Math.round(18 * dpr));
+      ctx.fillStyle = "#F2B84B";
+      for (let x = -height; x < width + height; x += stripe * 3) {
         ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + stripe, 0);
+        ctx.lineTo(x + stripe + height, height);
+        ctx.lineTo(x + height, height);
+        ctx.closePath();
         ctx.fill();
       }
+      ctx.restore();
+      ctx.fillStyle = "rgba(36, 21, 5, 0.18)";
+      ctx.fillRect(0, 0, width, height);
 
-      // Crisp dark label on a soft pearl pill for guaranteed legibility.
+      // Four-point sparkles.
+      const star = (x: number, y: number, r: number, color: string) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.quadraticCurveTo(x, y, x, y + r);
+        ctx.quadraticCurveTo(x, y, x - r, y);
+        ctx.quadraticCurveTo(x, y, x, y - r);
+        ctx.closePath();
+        ctx.fill();
+      };
+      star(width * 0.12, height * 0.2, 7 * dpr, "#F7EFE1");
+      star(width * 0.88, height * 0.72, 6 * dpr, "#FFA98C");
+      star(width * 0.78, height * 0.16, 4 * dpr, "#F2B84B");
+
+      // Crisp cream label chip with dark text.
       ctx.font = `700 ${Math.round(14 * dpr)}px Rubik, Onest, sans-serif`;
       const labelText = texts.slides.scratchLabel;
       const textWidth = ctx.measureText(labelText).width;
@@ -225,21 +211,12 @@ export function ScratchReveal(props: ScratchRevealProps) {
       const pillH = Math.min(height - 14 * dpr, 34 * dpr);
       const px = (width - pillW) / 2;
       const py = (height - pillH) / 2;
-      const radius = pillH / 2;
-      ctx.beginPath();
-      ctx.moveTo(px + radius, py);
-      ctx.arcTo(px + pillW, py, px + pillW, py + pillH, radius);
-      ctx.arcTo(px + pillW, py + pillH, px, py + pillH, radius);
-      ctx.arcTo(px, py + pillH, px, py, radius);
-      ctx.arcTo(px, py, px + pillW, py, radius);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(255, 252, 255, 0.86)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(23, 19, 31, 0.2)";
-      ctx.lineWidth = 1 * dpr;
-      ctx.stroke();
-
-      ctx.fillStyle = "#17131F";
+      ctx.fillStyle = "rgba(247, 239, 225, 0.94)";
+      ctx.fillRect(px, py, pillW, pillH);
+      ctx.strokeStyle = "rgba(36, 21, 5, 0.32)";
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.strokeRect(px, py, pillW, pillH);
+      ctx.fillStyle = "#241505";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(labelText, width / 2, height / 2 + 0.5 * dpr);

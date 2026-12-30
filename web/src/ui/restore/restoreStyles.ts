@@ -1,25 +1,36 @@
 import type { CSSProperties } from "preact";
 
-// Inline styles for the restore block.
+// Restore prompt styles aligned with the warm dark thermal editorial system.
 export const restoreStyles: Record<string, CSSProperties> = {
   wrap: {
-    margin: "0.75rem 0",
-    padding: "0.5rem 0",
-    borderTop: "1px solid #cccccc",
-    borderBottom: "1px solid #cccccc",
+    margin: "0 0 8px",
+    padding: "16px 18px",
+    borderRadius: "16px",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--hairline)",
   },
-  box: { margin: "0.5rem 0" },
+  box: { margin: "8px 0" },
   list: {
     display: "grid",
-    gap: "0.5rem",
-    margin: "0.5rem 0",
+    gap: "10px",
+    margin: "10px 0",
     paddingLeft: 0,
     listStyle: "none",
   },
-  item: { display: "grid", gap: "0.25rem", padding: "0.35rem 0" },
-  meta: { color: "#444444", fontSize: "0.92rem" },
-  buttonRow: { display: "flex", flexWrap: "wrap", gap: "0.4rem" },
+  item: {
+    display: "grid",
+    gap: "6px",
+    padding: "10px 0",
+    borderTop: "1px solid var(--hairline)",
+  },
+  meta: { color: "var(--ink-secondary)", fontSize: "0.9rem" },
+  buttonRow: { display: "flex", flexWrap: "wrap", gap: "8px" },
   button: {},
-  primaryButton: { fontWeight: 600 },
+  primaryButton: {
+    fontWeight: 700,
+    background: "var(--accent-lime)",
+    color: "#141318",
+    borderColor: "transparent",
+  },
   secondaryButton: {},
 };

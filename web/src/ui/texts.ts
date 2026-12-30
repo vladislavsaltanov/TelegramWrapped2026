@@ -133,6 +133,20 @@ export const texts = {
     scratchLabel: "Потрите покрытие, чтобы открыть",
     scratchOpen: "Открыть",
     scratchOpenAria: "Открыть скрытое значение",
+    acts: {
+      summary: "2026",
+      details: "Детали",
+      chapterMain: "Главное",
+      chapterWords: "Слова",
+      chapterRecord: "Рекорд",
+      wordsMain: "Слово",
+      wordsTop: "Топ слов",
+      wordsFlow: "Динамика",
+      mirrorCard: "Карточка",
+      mirrorFacets: "Грани",
+      mirrorAxes: "Оси",
+      finaleTracks: "Треки",
+    },
     highlightsTitle: "Главное о человеке",
   },
   a11y: {
@@ -150,6 +164,10 @@ export const texts = {
     howTo: "Как экспортировать чат",
     phone: "Открыть на телефоне",
     primary: "Собрать свой Wrapped",
+    dropBadge: "TELEGRAM DESKTOP · JSON",
+    trustLocal: "Локально в браузере",
+    trustFeatures: "10 сегментов · 46 рекордов · PNG",
+    loopRibbon: "TELEGRAM WRAPPED 2026 · ИТОГИ ГОДА · БЕЗ ЗАГРУЗКИ НА СЕРВЕР",
   },
   processing: {
     kicker: "Обработка",
@@ -157,6 +175,11 @@ export const texts = {
     lead: "Разбираем переписку прямо в браузере. Файл не уходит с устройства.",
     label: "Собираем Wrapped…",
     done: "Готово",
+    loopHints: [
+      "Разбираем историю локально в вашем браузере",
+      "Собираем главы года, слова и рекорды",
+      "Файл никуда не отправляется без вашего согласия",
+    ],
     steps: {
       read: "Читаем result.json",
       parse: "Разбираем сообщения",

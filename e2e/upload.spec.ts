@@ -2,6 +2,16 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
+async function stepNextBeat(page: import("@playwright/test").Page) {
+  const readKey = async () => {
+    const loc = page.locator(".deck-slide").first();
+    return `${await loc.getAttribute("data-slide-id")}:${await loc.getAttribute("data-act-index")}`;
+  };
+  const before = await readKey();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(readKey, { timeout: 2500 }).not.toBe(before);
+}
+
 async function confirmVerify(
   page: Page,
   options: {
@@ -54,7 +64,12 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
   expect(fontLoaded).toBe(true);
 
   await expect(canvas).toContainText("сообщений");
+  // Prologue details (active days) are their own beat now.
+  await page.keyboard.press("ArrowRight");
   await expect(canvas).toContainText("активных дней");
+  // Return to the prologue hero for the export.
+  await page.keyboard.press("ArrowLeft");
+  await expect(canvas).toContainText("сообщений");
 
   // The minimal chrome reveals the download circle when the deck is paused.
   await page.keyboard.press(" ");
@@ -67,7 +82,12 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
   const bytes = await readFile(filePath as string);
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   expect(bytes.readUInt32BE(16)).toBe(1080);
-  expect(bytes.readUInt32BE(20)).toBe(1920);
+  // Export renders what is on screen at the viewport's aspect ratio.
+  const vp = page.viewportSize();
+  expect(vp).not.toBeNull();
+  expect(bytes.readUInt32BE(20)).toBe(
+    Math.round((1080 * (vp?.height ?? 1)) / (vp?.width ?? 1)),
+  );
   expect(bytes.byteLength).toBeGreaterThan(10_000);
 });
 
@@ -92,14 +112,25 @@ test("verification screen renames a chapter and hides names", async ({
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  // First ArrowRight steps to sub-slide s20 (topAuthor) inside segment 1.
-  await page.keyboard.press("ArrowRight");
+  // Walk the segment-1 beats (prologue beats, then s20 topAuthor).
+  for (let i = 0; i < 6; i++) {
+    if (
+      (await page.locator(".deck-slide").getAttribute("data-slide-id")) ===
+      "s20"
+    ) {
+      break;
+    }
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-slide")).toHaveAttribute(
     "data-slide-id",
     "s20",
   );
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10");
-  await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 6; i++) {
+    if ((await page.locator(".deck-counter").textContent()) === "2 / 10") break;
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
   await expect(page.locator(".stage > p.sr-only")).toContainText("Моя глава");
   await expect(page.locator(".stage > p.sr-only")).not.toContainText("Аня");
@@ -213,7 +244,11 @@ test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   }
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".deck-counter")).toHaveText("10 / 10");
-  await page.keyboard.press("ArrowLeft");
+  for (let i = 0; i < 6; i++) {
+    if ((await page.locator(".deck-counter").textContent()) === "9 / 10") break;
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForTimeout(220);
+  }
   await expect(page.locator(".deck-counter")).toHaveText("9 / 10");
 });
 
@@ -238,9 +273,21 @@ test("navigation works via keyboard, tap zones, swipe and pause key", async ({
       }),
   );
 
-  await page.keyboard.press("ArrowRight");
+  // Beats inside a segment are their own slides now: step across boundaries.
+  const stepToSegment = async (
+    key: "ArrowRight" | "ArrowLeft",
+    target: string,
+  ) => {
+    for (let i = 0; i < 8; i++) {
+      if ((await page.locator(".deck-counter").textContent()) === target)
+        return;
+      await page.keyboard.press(key);
+      await page.waitForTimeout(220);
+    }
+  };
+  await stepToSegment("ArrowRight", "3 / 10");
   await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
-  await page.keyboard.press("ArrowLeft");
+  await stepToSegment("ArrowLeft", "2 / 10");
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
 
   const shell = page.locator(".deck-shell");
@@ -254,17 +301,25 @@ test("navigation works via keyboard, tap zones, swipe and pause key", async ({
   const box = await surface.boundingBox();
   expect(box).not.toBeNull();
   if (!box) throw new Error("missing deck surface box");
-  await page.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2);
+  for (let i = 0; i < 8; i++) {
+    if ((await page.locator(".deck-counter").textContent()) === "3 / 10") break;
+    await page.mouse.click(box.x + box.width * 0.85, box.y + box.height / 2);
+    await page.waitForTimeout(220);
+  }
   await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
 
   await page.locator(".deck-segment-nav button").nth(1).click();
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
-  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
-    steps: 5,
-  });
-  await page.mouse.up();
+  for (let i = 0; i < 8; i++) {
+    if ((await page.locator(".deck-counter").textContent()) === "3 / 10") break;
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
+      steps: 5,
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(220);
+  }
   await expect(page.locator(".deck-counter")).toHaveText("3 / 10");
 });
 
@@ -442,7 +497,10 @@ test("demo landing shows instructions and opens the synthetic demo deck", async 
   await expect(page.locator(".stage > p.sr-only")).not.toContainText(
     "заглушка",
   );
-  await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 8; i++) {
+    if ((await page.locator(".deck-counter").textContent()) === "2 / 10") break;
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
 });
 
@@ -485,12 +543,9 @@ test("share link creates a link and deletes it by token", async ({ page }) => {
   });
   // Sharing lives on the finale slide.
   await page.locator(".deck-segment-nav button").last().click();
-  for (let i = 0; i < 12; i++) {
-    if (await page.locator(".records-finale-actions").count()) break;
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(250);
-  }
-  await page.getByRole("button", { name: "Поделиться ссылкой" }).click();
+  const shareBtn = page.getByRole("button", { name: "Поделиться ссылкой" });
+  await expect(shareBtn).toBeVisible();
+  await shareBtn.click();
   await expect(page.locator(".share-url")).toContainText(`/w/${id}#`);
   expect(posted).toBe(1);
   await page.getByRole("button", { name: "Удалить сейчас" }).click();

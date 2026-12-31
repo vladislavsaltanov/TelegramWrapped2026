@@ -393,7 +393,7 @@ export function buildDeck(
     to: privacy.hideDates ? rawTo.slice(0, 7) : rawTo,
   };
 
-  const { participants, idMap } = mapParticipants(
+  const { participants: rawParticipants, idMap } = mapParticipants(
     yearParticipants(summary, year),
     privacy.hideNames,
   );
@@ -401,6 +401,13 @@ export function buildDeck(
     options.meId === undefined || options.meId === null
       ? null
       : (idMap.get(options.meId) ?? null);
+  // "Me" leads the deck: the finale collectible and the mirror default to
+  // the viewer. In a DM the chat title is the other person's name, so a
+  // finale built on participants[0] looked like it was about someone else.
+  const participants =
+    mappedMeId === null
+      ? rawParticipants
+      : orderByParticipant(rawParticipants, (p) => p.id, mappedMeId);
   const chapterNames = new Map(
     (options.chapters ?? []).map((chapter) => [chapter.index, chapter.name]),
   );

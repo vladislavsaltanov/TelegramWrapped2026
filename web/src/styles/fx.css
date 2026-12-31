@@ -841,13 +841,15 @@
 }
 
 /* === 10. Slide Backdrop Canvases (Heatwave, LineSpiral, GlyphField) === */
+/* Backdrop artwork covers the whole viewport, never just the content box
+   (a content-sized canvas drew a hard-edged rectangle behind the story). */
 .slide-fx-canvas {
-  position: absolute;
+  position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 0;
+  z-index: -1;
   display: block;
 }
 

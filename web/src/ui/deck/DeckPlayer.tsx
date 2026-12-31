@@ -37,7 +37,7 @@ import {
 import { soundtrackTexts } from "../soundtrack/soundtrackTexts.ts";
 import { texts } from "../texts.ts";
 import { ReceiptsTables, RecordsLibraryPanel } from "./RecordsLibraryPanel.tsx";
-import { SlideDom } from "./SlideDom.tsx";
+import { SlideDom, slideActCount } from "./SlideDom.tsx";
 
 export interface DeckPlayerProps {
   deck: Deck;
@@ -97,12 +97,26 @@ export function DeckPlayer({
     {},
   );
   const [selectedMirrorId, setSelectedMirrorId] = useState<string | null>(null);
-  const segmentSlideCounts = deck.segments.map((segment) =>
-    Math.min(5, Math.max(1, segment.slides.length)),
+
+  // Flat story: every act of every slide becomes its own sub-slide, so one
+  // press of → always means "the next idea" (owner rule: Spotify-style, one
+  // idea per screen, no hidden beats inside a slide).
+  const flatBySegment = deck.segments.map((segment) => {
+    const entries: Array<{ slide: DeckSlide; actIndex: number }> = [];
+    for (const item of segment.slides) {
+      const count = slideActCount(item, deck.mode);
+      for (let act = 0; act < count; act += 1) {
+        entries.push({ slide: item, actIndex: act });
+      }
+    }
+    return entries;
+  });
+  const segmentSlideCounts = flatBySegment.map((entries) =>
+    Math.max(1, entries.length),
   );
-  const riddleSubIndices = deck.segments.map((segment) =>
-    segment.slides
-      .map((item, subIndex) => (item.kind === "riddle" ? subIndex : -1))
+  const riddleSubIndices = flatBySegment.map((entries) =>
+    entries
+      .map((entry, subIndex) => (entry.slide.kind === "riddle" ? subIndex : -1))
       .filter((subIndex) => subIndex >= 0),
   );
   const riddleIndices = deck.segments
@@ -119,7 +133,7 @@ export function DeckPlayer({
     segmentDurationMs: 30_000,
     riddleRevealMs: 15_000,
     getSlideTitle: (segmentIndex, subIndex = 0) =>
-      deck.segments[segmentIndex]?.slides[subIndex]?.title ??
+      flatBySegment[segmentIndex]?.[subIndex]?.slide.title ??
       deck.segments[segmentIndex]?.slides[0]?.title ??
       null,
   });
@@ -163,10 +177,14 @@ export function DeckPlayer({
 
   const index = nav.state.index;
   const subIndex = nav.state.subIndex;
-  const slide: DeckSlide | null =
-    deck.segments[index]?.slides[subIndex] ??
-    deck.segments[index]?.slides[0] ??
+  const flatEntries = flatBySegment[index] ?? [];
+  const currentEntry =
+    flatEntries[Math.min(Math.max(0, subIndex), flatEntries.length - 1)] ??
     null;
+  const slide: DeckSlide | null =
+    currentEntry?.slide ?? deck.segments[index]?.slides[0] ?? null;
+  const actIndex = currentEntry?.actIndex ?? 0;
+  const slideKey = `${slide?.id ?? "none"}:${actIndex}`;
   const totalSegments = deck.segments.length;
   const volumePercent = Math.round(soundtrack.volume * 100);
   const theme = slideTheme(slide);
@@ -184,15 +202,50 @@ export function DeckPlayer({
   // Reveal bottom-right download circle (and custom track pill) 5 seconds into
   // the slide, or immediately when paused / revealed / on finale so the user
   // never has to wait when exploring.
-  const slideDuration = Math.max(1, nav.state.durationMs);
-  const slidePageMs =
-    slideDuration / Math.max(1, segmentSlideCounts[index] ?? 1);
   const nearSlideEnd =
     nav.state.elapsedMs >= 5_000 ||
     nav.state.paused ||
     nav.state.finished ||
     slide?.kind === "finale" ||
     nav.state.riddlePhase === "revealed";
+
+  // Slide transition without duplicating DOM: keep rendering the previous
+  // slide for a short exit beat, then swap to the new slide so its own enter
+  // animations run from mount. Never two .deck-slide trees at once.
+  const [shown, setShown] = useState({
+    key: slideKey,
+    slide,
+    actIndex,
+    index,
+    subIndex,
+    leaving: false,
+  });
+  const latestRef = useRef({ key: slideKey, slide, actIndex, index, subIndex });
+  latestRef.current = { key: slideKey, slide, actIndex, index, subIndex };
+  const leaveTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (leaveTimerRef.current !== null) return;
+    if (slideKey === shown.key) return;
+    setShown((prev) => ({ ...prev, leaving: true }));
+    // Throttled: rapid key taps never postpone the swap indefinitely.
+    leaveTimerRef.current = window.setTimeout(() => {
+      leaveTimerRef.current = null;
+      setShown({ ...latestRef.current, leaving: false });
+    }, 150);
+  }, [slideKey, shown.key]);
+  useEffect(
+    () => () => {
+      if (leaveTimerRef.current !== null) clearTimeout(leaveTimerRef.current);
+    },
+    [],
+  );
+
+  const viewSlide = shown.slide;
+  const viewActIndex = shown.actIndex;
+  const viewIndex = shown.index;
+  const viewSubIndex = shown.subIndex;
+  const viewKey = shown.key;
+  const viewLeaving = shown.leaving;
 
   useEffect(() => {
     document.body.classList.add("deck-open");
@@ -221,7 +274,7 @@ export function DeckPlayer({
     setExportError(null);
     try {
       await ensureFontsLoaded();
-      const blob = await slideToPng(slide);
+      const blob = await slideToPng(viewSlide ?? slide);
       downloadBlob(blob, `wrapped-${String(index + 1).padStart(2, "0")}.png`);
       setExportDone(true);
     } catch {
@@ -341,7 +394,7 @@ export function DeckPlayer({
 
       {/* Screen-reader counter preserved without any visible "1/10" text */}
       <span class="deck-counter sr-only">
-        {index + 1} / {totalSegments}
+        {viewIndex + 1} / {totalSegments}
       </span>
 
       {/* Whisper-thin hairline story progress bar across very top edge */}
@@ -359,6 +412,13 @@ export function DeckPlayer({
           ]
             .filter(Boolean)
             .join(" ");
+          // The current bar fills beat by beat so sub-slides read as progress.
+          const segTotal = Math.max(1, segmentSlideCounts[segmentIndex] ?? 1);
+          const segProgress = isCurrent
+            ? Math.min(1, (subIndex + 1) / segTotal)
+            : isPast
+              ? 1
+              : 0;
           return (
             <button
               key={segment.id}
@@ -367,9 +427,14 @@ export function DeckPlayer({
               data-nav-ignore="true"
               aria-current={isCurrent ? "step" : undefined}
               aria-label={segment.slides[0]?.title ?? segment.id}
-              onClick={() => nav.goTo(segmentIndex)}
+              onClick={() => nav.goToSlide(segmentIndex, 0)}
             >
               <span class="sr-only">{segmentIndex + 1}</span>
+              <span
+                class="deck-seg-bar__fill"
+                aria-hidden="true"
+                style={{ transform: `scaleX(${segProgress})` }}
+              />
             </button>
           );
         })}
@@ -433,21 +498,26 @@ export function DeckPlayer({
           >
             <div
               class="deck-slide-host"
-              {...slideProps(index, totalSegments, slide?.title ?? null)}
+              {...slideProps(
+                viewIndex,
+                totalSegments,
+                viewSlide?.title ?? null,
+              )}
             >
-              {slide ? (
+              {viewSlide ? (
                 <SlideDom
-                  key={slide.id}
-                  slide={slide}
+                  key={viewKey}
+                  slide={viewSlide}
                   deck={deck}
-                  index={index}
-                  subIndex={subIndex}
+                  index={viewIndex}
+                  subIndex={viewSubIndex}
+                  actIndex={viewActIndex}
+                  leaving={viewLeaving}
                   paused={nav.frozen}
-                  slidePageMs={slidePageMs}
                   riddleRevealed={nav.state.riddlePhase === "revealed"}
                   riddleRemainingMs={nav.state.riddleRemainingMs}
                   onRevealRiddle={nav.revealRiddle}
-                  chosenOptionId={riddleChoices[slide.id] ?? null}
+                  chosenOptionId={riddleChoices[viewSlide.id] ?? null}
                   onSelectRiddleOption={handleSelectRiddleOption}
                   selectedMirrorId={selectedMirrorId}
                   onSelectMirror={setSelectedMirrorId}
@@ -473,7 +543,7 @@ export function DeckPlayer({
         </ClickSparkLayer>
       </div>
 
-      <p class="sr-only">{slide ? slideToText(slide) : ""}</p>
+      <p class="sr-only">{viewSlide ? slideToText(viewSlide) : ""}</p>
 
       {/* Finale-only extra stats actions live cleanly above the fold inside Finale */}
       {slide?.kind === "finale" &&
@@ -566,24 +636,28 @@ export function DeckPlayer({
           <div class="explore-toc">
             <h3>{texts.exploreTocTitle}</h3>
             <ul class="plain-list">
-              {deck.segments.map((segment, segmentIndex) =>
-                segment.slides.slice(0, 5).map((item, sub) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      data-nav-ignore="true"
-                      aria-current={
-                        segmentIndex === index && sub === subIndex
-                          ? "true"
-                          : undefined
-                      }
-                      onClick={() => nav.goToSlide(segmentIndex, sub)}
-                    >
-                      {segmentIndex + 1}
-                      {sub > 0 ? `.${sub + 1}` : ""}. {item.title}
-                    </button>
-                  </li>
-                )),
+              {flatBySegment.map((entries, segmentIndex) =>
+                entries.map((entry, sub) => {
+                  const beats = slideActCount(entry.slide, deck.mode);
+                  return (
+                    <li key={`${entry.slide.id}:${entry.actIndex}`}>
+                      <button
+                        type="button"
+                        data-nav-ignore="true"
+                        aria-current={
+                          segmentIndex === index && sub === subIndex
+                            ? "true"
+                            : undefined
+                        }
+                        onClick={() => nav.goToSlide(segmentIndex, sub)}
+                      >
+                        {segmentIndex + 1}
+                        {sub > 0 ? `.${sub + 1}` : ""}. {entry.slide.title}
+                        {beats > 1 ? ` · ${entry.actIndex + 1}/${beats}` : ""}
+                      </button>
+                    </li>
+                  );
+                }),
               )}
             </ul>
           </div>

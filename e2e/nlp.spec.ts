@@ -1,6 +1,16 @@
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
+async function stepNextBeat(page: import("@playwright/test").Page) {
+  const readKey = async () => {
+    const loc = page.locator(".deck-slide").first();
+    return `${await loc.getAttribute("data-slide-id")}:${await loc.getAttribute("data-act-index")}`;
+  };
+  const before = await readKey();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(readKey, { timeout: 2500 }).not.toBe(before);
+}
+
 const GROUP_FIXTURE = path.resolve("fixtures/synthetic/group/result.json");
 const FORBIDDEN_NAMES = [
   "Вера",
@@ -178,8 +188,15 @@ test("server NLP requires explicit consent, encrypts author, streams queue resul
   const sampleSize = posts[0]?.body.items.length ?? 0;
   expect(sampleSize).toBeGreaterThan(0);
 
-  // Navigate to words slide (segment 8) and verify NLP tilt & mood rendered.
+  // Navigate to words chapter (segment 8); tilt & mood have their own beat.
   await page.locator(".deck-segment-nav button").nth(7).click();
+  for (let i = 0; i < 6; i++) {
+    if (
+      (await page.locator(".deck-slide").textContent())?.includes("Уклон чата")
+    )
+      break;
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-slide")).toContainText("Уклон чата");
   await expect(page.locator(".deck-slide")).toContainText("Дружеское общение");
   await expect(page.locator(".deck-slide")).toContainText("Настроение чата");

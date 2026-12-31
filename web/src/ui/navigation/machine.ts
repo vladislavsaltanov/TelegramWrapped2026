@@ -1,6 +1,8 @@
 export const DEFAULT_COUNT = 10;
 export const DEFAULT_SEGMENT_MS = 30_000;
 export const DEFAULT_RIDDLE_REVEAL_MS = 15_000;
+/** Flattened acts per segment: the mirror chapter is the longest (7). */
+export const MAX_SUB_SLIDES = 9;
 
 export type NavMode = "autoplay" | "explore";
 export type RiddlePhase = "none" | "hidden" | "revealed";
@@ -71,7 +73,7 @@ function normalizeSegmentSlideCounts(
   return Array.from({ length: count }, (_, index) => {
     const raw = counts?.[index];
     if (raw === undefined || !Number.isFinite(raw)) return 1;
-    return Math.max(1, Math.min(5, Math.trunc(raw)));
+    return Math.max(1, Math.min(MAX_SUB_SLIDES, Math.trunc(raw)));
   });
 }
 

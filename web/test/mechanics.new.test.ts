@@ -29,7 +29,7 @@ import {
   ScratchReveal,
   ScratchRevealView,
 } from "../src/ui/deck/ScratchReveal.tsx";
-import { SlideDom } from "../src/ui/deck/SlideDom.tsx";
+import { SlideDom, slideActCount } from "../src/ui/deck/SlideDom.tsx";
 import {
   createNavState,
   isFrozen,
@@ -558,14 +558,22 @@ describe("SlideDom rubric fields and ScratchReveal", () => {
       shares: { friendly: 0.4, work: 0.1 },
     };
 
-    const tree = SlideDom({ slide, deck: built });
-    const text = renderText(tree);
+    const beats = slideActCount(slide, built.mode);
+    expect(beats).toBeGreaterThan(1);
+    const allBeats = Array.from({ length: beats }, (_, actIndex) =>
+      SlideDom({ slide, deck: built, actIndex }),
+    );
+    const text = allBeats.map(renderText).join("\n");
     expect(text).toContain(texts.slides.tilt);
     expect(text).toContain("Радость");
     expect(text).toContain(texts.scenes.wordsHeroLabel);
     if (slide.data.monthlyTop?.[0]) {
       expect(text).toContain(slide.data.monthlyTop[0].words[0]?.w ?? "");
     }
+
+    // The hero foil pack lives on the first beat and reveals by key.
+    const tree = allBeats[0];
+    if (!tree) throw new Error("missing words hero beat");
 
     // Scratch card is covered initially, revealed when key passed in revealedScratches.
     expect(
@@ -687,14 +695,21 @@ describe("SlideDom rubric fields and ScratchReveal", () => {
       { code: "topic", label: "Темы", value: "Поездки" },
     ];
     let selectedId: string | null = null;
-    const tree = SlideDom({
-      slide: mirrorSlide,
-      deck: built,
-      onSelectMirror: (id) => {
-        selectedId = id;
-      },
-    });
-    const text = renderText(tree);
+    // Every act is its own sub-slide now: render all acts to read the whole
+    // mirror rubric (and to verify slideActCount matches the bodies).
+    const count = slideActCount(mirrorSlide, built.mode);
+    expect(count).toBeGreaterThan(2);
+    const trees = Array.from({ length: count }, (_, actIndex) =>
+      SlideDom({
+        slide: mirrorSlide,
+        deck: built,
+        actIndex,
+        onSelectMirror: (id) => {
+          selectedId = id;
+        },
+      }),
+    );
+    const text = trees.map((t) => renderText(t)).join("\n");
     expect(text).toContain("Стиль по NLP");
     expect(text).toContain("Тёплый собеседник");
     expect(text).toContain(texts.slides.fpStickers);
@@ -704,6 +719,8 @@ describe("SlideDom rubric fields and ScratchReveal", () => {
     }
     if (card.fastestReplyToId)
       expect(text).toContain(texts.slides.fastestReply);
+
+    const tree = trees[0];
 
     const fieldsets = collectElements(tree, (v) => v.type === "fieldset");
     expect(fieldsets.length).toBeGreaterThanOrEqual(1);

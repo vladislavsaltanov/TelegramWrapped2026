@@ -36,7 +36,6 @@ import {
   SplitFlapBadge,
   StarBorder,
   type StoryActItem,
-  StoryActs,
   ThoughtLine,
 } from "../fx/index.ts";
 import { texts } from "../texts.ts";
@@ -58,9 +57,11 @@ export interface SlideDomProps {
   deck: Deck;
   index?: number;
   subIndex?: number;
+  /** Which beat of the slide to render: acts are flattened into sub-slides. */
+  actIndex?: number;
+  /** True for the 150 ms exit beat before the next slide mounts. */
+  leaving?: boolean;
   paused?: boolean;
-  /** Autoplay time this one slide owns; acts split it into beats. */
-  slidePageMs?: number;
   riddleRevealed?: boolean;
   riddleRemainingMs?: number | null;
   onRevealRiddle?: () => void;
@@ -145,14 +146,83 @@ function formatDay(value: PrivacyDate): string {
 }
 
 /**
- * One idea per beat: the acts inside a slide share the slide's autoplay page.
- * Without this sync the slide moved on after ~2 acts and the rest of the
- * story (AI analysis beats included) never reached the viewer.
+ * Number of beats a slide unfolds into. The player flattens every act into
+ * its own sub-slide (owner rule: one idea per slide, switched with arrows),
+ * so this must stay in sync with the act-building conditions in the bodies.
  */
-function actStepMs(pageMs: number | undefined, actCount: number): number {
-  const page = pageMs && Number.isFinite(pageMs) && pageMs > 0 ? pageMs : 6500;
-  const per = page / Math.max(1, actCount);
-  return Math.round(Math.min(8000, Math.max(2400, per)));
+export function slideActCount(slide: DeckSlide, mode: Deck["mode"]): number {
+  const atLeastOne = (count: number) => Math.max(1, count);
+  switch (slide.kind) {
+    case "prologue":
+      return 2;
+    case "chapter": {
+      if (slide.id === "s12" || slide.id === "s15") return 1;
+      const data = slide.data;
+      return atLeastOne(
+        1 +
+          (data.topWords.length > 0 ? 1 : 0) +
+          (data.record !== null || data.spikeMemory !== null ? 1 : 0),
+      );
+    }
+    case "riddle":
+      return 1;
+    case "spikeDay": {
+      const data = slide.data;
+      return atLeastOne(
+        1 +
+          (data.participantIds.length > 0 || data.unusualWords.length > 0
+            ? 1
+            : 0),
+      );
+    }
+    case "words": {
+      // s16 ("Слова приходили и уходили") shows only the born/died beat: its
+      // data mirrors the words slide, so a hero/tone/flow here would repeat
+      // s08 and its scratch pack would duplicate the top-word reveal.
+      if (slide.id === "s16") return 1;
+      const data = slide.data;
+      const hasHero = data.topWords[0] !== undefined;
+      const hasTone = Boolean(data.tilt) || Boolean(data.mood);
+      const hasFlow =
+        (mode !== "dm" && (data.born.length > 0 || data.died.length > 0)) ||
+        Boolean(data.thenNow) ||
+        Boolean(data.pairWords) ||
+        Boolean(data.yoy);
+      return atLeastOne(
+        (hasHero ? 1 : 0) + 1 + (hasTone ? 1 : 0) + (hasFlow ? 1 : 0),
+      );
+    }
+    case "mirror": {
+      const data = slide.data;
+      // s17 is the award ceremony: one beat per person card (max two).
+      if (slide.id === "s17") return atLeastOne(data.cards.slice(0, 2).length);
+      const activeCard = data.cards[0];
+      if (!activeCard) return 1;
+      const highlights = (activeCard.highlights ?? []).length;
+      const restHighlights = Math.max(0, highlights - 4);
+      const hasFacets =
+        restHighlights > 0 ||
+        (activeCard.favoriteWords?.length ?? 0) > 0 ||
+        (data.pairRoles?.length ?? 0) > 0 ||
+        data.cards.length > 1;
+      const hasMoodBeat =
+        Boolean(activeCard.became) ||
+        Boolean(activeCard.emotions ?? data.emotions);
+      return atLeastOne(
+        1 +
+          (highlights > 0 ? 1 : 0) +
+          (hasFacets ? 1 : 0) +
+          2 +
+          (hasMoodBeat ? 1 : 0),
+      );
+    }
+    case "record":
+      return 1;
+    case "finale":
+      return 2;
+    default:
+      return 1;
+  }
 }
 
 function formatRecordValue(record: RecordFact): string {
@@ -478,8 +548,10 @@ function AwardBody({
       label: participantLabel(deck, card.participantId),
       content: (
         <div class="award-stage">
+          <p class="award-kicker">
+            {card.superpower?.label ?? card.type.label}
+          </p>
           <p class="award-name">{participantLabel(deck, card.participantId)}</p>
-          <p class="award-title">{card.superpower?.label ?? card.type.label}</p>
           {fact.value ? (
             <p class="award-metric tabular-nums">
               <NeonText>{fact.value}</NeonText>
@@ -500,13 +572,7 @@ function AwardBody({
   }
 
   return (
-    <div class="mirror-body award-body">
-      <StoryActs
-        acts={acts}
-        paused={props.paused === true}
-        stepMs={actStepMs(props.slidePageMs, acts.length)}
-      />
-    </div>
+    <div class="mirror-body award-body">{actContent(acts, props.actIndex)}</div>
   );
 }
 
@@ -690,29 +756,34 @@ function MirrorBody({
       }
     }
 
-    // Act 3: glowing thermal axes + style fingerprint receipt (Ref #8)
+    // Act 3: glowing thermal axes on their own screen.
     acts.push({
       id: "mirror-axes",
       label: texts.slides.acts.mirrorAxes,
       content: (
-        <div class="editorial-stack">
-          <section class="editorial-section mirror-axes">
-            <h4 class="editorial-kicker">{texts.slides.axes}</h4>
-            <ul class="thermal-bars-list">
-              {activeCard.axes.map((axis) => (
-                <ThermalBarRow
-                  key={axis.code}
-                  label={axisLabel(axis.code)}
-                  valueText={formatPercent(axis.value)}
-                  ratio={axis.value}
-                  {...(axisNote(axis.code)
-                    ? { note: axisNote(axis.code) }
-                    : {})}
-                />
-              ))}
-            </ul>
-          </section>
+        <section class="editorial-section mirror-axes">
+          <h4 class="editorial-kicker">{texts.slides.axes}</h4>
+          <ul class="thermal-bars-list">
+            {activeCard.axes.map((axis) => (
+              <ThermalBarRow
+                key={axis.code}
+                label={axisLabel(axis.code)}
+                valueText={formatPercent(axis.value)}
+                ratio={axis.value}
+                {...(axisNote(axis.code) ? { note: axisNote(axis.code) } : {})}
+              />
+            ))}
+          </ul>
+        </section>
+      ),
+    });
 
+    // Act 4: style fingerprint receipt — its own slide, not a footnote below axes.
+    acts.push({
+      id: "mirror-fingerprint",
+      label: texts.slides.acts.mirrorAxes,
+      content: (
+        <div class="editorial-stack">
           <FingerprintBlock fp={activeCard.fingerprint} />
         </div>
       ),
@@ -780,11 +851,7 @@ function MirrorBody({
         </fieldset>
       ) : null}
 
-      <StoryActs
-        acts={acts}
-        paused={props.paused === true}
-        stepMs={actStepMs(props.slidePageMs, acts.length)}
-      />
+      {actContent(acts, props.actIndex)}
     </div>
   );
 }
@@ -877,8 +944,14 @@ function WordsBody({
 
   const acts: StoryActItem[] = [];
 
+  // s16 ("Слова приходили и уходили") mirrors the words slide's data, so it
+  // gets exactly one beat — the born/died lists. A hero foil pack here would
+  // duplicate the top-word scratch reveal, a tone/flow beat would duplicate
+  // s08.
+  const isBornDiedSlide = slide.id === "s16";
+
   // Act 0: Pure standalone Holographic Trading-Card Foil Pack (Ref #5 — zero outer boxes!)
-  if (topWord) {
+  if (!isBornDiedSlide && topWord) {
     acts.push({
       id: "words-pack",
       label: texts.slides.acts.wordsMain,
@@ -906,46 +979,49 @@ function WordsBody({
   }
 
   // Act 1: ranked word list + monthly highlights
-  acts.push({
-    id: "words-top",
-    label: texts.slides.acts.wordsTop,
-    content: (
-      <div class="editorial-stack">
-        <section class="editorial-section">
-          <h3 class="editorial-kicker">{texts.slides.topWords}</h3>
-          <RankedWordList
-            words={restWords.length > 0 ? restWords : data.topWords}
-            limit={6}
-          />
-        </section>
-
-        {data.monthlyTop && data.monthlyTop.length > 0 ? (
-          <section class="editorial-section monthly-top">
-            <h3 class="editorial-kicker">{texts.slides.monthlyTopTitle}</h3>
-            <ul class="editorial-list">
-              {data.monthlyTop.slice(0, 4).map((entry) => (
-                <li key={entry.month} class="editorial-list__row">
-                  <span class="editorial-list__k">
-                    {humanMonthDay(entry.month)}
-                  </span>
-                  <strong class="editorial-list__v">
-                    {entry.words.map((w) => w.w).join(", ")}
-                  </strong>
-                </li>
-              ))}
-            </ul>
+  if (!isBornDiedSlide) {
+    acts.push({
+      id: "words-top",
+      label: texts.slides.acts.wordsTop,
+      content: (
+        <div class="editorial-stack">
+          <section class="editorial-section">
+            <h3 class="editorial-kicker">{texts.slides.topWords}</h3>
+            <RankedWordList
+              words={restWords.length > 0 ? restWords : data.topWords}
+              limit={6}
+            />
           </section>
-        ) : null}
-      </div>
-    ),
-  });
+
+          {data.monthlyTop && data.monthlyTop.length > 0 ? (
+            <section class="editorial-section monthly-top">
+              <h3 class="editorial-kicker">{texts.slides.monthlyTopTitle}</h3>
+              <ul class="editorial-list">
+                {data.monthlyTop.slice(0, 4).map((entry) => (
+                  <li key={entry.month} class="editorial-list__row">
+                    <span class="editorial-list__k">
+                      {humanMonthDay(entry.month)}
+                    </span>
+                    <strong class="editorial-list__v">
+                      {entry.words.map((w) => w.w).join(", ")}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      ),
+    });
+  }
 
   // DM decks show born/died on their dedicated "Слова приходили и уходили"
   // slide (s16); repeating the same lists here read as a duplicate slide.
   const showBornDied = props.deck.mode !== "dm";
 
   // Act 2: tone of the year — tilt and mood (AI tone analysis beats).
-  const hasToneAct = Boolean(data.tilt) || Boolean(data.mood);
+  const hasToneAct =
+    !isBornDiedSlide && (Boolean(data.tilt) || Boolean(data.mood));
   if (hasToneAct) {
     acts.push({
       id: "words-tone",
@@ -990,10 +1066,11 @@ function WordsBody({
 
   // Act 3: how the language drifted — lifecycle, then/now, pair words, YoY.
   const hasFlowAct =
-    (showBornDied && (data.born.length > 0 || data.died.length > 0)) ||
-    Boolean(data.thenNow) ||
-    Boolean(data.pairWords) ||
-    Boolean(data.yoy);
+    !isBornDiedSlide &&
+    ((showBornDied && (data.born.length > 0 || data.died.length > 0)) ||
+      Boolean(data.thenNow) ||
+      Boolean(data.pairWords) ||
+      Boolean(data.yoy));
 
   if (hasFlowAct) {
     acts.push({
@@ -1048,14 +1125,30 @@ function WordsBody({
     });
   }
 
+  // s16's whole point: born/died lists on their own beat.
+  if (isBornDiedSlide && (data.born.length > 0 || data.died.length > 0)) {
+    acts.push({
+      id: "words-lifecycle",
+      label: texts.slides.acts.wordsFlow,
+      content: (
+        <div class="editorial-two-col words-lifecycle">
+          <section class="editorial-col">
+            <h3 class="editorial-kicker">{texts.slides.born}</h3>
+            <InlineWords words={data.born} limit={6} />
+          </section>
+          <section class="editorial-col">
+            <h3 class="editorial-kicker">{texts.slides.died}</h3>
+            <InlineWords words={data.died} limit={6} />
+          </section>
+        </div>
+      ),
+    });
+  }
+
   return (
     <div class="words-body">
       <GlyphField seedText={seedGlyphs || "2026·СЛОВА"} />
-      <StoryActs
-        acts={acts}
-        paused={props.paused === true}
-        stepMs={actStepMs(props.slidePageMs, acts.length)}
-      />
+      {actContent(acts, props.actIndex)}
     </div>
   );
 }
@@ -1071,7 +1164,6 @@ function ChapterBody({
 }) {
   const isCalendar = slide.id === "s12";
   const isHours = slide.id === "s15";
-  const maxBar = Math.max(1, ...data.topWords.map((w) => w.c));
   const chapterProgress = Math.min(
     1,
     Math.max(
@@ -1081,13 +1173,38 @@ function ChapterBody({
   );
 
   if (isCalendar || isHours) {
+    // topWords omits zero-count hours/months (schema c >= 1): rebuild the full
+    // 24-hour / 12-month axis so bars stand at their true time positions
+    // instead of collapsing into a shifted row.
+    const slots: Array<{ w: string; c: number }> = isHours
+      ? Array.from({ length: 24 }, (_, hour) => {
+          const label = String(hour).padStart(2, "0");
+          return {
+            w: label,
+            c: data.topWords.find((w) => w.w === label)?.c ?? 0,
+          };
+        })
+      : (() => {
+          const labels = texts.scenes.monthsShort;
+          return labels.map((label) => ({
+            w: label,
+            c: data.topWords.find((w) => w.w === label)?.c ?? 0,
+          }));
+        })();
+    const bars = slots.some((slot) => slot.c > 0)
+      ? slots
+      : data.topWords.map((w) => ({ ...w }));
+    const maxSlot = Math.max(1, ...bars.map((w) => w.c));
     return (
       <div class="chapter-body">
         <Beat order={1}>
           <ul class="thermal-vbars month-or-hour-list">
-            {data.topWords.map((item, idx) => {
-              const pct = Math.max(8, Math.round((item.c / maxBar) * 100));
-              const isPeak = item.c === maxBar;
+            {bars.map((item, idx) => {
+              const pct =
+                item.c > 0
+                  ? Math.max(8, Math.round((item.c / maxSlot) * 100))
+                  : 0;
+              const isPeak = item.c > 0 && item.c === maxSlot;
               return (
                 <li
                   key={item.w}
@@ -1209,15 +1326,7 @@ function ChapterBody({
     });
   }
 
-  return (
-    <div class="chapter-body">
-      <StoryActs
-        acts={acts}
-        paused={props.paused === true}
-        stepMs={actStepMs(props.slidePageMs, acts.length)}
-      />
-    </div>
-  );
+  return <div class="chapter-body">{actContent(acts, props.actIndex)}</div>;
 }
 
 function RiddleBody({
@@ -1331,6 +1440,16 @@ function RiddleBody({
   );
 }
 
+/** The beat rendered for this slide instance (acts are flattened upstream). */
+function actContent(
+  acts: StoryActItem[],
+  actIndex: number | undefined,
+): ComponentChildren {
+  const index = Math.max(0, Math.min(acts.length - 1, actIndex ?? 0));
+  const act = acts[index];
+  return act ? act.content : null;
+}
+
 function renderBody(props: SlideDomProps): ComponentChildren {
   const { slide, deck } = props;
   switch (slide.kind) {
@@ -1390,15 +1509,9 @@ function renderBody(props: SlideDomProps): ComponentChildren {
         },
       ];
 
-      const prologueActCount = acts.length;
+      const prologueAct = actContent(acts, props.actIndex);
       return (
-        <div class="prologue-body wrapped-center-stage">
-          <StoryActs
-            acts={acts}
-            paused={props.paused === true}
-            stepMs={actStepMs(props.slidePageMs, prologueActCount)}
-          />
-        </div>
+        <div class="prologue-body wrapped-center-stage">{prologueAct}</div>
       );
     }
     case "chapter":
@@ -1462,11 +1575,7 @@ function renderBody(props: SlideDomProps): ComponentChildren {
       return (
         <div class="spike-body wrapped-center-stage">
           <Heatwave />
-          <StoryActs
-            acts={acts}
-            paused={props.paused === true}
-            stepMs={actStepMs(props.slidePageMs, acts.length)}
-          />
+          {actContent(acts, props.actIndex)}
         </div>
       );
     }
@@ -1490,7 +1599,17 @@ function renderBody(props: SlideDomProps): ComponentChildren {
             <div class="finale-hero-grid">
               <div class="finale-trophy-col">
                 <HoloCollectible
-                  kicker={deck.chatTitle ?? "WRAPPED"}
+                  // In a DM the chat title is the *other* person's name; the
+                  // finale collectible is about the viewer, so it carries the
+                  // participant chosen as "me" (participants[0] after the
+                  // me-first ordering in buildDeck).
+                  kicker={
+                    deck.mode === "dm"
+                      ? (deck.participants[0]?.name ??
+                        deck.chatTitle ??
+                        "WRAPPED")
+                      : (deck.chatTitle ?? "WRAPPED")
+                  }
                   title={slide.title}
                   subtitle={badgeSub}
                   badge="FINALE"
@@ -1581,15 +1700,7 @@ function renderBody(props: SlideDomProps): ComponentChildren {
         },
       ];
 
-      return (
-        <div class="finale-body">
-          <StoryActs
-            acts={acts}
-            paused={props.paused === true}
-            stepMs={actStepMs(props.slidePageMs, acts.length)}
-          />
-        </div>
-      );
+      return <div class="finale-body">{actContent(acts, props.actIndex)}</div>;
     }
     case "record": {
       // No generative backdrop here: this slide renders up to three big
@@ -1641,9 +1752,10 @@ export function SlideDom(props: SlideDomProps) {
 
   return (
     <article
-      class={`deck-slide slide-kind-${slide.kind}`}
+      class={`deck-slide slide-kind-${slide.kind}${props.leaving ? " deck-slide--leaving" : ""}`}
       data-slide-id={slide.id}
       data-kind={slide.kind}
+      data-act-index={props.actIndex ?? 0}
     >
       <Beat order={0}>
         <header class="slide-header">

@@ -62,7 +62,7 @@ export function GrainGradient({
   layout = "top-bottom",
   seed = 17,
   speed = 1,
-  grain = 0.52,
+  grain = 0.82,
   playing = false,
   class: cls,
 }: GrainGradientProps) {

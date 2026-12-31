@@ -205,26 +205,36 @@ export function ScratchReveal(props: ScratchRevealProps) {
     if (reduced && !revealed) onRevealRef.current(revealKey);
   }, [reduced, revealed, revealKey]);
 
-  // Autoplay: auto-reveal without pausing music or slide timer.
+  // Autoplay: open by itself, but late enough that the surprise survives.
   useEffect(() => {
     if (revealed || reduced || !props.autoReveal) return;
-    const delay = props.autoRevealMs ?? 4_000;
+    const delay = props.autoRevealMs ?? 16_000;
     const timer = setTimeout(() => onRevealRef.current(revealKey), delay);
     return () => clearTimeout(timer);
   }, [revealed, reduced, props.autoReveal, props.autoRevealMs, revealKey]);
 
   // Paint holographic foil cover onto canvas and keep it sized to its container.
+  // Repainting resets the canvas, so it only happens when the box really
+  // changed size — otherwise any layout jitter wiped the user's scratches.
   useEffect(() => {
     if (revealed || reduced) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    let lastWidth = 0;
+    let lastHeight = 0;
+
     const paintCover = () => {
       const parent = canvas.parentElement;
       const rect = (parent ?? canvas).getBoundingClientRect();
       const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-      const width = Math.max(1, Math.round((rect.width || 320) * dpr));
-      const height = Math.max(1, Math.round((rect.height || 130) * dpr));
+      const cssWidth = rect.width || 320;
+      const cssHeight = rect.height || 130;
+      const width = Math.max(1, Math.round(cssWidth * dpr));
+      const height = Math.max(1, Math.round(cssHeight * dpr));
+      if (width === lastWidth && height === lastHeight) return;
+      lastWidth = width;
+      lastHeight = height;
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d");
@@ -233,11 +243,16 @@ export function ScratchReveal(props: ScratchRevealProps) {
     };
 
     paintCover();
+    const raf = window.requestAnimationFrame(paintCover);
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(() => paintCover());
       if (canvas.parentElement) observer.observe(canvas.parentElement);
-      return () => observer.disconnect();
+      return () => {
+        window.cancelAnimationFrame(raf);
+        observer.disconnect();
+      };
     }
+    return () => window.cancelAnimationFrame(raf);
   }, [revealed, reduced]);
 
   const pointFromEvent = (event: PointerEvent) => {

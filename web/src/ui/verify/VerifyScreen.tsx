@@ -151,8 +151,13 @@ export function VerifyScreen({
         )}
       </div>
 
-      <fieldset class="verify-card verify-group">
-        <legend>{verifyTexts.chapters.title}</legend>
+      <fieldset
+        class="verify-card verify-group"
+        aria-labelledby="verify-chapters-title"
+      >
+        <h3 id="verify-chapters-title" class="verify-group__title">
+          {verifyTexts.chapters.title}
+        </h3>
         <p class="verify-hint">{verifyTexts.chapters.hint}</p>
         <ol class="verify-chapters">
           {state.chapters.map((chapter) => {
@@ -192,8 +197,13 @@ export function VerifyScreen({
         </ol>
       </fieldset>
 
-      <fieldset class="verify-card verify-group">
-        <legend>{verifyTexts.privacy.title}</legend>
+      <fieldset
+        class="verify-card verify-group"
+        aria-labelledby="verify-privacy-title"
+      >
+        <h3 id="verify-privacy-title" class="verify-group__title">
+          {verifyTexts.privacy.title}
+        </h3>
         {(
           [
             ["hideNames", verifyTexts.privacy.hideNames],

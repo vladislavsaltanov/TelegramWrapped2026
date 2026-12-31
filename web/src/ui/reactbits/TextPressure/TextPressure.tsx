@@ -128,7 +128,8 @@ const getRipplePressure = (
 const TextPressure: React.FC<TextPressureProps> = ({
   text = "Compressa",
   fontFamily = "Roboto Flex",
-  fontUrl = "https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap",
+  // fontUrl is kept in the props for API compatibility but deliberately unused:
+  // a remote @import would be blocked by the app CSP and leaks a request.
 
   width = true,
   weight = true,
@@ -471,24 +472,9 @@ const TextPressure: React.FC<TextPressureProps> = ({
         background: "transparent",
       }}
     >
-      <style>{`
-        @import url('${fontUrl}');
-
-        .text-pressure-title.is-stroke span {
-          position: relative;
-        }
-
-        .text-pressure-title.is-stroke span::after {
-          content: attr(data-char);
-          position: absolute;
-          left: 0;
-          top: 0;
-          color: transparent;
-          z-index: -1;
-          -webkit-text-stroke-width: var(--text-pressure-stroke-width);
-          -webkit-text-stroke-color: var(--text-pressure-stroke-color);
-        }
-      `}</style>
+      {/* No <style> element here: the app CSP has no style-src, so an inline
+          stylesheet is blocked (and the @import it carried pointed at a remote
+          font host). The stroke rules live in styles/fx.css instead. */}
       <h1
         ref={titleRef}
         aria-label={text}

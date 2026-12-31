@@ -18,12 +18,24 @@ function buildCollectibleSvgUri(
   subtitle: string,
   badge: string,
 ): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="504" height="704" viewBox="0 0 504 704">
+  const W = 504;
+  const H = 704;
+  const SPINE = 78;
+  const PAD = 40;
+  const bodyWidth = W - SPINE - PAD;
+
+  // Text is drawn in a data-URI SVG, so only self-hosted families that the page
+  // already loaded can be used — hence the explicit fallbacks.
+  const display = "Unbounded, 'Segoe UI', sans-serif";
+  const condensed = "'Sofia Sans Extra Condensed', 'Segoe UI', sans-serif";
+  const body = "Onest, 'Segoe UI', sans-serif";
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
     <defs>
       <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="#193326"/>
-        <stop offset="50%" stop-color="#1e2230"/>
-        <stop offset="100%" stop-color="#3c1e22"/>
+        <stop offset="52%" stop-color="#1b1d28"/>
+        <stop offset="100%" stop-color="#3a1c20"/>
       </linearGradient>
       <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="#79c98f"/>
@@ -32,19 +44,19 @@ function buildCollectibleSvgUri(
         <stop offset="100%" stop-color="#93d3f4"/>
       </linearGradient>
     </defs>
-    <rect width="504" height="704" rx="28" fill="url(#bg)"/>
-    <circle cx="252" cy="252" r="146" fill="url(#accent)" opacity="0.22"/>
-    <circle cx="252" cy="252" r="112" fill="none" stroke="url(#accent)" stroke-width="3" opacity="0.72"/>
-    <rect x="424" y="0" width="80" height="704" fill="#ffffff" opacity="0.08"/>
-    <line x1="424" y1="0" x2="424" y2="704" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
-    <text x="464" y="190" fill="#f4f1ea" font-family="sans-serif" font-weight="800" font-size="24" letter-spacing="4" text-anchor="middle" transform="rotate(90 464 190)">2026 WRAPPED</text>
-    <text x="464" y="610" fill="#d4f073" font-family="sans-serif" font-weight="800" font-size="20" letter-spacing="3" text-anchor="middle" transform="rotate(90 464 610)">${escapeSvg(badge)}</text>
-    <text x="44" y="92" fill="#d4f073" font-family="sans-serif" font-weight="700" font-size="20" letter-spacing="3">${escapeSvg(kicker.toUpperCase())}</text>
-    <text x="212" y="274" fill="#f4f1ea" font-family="sans-serif" font-weight="900" font-size="84" text-anchor="middle">2026</text>
-    <line x1="44" y1="454" x2="384" y2="454" stroke="#f4f1ea" stroke-opacity="0.24" stroke-width="2"/>
-    <text x="44" y="514" fill="#f4f1ea" font-family="sans-serif" font-weight="800" font-size="36">${escapeSvg(title.slice(0, 22))}</text>
-    <text x="44" y="564" fill="#f5bc62" font-family="sans-serif" font-weight="700" font-size="24">${escapeSvg(subtitle.slice(0, 28))}</text>
-    <text x="44" y="646" fill="#f4f1ea" fill-opacity="0.55" font-family="sans-serif" font-weight="600" font-size="16" letter-spacing="2">TELEGRAM WRAPPED · COLLECTIBLE</text>
+    <rect width="${W}" height="${H}" rx="26" fill="url(#bg)"/>
+    <rect x="${W - SPINE}" y="0" width="${SPINE}" height="${H}" fill="#ffffff" opacity="0.06"/>
+    <line x1="${W - SPINE}" y1="0" x2="${W - SPINE}" y2="${H}" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+    <circle cx="${PAD + 150}" cy="252" r="138" fill="url(#accent)" opacity="0.16"/>
+    <circle cx="${PAD + 150}" cy="252" r="104" fill="none" stroke="url(#accent)" stroke-width="3" opacity="0.6"/>
+    <text x="${PAD}" y="84" fill="#79c98f" font-family="${condensed}" font-weight="800" font-size="22" letter-spacing="4">${escapeSvg(kicker.toUpperCase().slice(0, 22))}</text>
+    <text x="${PAD + 150}" y="278" fill="#f6f2eb" font-family="${display}" font-weight="900" font-size="76" text-anchor="middle">2026</text>
+    <line x1="${PAD}" y1="452" x2="${PAD + bodyWidth - 24}" y2="452" stroke="#f6f2eb" stroke-opacity="0.22" stroke-width="2"/>
+    <text x="${PAD}" y="520" fill="#f6f2eb" font-family="${display}" font-weight="800" font-size="40">${escapeSvg(title.slice(0, 16))}</text>
+    <text x="${PAD}" y="566" fill="#f3a664" font-family="${body}" font-weight="600" font-size="22">${escapeSvg(subtitle.slice(0, 26))}</text>
+    <text x="${PAD}" y="648" fill="#f6f2eb" fill-opacity="0.5" font-family="${condensed}" font-weight="700" font-size="16" letter-spacing="3">TELEGRAM WRAPPED</text>
+    <text x="${W - SPINE / 2}" y="${H / 2}" fill="#f6f2eb" font-family="${condensed}" font-weight="800" font-size="22" letter-spacing="5" text-anchor="middle" transform="rotate(90 ${W - SPINE / 2} ${H / 2})">2026 WRAPPED</text>
+    <text x="${W - SPINE / 2}" y="${H - 96}" fill="#79c98f" font-family="${condensed}" font-weight="800" font-size="18" letter-spacing="4" text-anchor="middle" transform="rotate(90 ${W - SPINE / 2} ${H - 96})">${escapeSvg(badge.toUpperCase().slice(0, 10))}</text>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -85,9 +97,11 @@ export function HoloCollectible({
         image,
         alt: `${title} — ${subtitle}`,
         preset,
-        intensity: 1.05,
-        edgeSparkle: 1.1,
-        glare: 0.9,
+        // The shader clamps to 0..1, and the old values were pinned at the top:
+        // the foil covered the card and the type stopped being readable.
+        intensity: 0.36,
+        edgeSparkle: 0.5,
+        glare: 0.26,
         foilColor: "#f5bc62",
         width,
         radius: 18,

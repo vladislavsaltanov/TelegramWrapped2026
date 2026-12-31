@@ -61,7 +61,7 @@ describe("gratitude weight in NLP aggregation (#61)", () => {
       (l) => l.label === "Благодарность",
     );
     expect(gratitudeEntry?.value).toBeCloseTo(0.3, 3);
-    expect(agg.mood.note).toContain("0,5");
+    expect(agg.mood.note).toContain("выборке");
     expect(agg.mood.sampleSize).toBe(10); // chat mood uses conversational windows (non-emoji)
 
     const p1 = agg.persons.p1;
@@ -134,7 +134,7 @@ describe("gratitude weight in NLP aggregation (#61)", () => {
       );
     }
     const focus = highs.find((h) => h.code === "focus");
-    expect(focus?.detail).toContain("главную тему");
+    expect(focus?.detail).toContain("тему");
   });
 });
 

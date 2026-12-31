@@ -174,61 +174,55 @@
   );
 }
 
-/* Fine tactile 35mm analog film grain overlay across the whole frame */
+/* Fine tactile 35mm analog film grain. Rendered once, globally, so every
+   screen (start, processing, verify, deck) carries the same texture. */
 .grain-gradient__grain {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0.085;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
+  display: none;
 }
 
-/* === StoryActs multi-scene choreography (1 screen = 1 idea, Ref #7 inline pills) === */
+/* === StoryActs linear choreography: one idea per screen, forward only === */
 .story-acts {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(20px, 3vh, 30px);
+  gap: clamp(18px, 2.6vh, 26px);
 }
 
 .story-acts__stage {
   position: relative;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
 }
 
 .story-act {
+  grid-area: 1 / 1;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.story-act.is-hidden {
-  position: absolute;
-  inset: 0;
+.story-act.is-upcoming,
+.story-act.is-past {
   opacity: 0;
-  pointer-events: none;
   visibility: hidden;
-  height: 0;
-  overflow: hidden;
+  pointer-events: none;
 }
 
 .story-act.is-active {
-  animation: story-act-enter 540ms var(--ease-expo) both;
+  animation: story-act-enter 620ms var(--ease-expo) both;
 }
 
 @keyframes story-act-enter {
   0% {
     opacity: 0;
-    filter: blur(10px);
-    transform: translateY(14px) scale(0.98);
+    filter: blur(14px);
+    transform: translateY(22px) scale(0.975);
+  }
+
+  60% {
+    filter: blur(0);
   }
 
   100% {
@@ -238,43 +232,30 @@
   }
 }
 
-.story-acts__pills {
+.story-acts__dots {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 6px;
 }
 
-.story-act-pill {
-  padding: 6px 14px;
+.story-act-dot {
+  width: 5px;
+  height: 5px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(246, 242, 235, 0.16);
-  background: rgba(19, 19, 22, 0.56);
-  color: var(--ink-secondary);
-  font-family: var(--font-body);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  background: rgba(246, 242, 235, 0.22);
   transition:
-    background-color 200ms ease,
-    color 200ms ease,
-    border-color 200ms ease,
-    transform 180ms var(--ease-expo);
+    width 320ms var(--ease-expo),
+    background-color 240ms ease;
 }
 
-.story-act-pill:hover {
-  color: var(--ink-primary);
-  border-color: rgba(246, 242, 235, 0.34);
+.story-act-dot.is-past {
+  background: rgba(246, 242, 235, 0.46);
 }
 
-.deck-shell .story-act-pill.is-active,
-.deck-shell .story-act-pill.is-active:hover {
+.story-act-dot.is-active {
+  width: 18px;
   background: var(--scene-accent);
-  color: #131316;
-  border-color: transparent;
-  font-weight: 700;
 }
 
 .rb-text-pressure-wrap {
@@ -307,6 +288,23 @@
   line-height: 0.98;
 }
 
+/* TextPressure stroke overlay. Kept here instead of an inline <style> element:
+   the app CSP has no style-src, so an inline stylesheet is blocked outright. */
+.text-pressure-title.is-stroke span {
+  position: relative;
+}
+
+.text-pressure-title.is-stroke span::after {
+  content: attr(data-char);
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: transparent;
+  z-index: -1;
+  -webkit-text-stroke-width: var(--text-pressure-stroke-width);
+  -webkit-text-stroke-color: var(--text-pressure-stroke-color);
+}
+
 .light-tunnel-host {
   position: fixed;
   inset: 0;
@@ -314,10 +312,12 @@
   pointer-events: none;
 }
 
+/* Backdrop effect canvases live behind the slide copy. A positive z-index here
+   paints them over non-positioned content, which washed the text out. */
 .slide-fx-layer {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
 }
 
@@ -327,13 +327,14 @@
 
 .curved-loop-host {
   width: 100%;
-  height: 76px;
+  /* Height comes from the SVG's own 100/12 aspect ratio. A fixed height here
+     cropped the lower half of the ribbon on wide screens. */
   overflow: hidden;
 }
 
 .curved-loop-host .curved-loop-jacket {
   min-height: 0 !important;
-  height: 76px;
+  height: auto;
 }
 
 .wrapped-wake-slider {
@@ -861,6 +862,19 @@
   animation: fx-blur-word-in 680ms var(--ease-expo) forwards;
   will-change: opacity, transform, filter;
 }
+
+.fx-blur-text__word--0 { animation-delay: 0ms; }
+.fx-blur-text__word--1 { animation-delay: 70ms; }
+.fx-blur-text__word--2 { animation-delay: 140ms; }
+.fx-blur-text__word--3 { animation-delay: 210ms; }
+.fx-blur-text__word--4 { animation-delay: 280ms; }
+.fx-blur-text__word--5 { animation-delay: 350ms; }
+.fx-blur-text__word--6 { animation-delay: 420ms; }
+.fx-blur-text__word--7 { animation-delay: 490ms; }
+.fx-blur-text__word--8 { animation-delay: 560ms; }
+.fx-blur-text__word--9 { animation-delay: 630ms; }
+.fx-blur-text__word--10 { animation-delay: 700ms; }
+.fx-blur-text__word--11 { animation-delay: 770ms; }
 
 @keyframes fx-blur-word-in {
   0% {

@@ -35,8 +35,8 @@ import {
   SpecularButton,
   SplitFlapBadge,
   StarBorder,
-  StoryActs,
   type StoryActItem,
+  StoryActs,
   ThoughtLine,
   TiltedCard,
 } from "../fx/index.ts";
@@ -344,7 +344,9 @@ function WindowSnapshotBlock({
           </div>
         ) : null}
       </dl>
-      {snapWords.length > 0 ? <InlineWords words={snapWords} limit={4} /> : null}
+      {snapWords.length > 0 ? (
+        <InlineWords words={snapWords} limit={4} />
+      ) : null}
     </div>
   );
 }
@@ -462,8 +464,8 @@ function MirrorBody({
     : [];
   const activeId =
     (props.selectedMirrorId !== null &&
-      props.selectedMirrorId !== undefined &&
-      participantsWithCards.has(props.selectedMirrorId)
+    props.selectedMirrorId !== undefined &&
+    participantsWithCards.has(props.selectedMirrorId)
       ? props.selectedMirrorId
       : null) ??
     data.cards[0]?.participantId ??
@@ -504,9 +506,7 @@ function MirrorBody({
           <div class="editorial-stack">
             {hasHighlights ? (
               <section class="editorial-section mirror-highlights">
-                <h4 class="editorial-kicker">
-                  {texts.slides.highlightsTitle}
-                </h4>
+                <h4 class="editorial-kicker">{texts.slides.highlightsTitle}</h4>
                 <ul class="editorial-list">
                   {(activeCard.highlights ?? [])
                     .slice(0, MIRROR_HIGHLIGHT_COUNT)
@@ -597,7 +597,9 @@ function MirrorBody({
                   label={axisLabel(axis.code)}
                   valueText={formatPercent(axis.value)}
                   ratio={axis.value}
-                  {...(axisNote(axis.code) ? { note: axisNote(axis.code) } : {})}
+                  {...(axisNote(axis.code)
+                    ? { note: axisNote(axis.code) }
+                    : {})}
                 />
               ))}
             </ul>
@@ -678,10 +680,14 @@ function RecordFactLine({
       ? participantLabel(deck, record.participantId)
       : record.label;
   const value = formatRecordValue(record);
-  const personSuffix =
+  const personName =
     record.participantId && record.code !== "topAuthor"
       ? participantLabel(deck, record.participantId)
       : null;
+  // DM balance records already carry the name in their label; repeating it
+  // below the number reads as a bug ("Человек 1 / 65% / Человек 1").
+  const personSuffix =
+    personName !== null && personName !== record.label ? personName : null;
 
   if (record.code === "topAuthor" && !deck.privacy.hideNames) {
     return (
@@ -708,7 +714,10 @@ function RecordFactLine({
   }
 
   return (
-    <li class="record-fact record-fact--editorial" data-record-code={record.code}>
+    <li
+      class="record-fact record-fact--editorial"
+      data-record-code={record.code}
+    >
       <span class="record-fact__label">{record.label}</span>
       <strong class="record-fact__value tabular-nums">
         <NeonText>{value}</NeonText>
@@ -847,7 +856,9 @@ function WordsBody({
                       <ThermalBarRow
                         key={code}
                         label={tiltLabels[code]}
-                        valueText={formatPercent(data.tilt?.shares?.[code] ?? 0)}
+                        valueText={formatPercent(
+                          data.tilt?.shares?.[code] ?? 0,
+                        )}
                         ratio={data.tilt?.shares?.[code] ?? 0}
                       />
                     ))}
@@ -1106,8 +1117,9 @@ function RiddleBody({
               const btn = (
                 <button
                   type="button"
-                  class={`riddle-option${revealed && isCorrect ? " is-correct" : ""
-                    }${revealed && isChosen && !isCorrect ? " is-wrong" : ""}`}
+                  class={`riddle-option${
+                    revealed && isCorrect ? " is-correct" : ""
+                  }${revealed && isChosen && !isCorrect ? " is-wrong" : ""}`}
                   data-nav-ignore="true"
                   aria-pressed={isChosen}
                   {...(revealed
@@ -1457,9 +1469,11 @@ function renderBody(props: SlideDomProps): ComponentChildren {
       );
     }
     case "record": {
+      // No generative backdrop here: this slide renders up to three big
+      // numbers, and a second full-screen WebGL layer under them was what made
+      // the pair-balance scene drop frames.
       return (
         <div class="records-slide-wrap wrapped-center-stage">
-          <GlyphField mode="glyphs" seedText="2026★РЕКОРД★ЧАТ" />
           <Beat order={1}>
             <ul class="records-list">
               {slide.data.records.map((record, i) => (

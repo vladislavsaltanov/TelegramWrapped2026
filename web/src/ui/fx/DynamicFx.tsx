@@ -27,20 +27,18 @@ export interface BlurTextProps {
 export function BlurText({
   text,
   as: Tag = "span",
-  delayMs = 0,
-  stepMs = 70,
   class: cls,
 }: BlurTextProps) {
   const words = text.split(" ");
   return (
     <Tag class={cls ? `fx-blur-text ${cls}` : "fx-blur-text"}>
       {words.map((word, idx) => (
+        // Stagger comes from an index class, never an inline style: the CSP has
+        // no style-src, so a style attribute is dropped and every word would
+        // reveal at once.
         <span
           key={`${word}-${idx}`}
-          class="fx-blur-text__word"
-          style={{
-            animationDelay: `${delayMs + idx * stepMs}ms`,
-          }}
+          class={`fx-blur-text__word fx-blur-text__word--${Math.min(idx, 11)}`}
         >
           {word}
           {idx < words.length - 1 ? "\u00A0" : ""}

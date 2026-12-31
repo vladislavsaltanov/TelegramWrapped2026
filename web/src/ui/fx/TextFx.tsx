@@ -117,7 +117,7 @@ export function CurvedLoop({ text, class: cls }: CurvedLoopProps) {
         props={{
           marqueeText: text,
           speed: 1.15,
-          curveAmount: 140,
+          curveAmount: 56,
           shape: "wave",
           interactive: true,
           pauseOnHover: true,

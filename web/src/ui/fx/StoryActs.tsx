@@ -18,9 +18,8 @@ export interface StoryActsProps {
 }
 
 /**
- * Spotify Wrapped 2026 multi-act scene choreographer.
- * Shows ONE focused full-screen act at a time with zero dashboard scrolling,
- * auto-advances gently during playback, and includes Ref #7 minimal inline act pills.
+ * Linear scene choreography: one idea per screen, the next one arrives on its
+ * own. No tabs, no pills — the story reads forward the way a Wrapped does.
  * Pure-Node-safe: renders all acts flat during Node VNode unit tests.
  */
 export function StoryActs({
@@ -45,7 +44,6 @@ export function StoryActs({
 
   const reduced = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [lockedByUser, setLockedByUser] = useState(false);
 
   const safeIndex = Math.min(activeIndex, acts.length - 1);
 
@@ -53,7 +51,6 @@ export function StoryActs({
     if (
       acts.length <= 1 ||
       paused ||
-      lockedByUser ||
       reduced ||
       stepMs <= 0 ||
       safeIndex >= acts.length - 1
@@ -64,22 +61,18 @@ export function StoryActs({
       setActiveIndex((prev) => Math.min(acts.length - 1, prev + 1));
     }, stepMs);
     return () => window.clearTimeout(timer);
-  }, [acts.length, paused, lockedByUser, reduced, stepMs, safeIndex]);
-
-  const selectAct = (nextIndex: number) => {
-    setLockedByUser(true);
-    setActiveIndex(nextIndex);
-  };
+  }, [acts.length, paused, reduced, stepMs, safeIndex]);
 
   return (
     <div class={cls ? `story-acts ${cls}` : "story-acts"}>
       <div class="story-acts__stage">
         {acts.map((act, idx) => {
           const active = idx === safeIndex;
+          const past = idx < safeIndex;
           return (
             <div
               key={act.id}
-              class={`story-act${active ? " is-active" : " is-hidden"}`}
+              class={`story-act${active ? " is-active" : past ? " is-past" : " is-upcoming"}`}
               data-act-id={act.id}
               aria-hidden={!active}
             >
@@ -90,26 +83,13 @@ export function StoryActs({
       </div>
 
       {acts.length > 1 ? (
-        <div class="story-acts__pills" role="tablist" data-nav-ignore="true">
-          {acts.map((act, idx) => {
-            const active = idx === safeIndex;
-            return (
-              <button
-                key={act.id}
-                type="button"
-                role="tab"
-                class={`story-act-pill${active ? " is-active" : ""}`}
-                aria-selected={active}
-                data-nav-ignore="true"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  selectAct(idx);
-                }}
-              >
-                {act.label}
-              </button>
-            );
-          })}
+        <div class="story-acts__dots" aria-hidden="true">
+          {acts.map((act, idx) => (
+            <span
+              key={act.id}
+              class={`story-act-dot${idx === safeIndex ? " is-active" : idx < safeIndex ? " is-past" : ""}`}
+            />
+          ))}
         </div>
       ) : null}
     </div>

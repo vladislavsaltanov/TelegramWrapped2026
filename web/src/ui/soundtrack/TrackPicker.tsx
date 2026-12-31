@@ -9,8 +9,10 @@ import {
   searchTracks,
 } from "../../soundtrack/api.ts";
 import {
+  isValidTrackSelection,
   limitSearchQuery,
   MAX_SELECTED_TRACKS,
+  MIN_SELECTED_TRACKS,
   type SelectedTrack,
   toggleSelectedTrack,
   toSelectedTrack,
@@ -57,6 +59,7 @@ export function TrackPickerView({
 }: TrackPickerViewProps) {
   const texts = soundtrackTexts.picker;
   const limitReached = selected.length >= maxSelected;
+  const belowMinimum = !isValidTrackSelection(selected.length);
   return (
     <section
       class={className ? `soundtrack-picker ${className}` : "soundtrack-picker"}
@@ -158,6 +161,11 @@ export function TrackPickerView({
           </ul>
         ) : (
           <p class="soundtrack-picker-hint">{texts.defaultOnly}</p>
+        )}
+        {belowMinimum && (
+          <p class="soundtrack-picker-hint soundtrack-picker-min" role="alert">
+            {texts.minNotReached(MIN_SELECTED_TRACKS, selected.length)}
+          </p>
         )}
         {selected.length > 0 && selected.length < maxSelected && (
           <p class="soundtrack-picker-hint">{texts.fallbackNote}</p>

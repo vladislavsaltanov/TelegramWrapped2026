@@ -18,6 +18,8 @@ import {
   createSoundtrackController,
   DEFAULT_MUSIC_SEGMENTS,
   generateSeededDefaultMusicChunkUrl,
+  isValidTrackSelection,
+  MIN_SELECTED_TRACKS,
   type SelectedTrack,
   type SoundtrackController,
   type SoundtrackSnapshot,
@@ -37,6 +39,7 @@ import { ExportSteps, PhoneOpenOnComputer } from "./ui/demo/index.ts";
 import { NlpAnalysisScreen } from "./ui/nlp/NlpAnalysisScreen.tsx";
 import { RestorePrompt } from "./ui/restore/index.ts";
 import { TrackPicker } from "./ui/soundtrack/index.ts";
+import { soundtrackTexts } from "./ui/soundtrack/soundtrackTexts.ts";
 import {
   FlowShell,
   ProcessingScreen,
@@ -254,19 +257,22 @@ function App() {
     };
   }, []);
 
-  function startSoundtrack(tracks: SelectedTrack[]) {
+  // Preloads and arms the soundtrack without starting playback: music must
+  // only begin once the slide show itself is on screen (not during the AI
+  // analysis step). A custom soundtrack needs at least 5 tracks; an incomplete
+  // selection falls back to the generated score.
+  function prepareSoundtrack(tracks: SelectedTrack[]) {
     const controller = soundtrackRef.current;
     if (!controller) return;
-    controller.setTracks(tracks);
+    controller.setTracks(isValidTrackSelection(tracks.length) ? tracks : []);
     void controller.prepare();
-    controller.play();
   }
 
   function handleTracksChange(next: SelectedTrack[]) {
     setSelectedTracks(next);
     const controller = soundtrackRef.current;
     if (!controller) return;
-    controller.setTracks(next);
+    controller.setTracks(isValidTrackSelection(next.length) ? next : []);
     void controller.prepare();
   }
 
@@ -439,7 +445,8 @@ function App() {
 
   function handleVerifyConfirm(settings: VerifiedSettings) {
     if (!pending) return;
-    startSoundtrack(selectedTracks);
+    if (!isValidTrackSelection(selectedTracks.length)) return;
+    prepareSoundtrack(selectedTracks);
     const file = pendingFileRef.current;
     if (file && settings.tz !== pending.summary.tz) {
       startParse(file, {
@@ -460,7 +467,7 @@ function App() {
     setNlpSample(null);
     setNlpChatKey(null);
     const stats = session.stats;
-    startSoundtrack([]);
+    prepareSoundtrack([]);
     const summary = summaryFromRestore(session);
     if (!summary) {
       void restoreStoreRef.current?.deleteSession(session.identity);
@@ -538,7 +545,7 @@ function App() {
     nlpChatKeyRef.current = null;
     setNlpSample(null);
     setNlpChatKey(null);
-    startSoundtrack([]);
+    prepareSoundtrack([]);
     setDeck(mode === "dm" ? buildDemoDmDeck() : buildDemoDeck());
     setPending(null);
     setStatus("ready");
@@ -641,6 +648,19 @@ function App() {
               key={`${pending.summary.chat.id ?? "chat"}-${pending.summary.msgCount}`}
               initialState={pending.initialState}
               onConfirm={handleVerifyConfirm}
+              confirmDisabled={
+                soundtrack.soundtrackEnabled &&
+                !isValidTrackSelection(selectedTracks.length)
+              }
+              confirmHint={
+                soundtrack.soundtrackEnabled &&
+                !isValidTrackSelection(selectedTracks.length)
+                  ? soundtrackTexts.picker.minNotReached(
+                      MIN_SELECTED_TRACKS,
+                      selectedTracks.length,
+                    )
+                  : null
+              }
             />
             <TrackPicker
               enabled={soundtrack.soundtrackEnabled}

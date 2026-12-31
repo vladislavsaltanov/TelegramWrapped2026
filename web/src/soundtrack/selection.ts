@@ -3,6 +3,7 @@ import { isTrackId, MAX_SEARCH_QUERY_LENGTH, MAX_TEXT_LENGTH } from "./api.ts";
 
 export type SelectedTrack = DeckTrack;
 
+export const MIN_SELECTED_TRACKS = 5;
 export const MAX_SELECTED_TRACKS = 10;
 export const SEGMENT_COUNT = 10;
 export const SEGMENT_DURATION_MS = 30_000;
@@ -15,6 +16,8 @@ export type SoundtrackMode = "user" | "default";
 export interface SegmentQueueOptions {
   soundtrackEnabled?: boolean | undefined;
   segmentCount?: number | undefined;
+  /** Injectable RNG in [0, 1) so tests can pin the shuffle. */
+  random?: (() => number) | undefined;
 }
 
 /** Keeps only the three allowed metadata fields, never a preview URL. */
@@ -70,6 +73,31 @@ export function toggleSelectedTrack(
   return [...current, sanitized];
 }
 
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items];
+  for (let index = out.length - 1; index > 0; index -= 1) {
+    const raw = random();
+    const unit = Number.isFinite(raw)
+      ? Math.min(0.999999, Math.max(0, raw))
+      : 0;
+    const swapIndex = Math.floor(unit * (index + 1));
+    const current = out[index];
+    const other = out[swapIndex];
+    if (current !== undefined && other !== undefined) {
+      out[index] = other;
+      out[swapIndex] = current;
+    }
+  }
+  return out;
+}
+
+/**
+ * Assigns the selected tracks to every segment in random order. When fewer
+ * tracks than segments are selected, the shuffled pool repeats (and is
+ * reshuffled for each cycle, avoiding the same track twice in a row).
+ * With zero tracks (or disabled soundtrack) every segment uses the default
+ * generated score.
+ */
 export function buildSegmentQueue(
   selected: readonly SelectedTrack[],
   options: SegmentQueueOptions = {},
@@ -79,18 +107,40 @@ export function buildSegmentQueue(
     Math.trunc(options.segmentCount ?? SEGMENT_COUNT),
   );
   const enabled = options.soundtrackEnabled ?? true;
+  const random = options.random ?? Math.random;
   const tracks = enabled
-    ? sanitizeSelectedTracks(
-        selected,
-        Math.min(segmentCount, MAX_SELECTED_TRACKS),
-      )
+    ? sanitizeSelectedTracks(selected, MAX_SELECTED_TRACKS)
     : [];
+  if (tracks.length === 0) {
+    return Array.from({ length: segmentCount }, () => ({ kind: "default" }));
+  }
   const queue: QueueEntry[] = [];
-  for (let index = 0; index < segmentCount; index++) {
-    const track = tracks[index];
-    queue.push(track ? { kind: "track", track } : { kind: "default" });
+  let lastId: string | null = null;
+  while (queue.length < segmentCount) {
+    const pool = shuffled(tracks, random);
+    if (tracks.length > 1 && pool[0]?.id === lastId) {
+      const swapIndex = pool.findIndex((track) => track.id !== lastId);
+      if (swapIndex > 0) {
+        const first = pool[0];
+        const other = pool[swapIndex];
+        if (first && other) {
+          pool[0] = other;
+          pool[swapIndex] = first;
+        }
+      }
+    }
+    for (const track of pool) {
+      if (queue.length >= segmentCount) break;
+      queue.push({ kind: "track", track });
+      lastId = track.id;
+    }
   }
   return queue;
+}
+
+/** True when the selection is a valid custom soundtrack (0 or at least 5 tracks). */
+export function isValidTrackSelection(count: number): boolean {
+  return count === 0 || count >= MIN_SELECTED_TRACKS;
 }
 
 export function limitSearchQuery(value: string): string {

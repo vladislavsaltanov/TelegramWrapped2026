@@ -192,7 +192,8 @@ describe("TrackPickerView", () => {
     expect(text).toContain("Любимые треки");
     expect(text).toContain("Выбрано 1 из 10");
     expect(text).toContain("Готово");
-    expect(text).toContain("Остальные сегменты заполнит фоновая музыка.");
+    expect(text).toContain("Треки повторятся в случайном порядке");
+    expect(text).toContain("Выберите минимум 5 треков (сейчас 1)");
 
     const inputs = collect(tree, "input");
     expect(inputs).toHaveLength(1);

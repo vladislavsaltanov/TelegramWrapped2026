@@ -44,8 +44,10 @@ export {
 export { generateSeededDefaultMusicChunkUrl } from "./seededDefaultMusic.ts";
 export {
   buildSegmentQueue,
+  isValidTrackSelection,
   limitSearchQuery,
   MAX_SELECTED_TRACKS,
+  MIN_SELECTED_TRACKS,
   mergeSelectedTracks,
   type QueueEntry,
   SEGMENT_COUNT,

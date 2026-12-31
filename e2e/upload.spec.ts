@@ -380,16 +380,20 @@ test("default music plays and pauses with the deck", async ({ page }) => {
       };
     });
 
-  // One seeded default track, generated locally as a blob.
+  // The seeded default track is generated locally as a blob (the initial
+  // default loop crossfades into it, so up to two audio decks exist).
   await expect
     .poll(
       async () => {
         const state = await audioState();
-        return { count: state.count, blob: state.blob };
+        return {
+          blob: state.blob,
+          decks: state.count <= 2 && state.count >= 1,
+        };
       },
       { timeout: 15_000 },
     )
-    .toEqual({ count: 1, blob: true });
+    .toEqual({ blob: true, decks: true });
 
   // The minimal chrome has no music chip: pausing the deck pauses the music.
   await page.keyboard.press(" ");
@@ -410,6 +414,12 @@ test("soundtrack search, track prefetch and playback work through the API", asyn
 }) => {
   const wav = await readFile(path.resolve("web/public/audio/default-loop.wav"));
   let trackFetches = 0;
+  const catalog = Array.from({ length: 5 }, (_, index) => ({
+    id: String(index + 1),
+    title: `Синтетический трек ${index + 1}`,
+    artist: "Тестовый артист",
+    preview: `https://cdn.example/preview-${index + 1}.wav`,
+  }));
   await page.route("**/api/config", (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -423,31 +433,26 @@ test("soundtrack search, track prefetch and playback work through the API", asyn
   await page.route("**/api/search**", (route) =>
     route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        items: [
-          {
-            id: "1",
-            title: "Синтетический трек",
-            artist: "Тестовый артист",
-            preview: "https://cdn.example/preview.wav",
-          },
-        ],
-      }),
+      body: JSON.stringify({ items: catalog }),
     }),
   );
-  await page.route("**/api/track/1", (route) => {
+  await page.route("**/api/track/*", (route) => {
+    const id = route.request().url().split("/").pop() ?? "";
+    const item = catalog.find((track) => track.id === id);
+    if (!item) {
+      return route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "not_found" }),
+      });
+    }
     trackFetches += 1;
     return route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        id: "1",
-        title: "Синтетический трек",
-        artist: "Тестовый артист",
-        preview: "https://cdn.example/preview.wav",
-      }),
+      body: JSON.stringify(item),
     });
   });
-  await page.route("https://cdn.example/preview.wav", (route) =>
+  await page.route("https://cdn.example/**", (route) =>
     route.fulfill({ contentType: "audio/wav", body: wav }),
   );
 
@@ -462,18 +467,27 @@ test("soundtrack search, track prefetch and playback work through the API", asyn
     page.getByRole("heading", { name: "Любимые треки" }),
   ).toBeVisible();
   await page.locator(".soundtrack-search-input").fill("синтетический трек");
-  await page.getByRole("button", { name: /Выбрать: Тестовый артист/ }).click();
+  const addButtons = page.getByRole("button", {
+    name: /Выбрать: Тестовый артист/,
+  });
+  await expect(addButtons).toHaveCount(5);
+  for (let index = 0; index < 5; index += 1) {
+    await page
+      .getByRole("button", { name: /Выбрать: Тестовый артист/ })
+      .first()
+      .click();
+  }
   await expect(page.locator(".soundtrack-picker-ready")).toContainText(
     "Готово",
   );
   await confirmVerify(page, { selectMe: true });
 
-  // A custom track surfaces in the deck island; the preview was prefetched.
+  // A custom track surfaces in the deck island; all five previews were prefetched.
   const island = page.locator(".deck-dynamic-island");
   await expect(island).toBeAttached({ timeout: 15_000 });
   await expect(island).toContainText("Синтетический трек");
   await expect(island).toContainText("Тестовый артист");
-  expect(trackFetches).toBeGreaterThan(0);
+  expect(trackFetches).toBeGreaterThanOrEqual(5);
 });
 
 test("demo landing shows instructions and opens the synthetic demo deck", async ({

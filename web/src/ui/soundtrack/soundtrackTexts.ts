@@ -4,7 +4,7 @@ export type PrefetchStatus = "idle" | "loading" | "ready";
 export const soundtrackTexts = {
   picker: {
     title: "Любимые треки",
-    hint: "До 10 треков станут саундтреком обзора. Остальные сегменты заполнит фоновая музыка.",
+    hint: "Выберите от 5 до 10 треков — они в случайном порядке зазвучат на всех слайдах. Если треков меньше десяти, некоторые повторятся.",
     searchLabel: "Поиск треков",
     searchPlaceholder: "Название или исполнитель",
     searching: "Ищем…",
@@ -17,12 +17,15 @@ export const soundtrackTexts = {
       `Выбрано ${count} из ${max}`,
     limitReached: (max: number): string =>
       `Можно выбрать не больше ${max} треков.`,
+    minNotReached: (min: number, count: number): string =>
+      `Выберите минимум ${min} треков (сейчас ${count}) или уберите выбранные, чтобы оставить фоновую музыку.`,
     add: "Выбрать",
     added: "Выбран",
     remove: "Убрать",
     removeLabel: (track: string): string => `Убрать трек: ${track}`,
     defaultOnly: "Треки не выбраны — играет фоновая музыка.",
-    fallbackNote: "Остальные сегменты заполнит фоновая музыка.",
+    fallbackNote:
+      "Треки повторятся в случайном порядке и зазвучат на всех слайдах.",
     preparing: "Готовим треки…",
     ready: "Готово",
     trackLine: (artist: string, title: string): string =>

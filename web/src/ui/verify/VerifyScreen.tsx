@@ -26,12 +26,18 @@ export interface VerifyScreenProps {
   initialState: VerifyState;
   onConfirm?: (settings: VerifiedSettings) => void;
   onChange?: (state: VerifyState) => void;
+  /** Blocks submission (e.g. an incomplete soundtrack selection). */
+  confirmDisabled?: boolean;
+  /** Explains why submission is blocked, shown under the button. */
+  confirmHint?: string | null;
 }
 
 export function VerifyScreen({
   initialState,
   onConfirm,
   onChange,
+  confirmDisabled = false,
+  confirmHint = null,
 }: VerifyScreenProps) {
   const [state, setState] = useState<VerifyState>(initialState);
   const [hideTypoOfYear, setHideTypoOfYear] = useState(false);
@@ -47,6 +53,7 @@ export function VerifyScreen({
 
   function submit(event: Event) {
     event.preventDefault();
+    if (confirmDisabled) return;
     const result = confirmVerifyState(state);
     if (result.ok) {
       onConfirm?.(
@@ -240,9 +247,18 @@ export function VerifyScreen({
       </fieldset>
 
       <div class="verify-actions">
-        <button class="verify-confirm" type="submit" disabled={!validation.ok}>
+        <button
+          class="verify-confirm"
+          type="submit"
+          disabled={!validation.ok || confirmDisabled}
+        >
           {verifyTexts.confirm}
         </button>
+        {confirmHint !== null ? (
+          <p class="verify-hint verify-confirm-hint" role="alert">
+            {confirmHint}
+          </p>
+        ) : null}
       </div>
     </form>
   );

@@ -207,21 +207,41 @@ export function DeckPlayer({
     soundtrack.state === "playing" || soundtrack.state === "default";
   const isMuted = soundtrack.muted || volumePercent === 0;
 
-  // Show Dynamic Island track pill ONLY when a custom (non-default) track is active.
+  // Show Dynamic Island track pill ONLY when a custom (non-default) track is
+  // active. It appears immediately whenever the track changes, stays 7 s and
+  // hides itself; a track that simply continues across slides does not re-show.
   const customTrack =
     soundtrack.mode !== "default" && soundtrack.currentTrack !== null
       ? soundtrack.currentTrack
       : null;
+  const islandTrackKey = customTrack ? customTrack.id : null;
+  const [islandVisible, setIslandVisible] = useState(false);
+  const lastIslandTrackRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (islandTrackKey === null) {
+      lastIslandTrackRef.current = null;
+      setIslandVisible(false);
+      return;
+    }
+    if (islandTrackKey === lastIslandTrackRef.current) return;
+    lastIslandTrackRef.current = islandTrackKey;
+    setIslandVisible(true);
+    const timer = window.setTimeout(() => setIslandVisible(false), 7_000);
+    return () => window.clearTimeout(timer);
+  }, [islandTrackKey]);
 
-  // Reveal bottom-right download circle (and custom track pill) 5 seconds into
-  // the slide, or immediately when paused / revealed / on finale so the user
-  // never has to wait when exploring.
+  // The export circle appears earlier now (1.5 s into the slide), or
+  // immediately when paused / revealed / on finale so exploring never waits.
   const nearSlideEnd =
-    nav.state.elapsedMs >= 5_000 ||
+    nav.state.elapsedMs >= 1_500 ||
     nav.state.paused ||
     nav.state.finished ||
     slide?.kind === "finale" ||
     nav.state.riddlePhase === "revealed";
+
+  // Finale wishes (last beat of the finale): the infinite default loop plays
+  // instead of the per-slide tracks.
+  const onWishesSlide = slide?.kind === "finale" && actIndex >= 2;
 
   // Slide transition without duplicating DOM: keep rendering the previous
   // slide for a short exit beat, then swap to the new slide so its own enter
@@ -266,15 +286,35 @@ export function DeckPlayer({
     return () => document.body.classList.remove("deck-open");
   }, []);
 
+  const audioPaused = nav.state.paused;
+  const audioPausedRef = useRef(audioPaused);
+  audioPausedRef.current = audioPaused;
+
   useEffect(() => {
     controller?.setSegment(index);
   }, [controller, index]);
 
   useEffect(() => {
+    controller?.setDefaultLoop(onWishesSlide);
+  }, [controller, onWishesSlide]);
+
+  // Music starts only together with the slide show (this component mounts
+  // when the deck opens, after the pre-deck AI analysis step). If the tracks
+  // are still loading, play() arms playback to begin as soon as they are ready.
+  // Only an explicit pause freezes the audio: waiting for a riddle answer or
+  // reaching the finale must not silence the soundtrack.
+  useEffect(() => {
     if (!controller) return;
-    if (nav.frozen) controller.pause();
-    else controller.resume();
-  }, [controller, nav.frozen]);
+    if (audioPaused) {
+      controller.pause();
+      return;
+    }
+    if (!controller.play()) {
+      void controller.prepare().then(() => {
+        if (!audioPausedRef.current) controller.play();
+      });
+    }
+  }, [controller, audioPaused]);
 
   useEffect(() => {
     if (!exportDone) return;
@@ -322,7 +362,7 @@ export function DeckPlayer({
       Math.min(totalSegments - 1, Math.trunc(trackIndex)),
     );
     controller.setSegment(target);
-    if (!controller.play()) {
+    if (!controller.play() && controller.getSnapshot().state === "idle") {
       void controller.prepare().then(() => {
         controller.play();
       });
@@ -403,7 +443,7 @@ export function DeckPlayer({
         palette={theme.palette}
         layout={theme.layout}
         seed={deckSeed + index * 31}
-        playing={isPlayingAudio && !nav.frozen}
+        playing={isPlayingAudio && !nav.state.paused}
       />
 
       {/* Screen-reader counter preserved without any visible "1/10" text */}
@@ -457,7 +497,7 @@ export function DeckPlayer({
       {/* Top-center Dynamic Island pill — ONLY for custom (non-default) soundtrack tracks */}
       {customTrack ? (
         <aside
-          class={`deck-dynamic-island${nearSlideEnd ? " is-visible" : ""}${isPlayingAudio && !nav.frozen && !isMuted ? " is-playing" : ""}`}
+          class={`deck-dynamic-island${islandVisible ? " is-visible" : ""}${isPlayingAudio && !nav.state.paused && !isMuted ? " is-playing" : ""}`}
           data-nav-ignore="true"
           aria-label={soundtrackTexts.chip.region}
         >

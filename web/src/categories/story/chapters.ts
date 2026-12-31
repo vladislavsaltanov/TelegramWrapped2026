@@ -128,6 +128,119 @@ function neutralName(index: number): string {
   return NEUTRAL_NAMES[index] ?? `Глава ${index + 1}`;
 }
 
+const CYRILLIC_RE = /\p{Script=Cyrillic}/u;
+const LATIN_RE = /\p{Script=Latin}/u;
+const LETTER_RE = /^\p{L}+$/u;
+
+/**
+ * Words that must never title a chapter: Telegram service phrases, media nouns
+ * and other filler that repeats in every chat regardless of what it is about.
+ */
+const TITLE_STOPWORDS = new Set([
+  "добавлено",
+  "удалено",
+  "удален",
+  "удалена",
+  "изменено",
+  "создан",
+  "создана",
+  "присоединился",
+  "присоединилась",
+  "присоединились",
+  "вышел",
+  "вышла",
+  "вышли",
+  "переименовал",
+  "переименовала",
+  "назначил",
+  "назначила",
+  "закрепил",
+  "закрепила",
+  "открепил",
+  "пригласил",
+  "пригласила",
+  "исключил",
+  "исключила",
+  "заблокировал",
+  "разблокировал",
+  "сообщение",
+  "сообщения",
+  "голосовое",
+  "голосовые",
+  "пересланное",
+  "ответ",
+  "ответы",
+  "редактирование",
+  "приложение",
+  "вложение",
+  "файл",
+  "файлы",
+  "фото",
+  "фотография",
+  "видео",
+  "видеофайл",
+  "стикер",
+  "стикеры",
+  "гифка",
+  "ссылка",
+  "ссылки",
+  "контакт",
+  "локация",
+  "опрос",
+  "звонок",
+  "пропущенный",
+  "недоступно",
+  "неизвестный",
+  "участник",
+  "участники",
+  "группа",
+  "чат",
+  "телеграм",
+  "telegram",
+  "всем",
+  "привет",
+  "пока",
+  "спасибо",
+  "пожалуйста",
+  "хорошо",
+  "ладно",
+  "отлично",
+  "супер",
+  "класс",
+  "круто",
+  "норм",
+  "окей",
+  "просто",
+  "очень",
+  "также",
+  "сейчас",
+  "потом",
+  "здесь",
+  "тоже",
+  "вот",
+  "это",
+  "как",
+  "что",
+  "для",
+  "или",
+  "уже",
+  "еще",
+  "ещё",
+]);
+
+/**
+ * A chapter title is only proposed from words that can stand on their own:
+ * single-script letters, long enough to mean something, and not service noise.
+ * Anything else falls back to the neutral "Глава I/II/III".
+ */
+function isTitleWord(word: string): boolean {
+  const trimmed = word.trim();
+  if (trimmed.length < 4) return false;
+  if (!LETTER_RE.test(trimmed)) return false;
+  if (CYRILLIC_RE.test(trimmed) && LATIN_RE.test(trimmed)) return false;
+  return !TITLE_STOPWORDS.has(trimmed.toLowerCase().replace(/ё/g, "е"));
+}
+
 function compareWordCounts(a: WordCount, b: WordCount): number {
   return b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0);
 }
@@ -376,6 +489,7 @@ export function findChapters(
         const stem = stems[stemId] ?? "";
         const display = dominantSurface(surfaces[stemId]) || stem;
         if (isExcludedName(display, stem, nameNorms, nameStems)) continue;
+        if (!isTitleWord(display)) continue;
         const restCount = (totalStemCounts[stemId] ?? 0) - count;
         const pChapter =
           (count + TITLE_PRIOR_ALPHA) /

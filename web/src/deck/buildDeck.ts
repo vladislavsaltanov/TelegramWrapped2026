@@ -25,7 +25,7 @@ import { createNameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
 import { type DmSceneAggregates, withDmSceneSlides } from "./dmScenes.ts";
-import { mapParticipants } from "./participants.ts";
+import { mapParticipants, yearParticipants } from "./participants.ts";
 import { scrubDeckSlidesForHideNames } from "./scrubDeck.ts";
 import {
   SEEDED_RIDDLE_EXTRA_IDS,
@@ -207,7 +207,8 @@ function buildRecordPool(
     topEmoji: Array<{ e: string; c: number }>;
   } | null,
 ): Array<{ code: string; label: string; value: number | string }> {
-  const topWord = yearAgg?.topWords[0]?.w ?? texts.slides.emptyValue;
+  // No top-word entry here on purpose: the word of the year is the scratch
+  // reveal of the words slide and must not appear in an earlier record.
   const topEmoji = yearAgg?.topEmoji[0]?.e ?? texts.slides.emptyValue;
   return [
     {
@@ -235,7 +236,6 @@ function buildRecordPool(
       label: texts.slides.recordLongestGap,
       value: Math.round((yearAgg?.longestGapDays ?? 0) * 10) / 10,
     },
-    { code: "topWord", label: texts.slides.recordTopWord, value: topWord },
     { code: "topEmoji", label: texts.slides.recordTopEmoji, value: topEmoji },
   ];
 }
@@ -394,7 +394,7 @@ export function buildDeck(
   };
 
   const { participants, idMap } = mapParticipants(
-    summary.participants,
+    yearParticipants(summary, year),
     privacy.hideNames,
   );
   const mappedMeId =
@@ -414,12 +414,26 @@ export function buildDeck(
   const scrubChapterName = (name: string, fallback: string): string =>
     scrubber ? scrubber.scrub(name, fallback) : name;
 
-  const firstAuthor = summary.firstMessage?.authorId ?? null;
-  const firstDay = summary.firstMessage?.day ?? null;
+  const yearAgg = summary.aggregates?.years[String(year)] ?? null;
+  // Year-scoped totals: summary.* counts the whole export, which breaks any
+  // result.json spanning more than one calendar year.
+  const yearMsgCount = yearAgg?.msgCount ?? summary.msgCount;
+  const yearActiveDays = yearAgg?.activeDays ?? summary.activeDays;
+  const yearParticipantCount =
+    yearAgg !== null
+      ? Object.values(yearAgg.participants).filter((p) => p.msgCount > 0).length
+      : summary.participantCount;
+
+  const firstInYear =
+    analysis?.yearFirstMessage !== undefined
+      ? analysis.yearFirstMessage
+      : (summary.firstMessage ?? null);
+  const firstAuthor = firstInYear?.authorId ?? null;
+  const firstDay = firstInYear?.day ?? null;
   const prologueData: PrologueData = {
-    msgCount: summary.msgCount,
-    activeDays: summary.activeDays,
-    participantCount: summary.participantCount,
+    msgCount: yearMsgCount,
+    activeDays: yearActiveDays,
+    participantCount: yearParticipantCount,
     firstMessage:
       firstDay === null
         ? null
@@ -464,12 +478,11 @@ export function buildDeck(
       index,
       name,
       period: chapterPeriod,
-      msgCount: Math.floor(summary.msgCount / 3),
+      msgCount: Math.floor(yearMsgCount / 3),
       segmentId: `s0${[2, 4, 7][index] ?? 2}`,
     };
   });
 
-  const yearAgg = summary.aggregates?.years[String(year)] ?? null;
   const rawNameById = new Map(
     summary.participants.map((participant) => [
       participant.id,
@@ -519,7 +532,7 @@ export function buildDeck(
       batch.push({
         code: "messages",
         label: texts.slides.recordMessages,
-        value: summary.msgCount,
+        value: yearMsgCount,
       });
     }
     return batch;
@@ -545,7 +558,9 @@ export function buildDeck(
     : { s03: [], s06: [] };
   const recordFallback = (id: string) =>
     makeRecordSlide(id, texts.slides.recordsKicker, takeRecordBatch());
-  const chapterRecordPool = [5, 3, 4].map(
+  // Chapters carry streak/gap records only: the word of the year stays hidden
+  // until the scratch reveal on the words slide.
+  const chapterRecordPool = [3, 4, 5].map(
     (idx) => recordPool[idx % recordPool.length],
   );
   const plan = PLANS[summary.chat.kind] ?? PLANS.group;
@@ -634,8 +649,7 @@ export function buildDeck(
       const data: SpikeDayData = {
         day: privacy.hideDates ? rawDay.slice(0, 7) : rawDay,
         msgCount:
-          realSpike?.msgCount ??
-          Math.max(0, Math.round(summary.msgCount * 0.1)),
+          realSpike?.msgCount ?? Math.max(0, Math.round(yearMsgCount * 0.1)),
         participantIds: realSpike
           ? realSpike.participantIds
           : participants.slice(0, 3).map((p) => p.id),
@@ -678,9 +692,9 @@ export function buildDeck(
     if (slot === "finale") {
       const data: FinaleData = {
         summary: [
-          { label: texts.slides.messages, value: summary.msgCount },
-          { label: texts.slides.activeDays, value: summary.activeDays },
-          { label: texts.slides.participants, value: summary.participantCount },
+          { label: texts.slides.messages, value: yearMsgCount },
+          { label: texts.slides.activeDays, value: yearActiveDays },
+          { label: texts.slides.participants, value: yearParticipantCount },
         ],
         hasTracks: tracks.length > 0,
       };

@@ -33,6 +33,8 @@ export interface DeckAnalysis {
   pairWords?: WordsData["pairWords"];
   /** Only for DM: per-participant message and word shares. */
   prologueBalance?: PrologueBalanceEntry[] | null;
+  /** First message inside the wrapped year (summary.firstMessage is export-wide). */
+  yearFirstMessage?: { day: string; authorId: string | null } | null;
   /** Local-only 46-record library computed in worker; never in LinkPayload. */
   recordsLibrary?: RecordsLibrary;
 }

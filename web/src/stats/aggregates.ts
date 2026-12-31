@@ -7,6 +7,7 @@ import {
   type YearAggregates,
 } from "@tgwrapped/contracts";
 import { WordCache } from "../text/cache.ts";
+import { isLaughterWord } from "../text/noise.ts";
 import { forEachWord } from "../text/tokenize.ts";
 import { compareWeightedWords } from "../text/wordWeight.ts";
 import {
@@ -25,6 +26,8 @@ function forEachTopWord(text: string, visit: (token: string) => void): void {
     const info = wordCache.get(raw);
     if (info.length < thresholds.text.minTopWordLength) return;
     if (thresholds.text.excludeNumericFromTops && info.numeric) return;
+    if (info.stop) return;
+    if (isLaughterWord(info.norm)) return;
     visit(info.norm);
   });
 }

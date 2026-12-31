@@ -3,6 +3,7 @@ import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord } from "../shared/pipeline.ts";
 import { WordCache } from "../text/cache.ts";
 import { canonWord } from "../text/canon.ts";
+import { isLaughterWord } from "../text/noise.ts";
 import { forEachWord } from "../text/tokenize.ts";
 import { compareWeightedWords } from "../text/wordWeight.ts";
 
@@ -54,6 +55,7 @@ export function buildMonthlyTopWords(
       const info = cache.get(raw);
       if (info.numeric && excludeNumeric) return;
       if (info.length < minLength || info.stop) return;
+      if (isLaughterWord(info.norm)) return;
       normCountsAll.set(info.norm, (normCountsAll.get(info.norm) ?? 0) + 1);
       const group = canonWord(info.norm, normCountsAll);
       if (excludedNorms.has(info.norm) || excludedNorms.has(group)) return;

@@ -1,5 +1,6 @@
 import { thresholds } from "@tgwrapped/contracts";
 import { WordCache } from "./cache.ts";
+import { isLaughterWord } from "./noise.ts";
 import { tokenizeWords } from "./tokenize.ts";
 
 const defaultCache = new WordCache();
@@ -27,6 +28,7 @@ export function analyzeText(text: string, opts?: AnalyzeTextOptions): string[] {
     if (info.numeric && excludeNumeric) continue;
     if (info.length < minLength) continue;
     if (info.stop) continue;
+    if (isLaughterWord(info.norm)) continue;
     result.push(stem ? cache.stemOf(info) : info.norm);
   }
   return result;

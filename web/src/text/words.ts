@@ -2,6 +2,7 @@ import type { WordCount } from "@tgwrapped/contracts";
 import { thresholds } from "@tgwrapped/contracts";
 import { WordCache, type WordInfo } from "./cache.ts";
 import { fixLayoutOrTranslit } from "./layout.ts";
+import { isLaughterWord } from "./noise.ts";
 import { normalizeWord } from "./normalize.ts";
 import { tokenizeWords } from "./tokenize.ts";
 import { buildTypoGluer } from "./typo.ts";
@@ -142,6 +143,7 @@ function isEligible(
 ): boolean {
   if (options.excludeNumeric && info.numeric) return false;
   if (options.excludeStopWords && info.stop) return false;
+  if (options.excludeStopWords && isLaughterWord(info.norm)) return false;
   if (info.length < options.minLength) return false;
   if (options.excludedNorms.has(info.norm)) return false;
   return true;

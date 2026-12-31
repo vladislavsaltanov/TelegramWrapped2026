@@ -22,13 +22,18 @@ import {
   type PrefetchStatus,
   soundtrackTexts,
   type TrackPickerError,
+  trackVersionLabel,
 } from "./soundtrackTexts.ts";
 import "./soundtrack.css";
 
+export type TrackSearchResult = SelectedTrack & { version?: string };
+
 export interface TrackPickerViewProps {
   query: string;
-  results: readonly SelectedTrack[];
+  results: readonly TrackSearchResult[];
   selected: readonly SelectedTrack[];
+  /** Known track subtype (Deezer title_version) keyed by track id. */
+  versions?: Readonly<Record<string, string>> | undefined;
   searching: boolean;
   searchDone: boolean;
   error: TrackPickerError | null;
@@ -46,6 +51,7 @@ export function TrackPickerView({
   query,
   results,
   selected,
+  versions,
   searching,
   searchDone,
   error,
@@ -109,6 +115,7 @@ export function TrackPickerView({
             const isSelected = selected.some((track) => track.id === item.id);
             const disabled = !isSelected && limitReached;
             const label = texts.trackLine(item.artist, item.title);
+            const version = trackVersionLabel(item.version);
             return (
               <li key={item.id}>
                 <button
@@ -119,8 +126,15 @@ export function TrackPickerView({
                   disabled={disabled}
                   onClick={() => onToggle(item)}
                 >
-                  <span class="soundtrack-track-title">{item.title}</span>
-                  <span class="soundtrack-track-artist">{item.artist}</span>
+                  <span class="soundtrack-result-main">
+                    <span class="soundtrack-result-title-row">
+                      <span class="soundtrack-track-title">{item.title}</span>
+                      {version !== "" ? (
+                        <span class="soundtrack-track-version">{version}</span>
+                      ) : null}
+                    </span>
+                    <span class="soundtrack-track-artist">{item.artist}</span>
+                  </span>
                   <span class="soundtrack-track-action" aria-hidden="true">
                     {isSelected ? texts.added : texts.add}
                   </span>
@@ -144,9 +158,15 @@ export function TrackPickerView({
           <ul class="soundtrack-selected-list" aria-label={texts.selectedLabel}>
             {selected.map((item) => {
               const label = texts.trackLine(item.artist, item.title);
+              const version = trackVersionLabel(versions?.[item.id]);
               return (
                 <li key={item.id} class="soundtrack-selected-item">
-                  <span class="soundtrack-selected-name">{label}</span>
+                  <span class="soundtrack-selected-name">
+                    {label}
+                    {version !== "" ? (
+                      <span class="soundtrack-track-version">{version}</span>
+                    ) : null}
+                  </span>
                   <button
                     type="button"
                     class="soundtrack-remove"
@@ -224,7 +244,8 @@ function TrackPickerEnabled({
     Math.min(MAX_SELECTED_TRACKS, Math.trunc(maxSelected)),
   );
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<readonly SelectedTrack[]>([]);
+  const [results, setResults] = useState<readonly TrackSearchResult[]>([]);
+  const [versions, setVersions] = useState<Record<string, string>>({});
   const [searching, setSearching] = useState(false);
   const [searchDone, setSearchDone] = useState(false);
   const [error, setError] = useState<TrackPickerError | null>(null);
@@ -251,7 +272,23 @@ function TrackPickerEnabled({
         void runSearch(trimmed, { signal: controller.signal })
           .then((response) => {
             if (!active) return;
-            setResults(response.items.map((item) => toSelectedTrack(item)));
+            setResults(
+              response.items.map((item) => ({
+                ...toSelectedTrack(item),
+                ...(item.version ? { version: item.version } : {}),
+              })),
+            );
+            setVersions((prev) => {
+              let changed = false;
+              const next = { ...prev };
+              for (const item of response.items) {
+                if (item.version && next[item.id] !== item.version) {
+                  next[item.id] = item.version;
+                  changed = true;
+                }
+              }
+              return changed ? next : prev;
+            });
             setSearching(false);
             setSearchDone(true);
           })
@@ -282,6 +319,7 @@ function TrackPickerEnabled({
       query={query}
       results={results}
       selected={selected}
+      versions={versions}
       searching={searching}
       searchDone={searchDone}
       error={error}

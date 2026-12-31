@@ -72,12 +72,17 @@ button {
     transform var(--dur-fast) var(--ease-expo);
 }
 
-/* Hover must never repaint accent buttons: .specular-button / .spec-btn carry
-   their own background and the global button:hover rule used to win on
-   specificity, turning "Собрать свой Wrapped" translucent on hover. */
-button:not(.specular-button):not(.spec-btn):not(.verify-confirm):hover:not(
-    :disabled
-) {
+/* Hover must never repaint component buttons: .specular-button / .spec-btn /
+   .verify-confirm / .soundtrack-result carry their own hover and selected
+   styles. :where() keeps this fallback rule at low specificity. */
+button:where(
+    :not(
+        .specular-button,
+        .spec-btn,
+        .verify-confirm,
+        .soundtrack-result
+      )
+  ):hover:not(:disabled) {
   background: rgba(244, 241, 234, 0.14);
   border-color: rgba(244, 241, 234, 0.38);
 }

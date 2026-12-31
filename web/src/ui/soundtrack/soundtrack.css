@@ -19,20 +19,21 @@
 
 .soundtrack-search {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
   flex-wrap: wrap;
 }
 
 .soundtrack-search-label {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: 0;
   color: var(--ink-secondary);
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .soundtrack-search-input {
-  flex: 1 1 200px;
+  flex: 1 1 220px;
   min-width: 0;
 }
 
@@ -43,22 +44,90 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 6px;
+  gap: 8px;
 }
 
 .soundtrack-result {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: rgba(244, 241, 234, 0.04);
+  color: var(--ink-primary);
+  text-align: left;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.soundtrack-result:hover:not(:disabled) {
+  background: rgba(244, 241, 234, 0.09);
+  border-color: rgba(244, 241, 234, 0.32);
+}
+
+.soundtrack-result[aria-pressed="true"] {
+  border-color: var(--scene-accent, #79c98f);
+  background: var(--scene-accent-soft, rgba(121, 201, 143, 0.16));
+  box-shadow:
+    0 0 0 1px var(--scene-accent, #79c98f),
+    0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.soundtrack-result[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--scene-accent-soft, rgba(121, 201, 143, 0.22));
+  border-color: var(--scene-accent, #79c98f);
+}
+
+.soundtrack-result-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.soundtrack-result-title-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--hairline);
+  min-width: 0;
 }
 
 .soundtrack-track-title {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-primary);
+}
+
+.soundtrack-result[aria-pressed="true"] .soundtrack-track-title {
+  color: var(--scene-accent, #79c98f);
+}
+
+.soundtrack-track-version {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(243, 166, 100, 0.45);
+  background: rgba(243, 166, 100, 0.12);
+  color: var(--xmas-orange, #f3a664);
+  font-family: var(--font-condensed);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.soundtrack-result-title-row .soundtrack-track-version {
+  margin-left: 0;
 }
 
 .soundtrack-track-artist,
@@ -92,8 +161,28 @@
 
 .soundtrack-track-action,
 .soundtrack-remove {
-  padding: 5px 12px;
-  font-size: 0.86rem;
+  flex: 0 0 auto;
+  padding: 6px 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-strong);
+  background: rgba(244, 241, 234, 0.06);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.soundtrack-track-action {
+  color: var(--ink-secondary);
+}
+
+.soundtrack-result[aria-pressed="true"] .soundtrack-track-action {
+  background: var(--scene-accent, #79c98f);
+  border-color: transparent;
+  color: #141318;
+}
+
+.soundtrack-result:disabled .soundtrack-track-action {
+  opacity: 0.5;
 }
 
 .soundtrack-picker-status,

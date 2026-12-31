@@ -1,6 +1,33 @@
 export type TrackPickerError = "failed" | "rate_limited";
 export type PrefetchStatus = "idle" | "loading" | "ready";
 
+const VERSION_LABELS: ReadonlyArray<[RegExp, string]> = [
+  [/instrumental/, "инструментал"],
+  [/\blive\b|концерт/, "лайв"],
+  [/remix/, "ремикс"],
+  [/acoustic/, "акустика"],
+  [/karaoke/, "караоке"],
+  [/radio\s*edit|\bedit\b/, "радиоверсия"],
+  [/extended/, "расширенная версия"],
+  [/sped\s*up/, "ускоренная"],
+  [/slowed/, "замедленная"],
+  [/remaster/, "ремастер"],
+  [/demo/, "демо"],
+  [/cover/, "кавер"],
+  [/\bmix\b/, "микс"],
+];
+
+/** Human-readable Russian label for a Deezer title_version ("Live", ...). */
+export function trackVersionLabel(version: string | undefined | null): string {
+  const raw = (version ?? "").trim();
+  if (raw === "") return "";
+  const lower = raw.toLowerCase();
+  for (const [pattern, label] of VERSION_LABELS) {
+    if (pattern.test(lower)) return label;
+  }
+  return raw.slice(0, 40);
+}
+
 export const soundtrackTexts = {
   picker: {
     title: "Любимые треки",

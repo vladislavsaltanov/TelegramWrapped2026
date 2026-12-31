@@ -12,6 +12,8 @@ export interface SearchItem {
   title: string;
   artist: string;
   preview: string;
+  /** Track subtype from Deezer (title_version): "Live", "Instrumental", ... */
+  version?: string;
 }
 
 export interface SearchResponse {
@@ -23,6 +25,8 @@ export interface TrackResponse {
   title: string;
   artist: string;
   preview: string | null;
+  /** Track subtype from Deezer (title_version): "Live", "Instrumental", ... */
+  version?: string;
 }
 
 export interface ToneRequestItem {

@@ -85,6 +85,7 @@ def search_handler(request: httpx.Request) -> httpx.Response:
                     "id": 123,
                     "title": "Long title",
                     "title_short": "Short",
+                    "title_version": "Live",
                     "artist": {"name": "Artist", "id": 9},
                     "preview": "https://cdns-preview.example/1.mp3",
                     "album": {"title": "Must not leak"},
@@ -107,6 +108,7 @@ def track_handler(request: httpx.Request) -> httpx.Response:
         json={
             "id": int(track_id),
             "title_short": "Track",
+            "title_version": "Instrumental",
             "artist": {"name": "Artist"},
             "preview": "https://cdns-preview.example/t.mp3",
             "bpm": 128,
@@ -127,8 +129,15 @@ def test_search_returns_only_contract_fields_and_trims_query(monkeypatch, tmp_pa
                 "title": "Short",
                 "artist": "Artist",
                 "preview": "https://cdns-preview.example/1.mp3",
+                "version": "Live",
             },
-            {"id": "456", "title": "No preview", "artist": "Other", "preview": ""},
+            {
+                "id": "456",
+                "title": "No preview",
+                "artist": "Other",
+                "preview": "",
+                "version": "",
+            },
         ]
     }
     assert requests[0].url.path == "/search/track"
@@ -160,6 +169,7 @@ def test_track_returns_contract_with_preview_and_null(monkeypatch, tmp_path):
         "title": "Track",
         "artist": "Artist",
         "preview": "https://cdns-preview.example/t.mp3",
+        "version": "Instrumental",
     }
     second = client.get("/api/track/2")
     assert second.json() == {
@@ -167,6 +177,7 @@ def test_track_returns_contract_with_preview_and_null(monkeypatch, tmp_path):
         "title": "No preview",
         "artist": "A",
         "preview": None,
+        "version": None,
     }
     assert [request.url.path for request in requests] == ["/track/1", "/track/2"]
 

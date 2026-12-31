@@ -3,6 +3,7 @@ export {
   type PrefetchStatus,
   soundtrackTexts,
   type TrackPickerError,
+  trackVersionLabel,
 } from "./soundtrackTexts.ts";
 export {
   TrackPicker,

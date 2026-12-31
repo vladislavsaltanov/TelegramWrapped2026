@@ -23,7 +23,7 @@ import type {
   YoyData,
 } from "@tgwrapped/contracts";
 import { texts } from "../ui/texts.ts";
-import { FONT_FAMILY } from "./fonts.ts";
+import { FONT_CONDENSED, FONT_DISPLAY, FONT_FAMILY } from "./fonts.ts";
 
 export interface RenderAssets {
   width: number;
@@ -36,18 +36,19 @@ export const T_END = 1;
 
 const SEGMENT_SEC = 30;
 const MARGIN = 88;
-const BG = "#fafafa";
-const INK = "#111111";
-const MUTED = "rgba(17,17,17,0.72)";
-const FAINT = "rgba(17,17,17,0.55)";
-const PANEL = "#f2f2f2";
-const PANEL_SOFT = "#f7f7f7";
-const PANEL_STRONG = "#e9e9e9";
-const STROKE = "#cccccc";
-const TRACK = "#e4e4e4";
-const ACCENT = "#222222";
-const ACCENT_FILL = "#d8d8d8";
-const SECONDARY = "#666666";
+/* Warm graphite story palette — the exported card must read like the deck. */
+const BG = "#161519";
+const INK = "#f6f2eb";
+const MUTED = "rgba(246,242,235,0.74)";
+const FAINT = "rgba(246,242,235,0.5)";
+const PANEL = "rgba(246,242,235,0.06)";
+const PANEL_SOFT = "rgba(246,242,235,0.04)";
+const PANEL_STRONG = "rgba(246,242,235,0.1)";
+const STROKE = "rgba(246,242,235,0.16)";
+const TRACK = "rgba(246,242,235,0.12)";
+const ACCENT = "#79c98f";
+export const ACCENT_FILL = "#bfe6c9";
+const SECONDARY = "#f3a664";
 
 interface RenderPalette {
   accent: string;
@@ -126,9 +127,26 @@ function participantNames(participants: MirrorData["participants"]) {
 
 /* ---------- text drawing ---------- */
 
-function setFont(ctx: Canvas2D, size: number, weight = 700): void {
+type FontRole = "body" | "display" | "condensed";
+
+/**
+ * Every stack keeps Onest as a fallback so the exported card degrades to the
+ * body face when a display face is unavailable.
+ */
+function setFont(
+  ctx: Canvas2D,
+  size: number,
+  weight = 700,
+  role: FontRole = "body",
+): void {
   const px = Math.max(1, Math.round(size));
-  ctx.font = `${weight} ${px}px "${FONT_FAMILY}", system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const family =
+    role === "display"
+      ? `"${FONT_DISPLAY}", "${FONT_FAMILY}"`
+      : role === "condensed"
+        ? `"${FONT_CONDENSED}", "${FONT_FAMILY}"`
+        : `"${FONT_FAMILY}"`;
+  ctx.font = `${weight} ${px}px ${family}, system-ui, -apple-system, "Segoe UI", sans-serif`;
 }
 
 function ellipsize(ctx: Canvas2D, text: string, maxWidth: number): string {
@@ -221,6 +239,7 @@ interface FittedLayoutOptions {
   maxLines: number;
   maxHeight?: number;
   lineHeightRatio?: number;
+  role?: FontRole;
 }
 
 function paintLayout(
@@ -232,8 +251,9 @@ function paintLayout(
   weight: number,
   color: string,
   align: CanvasTextAlign,
+  role: FontRole = "body",
 ): number {
-  setFont(ctx, layout.size, weight);
+  setFont(ctx, layout.size, weight, role);
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
@@ -263,7 +283,7 @@ function layoutFitted(
   let size = Math.max(8, opts.maxSize);
   const minSize = Math.max(8, Math.min(opts.minSize, size));
   const compute = (fontSize: number): LayoutBlock => {
-    setFont(ctx, fontSize, opts.weight);
+    setFont(ctx, fontSize, opts.weight, opts.role ?? "body");
     return {
       lines: wrapLines(ctx, text, maxWidth),
       size: fontSize,
@@ -318,6 +338,7 @@ function drawFitted(
     color?: string;
     align?: CanvasTextAlign;
     lineHeightRatio?: number;
+    role?: FontRole;
   },
 ): number {
   const weight = opts.weight ?? 700;
@@ -334,6 +355,7 @@ function drawFitted(
     ...(opts.lineHeightRatio === undefined
       ? {}
       : { lineHeightRatio: opts.lineHeightRatio }),
+    ...(opts.role === undefined ? {} : { role: opts.role }),
   };
   const layout = layoutFitted(ctx, text, maxWidth, layoutOpts);
   return paintLayout(
@@ -345,6 +367,7 @@ function drawFitted(
     weight,
     opts.color ?? INK,
     opts.align ?? "left",
+    opts.role ?? "body",
   );
 }
 
@@ -438,17 +461,69 @@ function drawCheck(
   ctx.stroke();
 }
 
+/** Deterministic 0..1 stream so the grain is identical on every export. */
+function grainRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Story backdrop: warm graphite, thermal glow along the top and bottom edges,
+ * a calm centre for the type, and a film-grain pass. Only linear gradients are
+ * used so the renderer keeps working on minimal canvas implementations.
+ */
 function drawBackground(ctx: Canvas2D, width: number, height: number): void {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
+
+  const top = ctx.createLinearGradient(0, 0, 0, height * 0.46);
+  top.addColorStop(0, "rgba(121, 201, 143, 0.30)");
+  top.addColorStop(0.35, "rgba(37, 87, 60, 0.20)");
+  top.addColorStop(1, "rgba(22, 21, 25, 0)");
+  ctx.fillStyle = top;
+  ctx.fillRect(0, 0, width, height * 0.46);
+
+  const bottom = ctx.createLinearGradient(0, height * 0.54, 0, height);
+  bottom.addColorStop(0, "rgba(22, 21, 25, 0)");
+  bottom.addColorStop(0.6, "rgba(243, 166, 100, 0.16)");
+  bottom.addColorStop(1, "rgba(229, 123, 118, 0.26)");
+  ctx.fillStyle = bottom;
+  ctx.fillRect(0, height * 0.54, width, height * 0.46);
+
+  // Darken the reading band so the type keeps its contrast.
+  const centre = ctx.createLinearGradient(0, height * 0.18, 0, height * 0.82);
+  centre.addColorStop(0, "rgba(22, 21, 25, 0)");
+  centre.addColorStop(0.5, "rgba(22, 21, 25, 0.62)");
+  centre.addColorStop(1, "rgba(22, 21, 25, 0)");
+  ctx.fillStyle = centre;
+  ctx.fillRect(0, height * 0.18, width, height * 0.64);
+
+  const random = grainRandom(2026);
+  const specks = 1500;
+  const size = Math.max(2, Math.round(width / 540));
+  for (let index = 0; index < specks; index += 1) {
+    const x = Math.round(random() * width);
+    const y = Math.round(random() * height);
+    const light = random() > 0.5;
+    ctx.fillStyle = light
+      ? `rgba(246, 242, 235, ${(0.03 + random() * 0.06).toFixed(3)})`
+      : `rgba(0, 0, 0, ${(0.05 + random() * 0.09).toFixed(3)})`;
+    ctx.fillRect(x, y, size, size);
+  }
 }
 
 function drawFooter(ctx: Canvas2D, width: number, height: number): void {
-  ctx.fillStyle = "rgba(17,17,17,0.55)";
+  ctx.fillStyle = "rgba(246,242,235,0.5)";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  setFont(ctx, 30, 500);
-  ctx.fillText(texts.slides.footer, width / 2, height - 72);
+  setFont(ctx, 30, 700, "condensed");
+  ctx.fillText(texts.slides.footer.toUpperCase(), width / 2, height - 72);
 }
 
 function drawProgress(
@@ -460,9 +535,9 @@ function drawProgress(
   const fraction = isNum(t) ? Math.min(1, Math.max(0, t)) : 1;
   const trackWidth = width - MARGIN * 2;
   const y = height - 114;
-  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(17,17,17,0.16)");
+  drawBar(ctx, MARGIN, y, trackWidth, 6, 1, "rgba(246,242,235,0.16)");
   if (fraction > 0) {
-    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(17,17,17,0.75)");
+    drawBar(ctx, MARGIN, y, trackWidth, 6, fraction, "rgba(246,242,235,0.8)");
   }
 }
 
@@ -495,7 +570,7 @@ function drawChips(
   const gapY = opts.gapY ?? 12;
   const maxRows = opts.maxRows ?? 2;
   const color = opts.color ?? INK;
-  const subColor = opts.subColor ?? "rgba(17,17,17,0.65)";
+  const subColor = opts.subColor ?? "rgba(246,242,235,0.62)";
   const subSize = Math.max(12, size - 6);
   let cursorX = x;
   let row = 0;
@@ -655,9 +730,9 @@ function drawHeader(
 ): number {
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(17,17,17,0.65)";
+  ctx.fillStyle = ACCENT;
   ctx.globalAlpha = 1;
-  setFont(ctx, 30, 600);
+  setFont(ctx, 32, 800, "condensed");
   ctx.fillText(opts.kicker.toUpperCase(), MARGIN, 150);
 
   const titleText =
@@ -671,12 +746,13 @@ function drawHeader(
     245,
     width - MARGIN * 2,
     {
-      size: 78,
+      size: 82,
       minSize: 44,
       weight: 800,
       maxLines: 2,
-      lineHeightRatio: 1.1,
+      lineHeightRatio: 1.06,
       color: INK,
+      role: "display",
     },
   );
   let cursor = lastTitleBaseline + 40;
@@ -1131,7 +1207,7 @@ function renderRiddle(
         minSize: 22,
         weight: 600,
         maxLines: 1,
-        color: highlighted ? INK : revealed ? "rgba(17,17,17,0.45)" : INK,
+        color: highlighted ? INK : revealed ? "rgba(246,242,235,0.42)" : INK,
       },
     );
     if (highlighted) {
@@ -1158,7 +1234,7 @@ function renderRiddle(
         width - MARGIN * 2,
         panelHeight,
         28,
-        "rgba(17,17,17,0.1)",
+        "rgba(246,242,235,0.12)",
         STROKE,
       );
       const correct = options.find(
@@ -2420,7 +2496,7 @@ function renderFinale(
     width - MARGIN * 2,
     tracksHeight,
     28,
-    "rgba(17,17,17,0.1)",
+    "rgba(246,242,235,0.12)",
     STROKE,
   );
   ctx.textAlign = "left";
@@ -2521,7 +2597,7 @@ function renderRecord(
         color: INK,
       },
     );
-    ctx.fillStyle = "rgba(17,17,17,0.3)";
+    ctx.fillStyle = "rgba(246,242,235,0.3)";
     setFont(ctx, 28, 600);
     ctx.textAlign = "right";
     ctx.fillText(

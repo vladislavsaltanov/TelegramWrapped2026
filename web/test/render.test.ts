@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import * as exportPng from "../src/render/exportPng.ts";
 import { ensureFontsLoaded } from "../src/render/fonts.ts";
 import {
+  ACCENT_FILL,
   CANONICAL_HEIGHT,
   CANONICAL_WIDTH,
   type RenderAssets,
@@ -738,7 +739,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("потом слово повторили");
       expect(
         ctx.calls.some(
-          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
+          (call) => call.method === "fill" && call.fillStyle === ACCENT_FILL,
         ),
       ).toBe(false);
     }
@@ -751,7 +752,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("Ответ откроется через");
       expect(
         ctx.calls.some(
-          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
+          (call) => call.method === "fill" && call.fillStyle === ACCENT_FILL,
         ),
       ).toBe(true);
     }

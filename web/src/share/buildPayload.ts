@@ -56,6 +56,489 @@ function truncate(value: string, max: number): string {
   return value.length <= max ? value : value.slice(0, max);
 }
 
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
+function nonEmpty(value: string, fallback: string, max: number): string {
+  const trimmed = value.trim();
+  return truncate(trimmed.length > 0 ? value : fallback, max);
+}
+
+function cleanWordList(
+  words: readonly WordCount[],
+  maxItems: number,
+): WordCount[] {
+  const out: WordCount[] = [];
+  for (const word of words) {
+    if (out.length >= maxItems) break;
+    const w = truncate(word.w, 64);
+    const c = Math.round(word.c);
+    if (w.length === 0 || !Number.isFinite(c) || c < 1) continue;
+    out.push({ w, c });
+  }
+  return out;
+}
+
+function cleanEmojiList(
+  emojis: ReadonlyArray<{ e: string; c: number }>,
+  maxItems: number,
+): Array<{ e: string; c: number }> {
+  const out: Array<{ e: string; c: number }> = [];
+  for (const emoji of emojis) {
+    if (out.length >= maxItems) break;
+    const e = truncate(emoji.e, 32);
+    const c = Math.round(emoji.c);
+    if (e.length === 0 || !Number.isFinite(c) || c < 1) continue;
+    out.push({ e, c });
+  }
+  return out;
+}
+
+function cleanEmotions(emotions: EmotionsData): EmotionsData {
+  return {
+    sampleSize: Math.max(0, Math.round(emotions.sampleSize || 0)),
+    note: nonEmpty(emotions.note, "по выборке", 200),
+    labels: emotions.labels.slice(0, 28).map((entry) => ({
+      label: nonEmpty(entry.label, "Тон", 64),
+      value: clamp01(entry.value),
+    })),
+  };
+}
+
+function cleanTilt(tilt: TiltSummary): TiltSummary {
+  const shares = tilt.shares
+    ? {
+        shares: Object.fromEntries(
+          Object.entries(tilt.shares)
+            .filter(
+              (entry): entry is [string, number] =>
+                typeof entry[1] === "number" && Number.isFinite(entry[1]),
+            )
+            .slice(0, 5)
+            .map(([key, value]) => [key, clamp01(value)]),
+        ),
+      }
+    : {};
+  return {
+    code: tilt.code,
+    label: nonEmpty(tilt.label, "Общение", 100),
+    share: clamp01(tilt.share),
+    signs: tilt.signs.slice(0, 20).map((sign) => truncate(sign, 100)),
+    confidenceNote: nonEmpty(
+      tilt.confidenceNote,
+      "примерно, по поведению в чате",
+      100,
+    ),
+    ...shares,
+  };
+}
+
+function cleanRecordFact(
+  record: RecordFact,
+  validIds: Set<string>,
+): RecordFact {
+  return {
+    code: nonEmpty(record.code, "record", 64),
+    label: nonEmpty(record.label, "Рекорд", 200),
+    value:
+      typeof record.value === "number"
+        ? Number.isFinite(record.value)
+          ? record.value
+          : 0
+        : record.value,
+    participantId:
+      record.participantId !== null && validIds.has(record.participantId)
+        ? record.participantId
+        : null,
+  };
+}
+
+function cleanWindowSnapshot(window: WindowSnapshot): WindowSnapshot {
+  return {
+    peakHour:
+      window.peakHour === null
+        ? null
+        : Math.max(0, Math.min(23, Math.round(window.peakHour))),
+    medianLength:
+      window.medianLength === null || !Number.isFinite(window.medianLength)
+        ? null
+        : Math.max(0, window.medianLength),
+    topEmoji: cleanEmojiList(window.topEmoji, 20),
+    topWords: cleanWordList(window.topWords, 50),
+    activePeople: Math.max(0, Math.round(window.activePeople || 0)),
+  };
+}
+
+function cleanYoyData(yoy: YoyData): YoyData {
+  const next: YoyData = {
+    windowLabel: truncate(yoy.windowLabel, 200),
+    footnote: truncate(yoy.footnote, 300),
+    cards: yoy.cards.slice(0, 3).map((card) => ({
+      code: card.code,
+      title: nonEmpty(card.title, "Сравнение", 200),
+      rows: card.rows.slice(0, 10).map((row) => ({
+        label: nonEmpty(row.label, "Показатель", 200),
+        current: truncate(row.current, 100),
+        previous: truncate(row.previous, 100),
+        delta: truncate(row.delta, 100),
+      })),
+    })),
+  };
+  if (yoy.anomalyNote !== undefined) {
+    next.anomalyNote = truncate(yoy.anomalyNote, 300);
+  }
+  return next;
+}
+
+function cleanMirrorCard(card: MirrorCard, validIds: Set<string>): MirrorCard {
+  const favoriteWords = card.favoriteWords
+    ? cleanWordList(card.favoriteWords, 5)
+    : null;
+  const highlights = scrubHighlights(card.highlights, null);
+  const fp = card.fingerprint;
+  const next: MirrorCard = {
+    participantId: card.participantId,
+    superpower: card.superpower
+      ? {
+          code: card.superpower.code,
+          label: nonEmpty(card.superpower.label, "Суперсила", 100),
+          evidence: Number.isFinite(card.superpower.evidence)
+            ? card.superpower.evidence
+            : 0,
+        }
+      : null,
+    fastestReplyToId:
+      card.fastestReplyToId !== null && validIds.has(card.fastestReplyToId)
+        ? card.fastestReplyToId
+        : null,
+    became: card.became
+      ? {
+          before: {
+            medianLength:
+              card.became.before.medianLength === null ||
+              !Number.isFinite(card.became.before.medianLength)
+                ? null
+                : Math.max(0, card.became.before.medianLength),
+            peakHour:
+              card.became.before.peakHour === null
+                ? null
+                : Math.max(
+                    0,
+                    Math.min(23, Math.round(card.became.before.peakHour)),
+                  ),
+            topEmoji: cleanEmojiList(card.became.before.topEmoji, 10),
+            newWord:
+              card.became.before.newWord === null
+                ? null
+                : truncate(card.became.before.newWord, 64),
+          },
+          after: {
+            medianLength:
+              card.became.after.medianLength === null ||
+              !Number.isFinite(card.became.after.medianLength)
+                ? null
+                : Math.max(0, card.became.after.medianLength),
+            peakHour:
+              card.became.after.peakHour === null
+                ? null
+                : Math.max(
+                    0,
+                    Math.min(23, Math.round(card.became.after.peakHour)),
+                  ),
+            topEmoji: cleanEmojiList(card.became.after.topEmoji, 10),
+            newWord:
+              card.became.after.newWord === null
+                ? null
+                : truncate(card.became.after.newWord, 64),
+          },
+        }
+      : null,
+    favoriteWords:
+      favoriteWords && favoriteWords.length > 0 ? favoriteWords : null,
+    fingerprint: {
+      emojiPer100: Number.isFinite(fp.emojiPer100)
+        ? Math.max(0, fp.emojiPer100)
+        : 0,
+      topEmoji: cleanEmojiList(fp.topEmoji, 20),
+      medianLength: Number.isFinite(fp.medianLength)
+        ? Math.max(0, fp.medianLength)
+        : 0,
+      parenthesesShare: clamp01(fp.parenthesesShare),
+      capsShare: clamp01(fp.capsShare),
+      questionShare: clamp01(fp.questionShare),
+      voiceShare: clamp01(fp.voiceShare),
+      stickerShare: clamp01(fp.stickerShare),
+      nightShare: clamp01(fp.nightShare),
+      medianReplySec:
+        fp.medianReplySec === null || !Number.isFinite(fp.medianReplySec)
+          ? null
+          : Math.max(0, fp.medianReplySec),
+      initiatedShare: clamp01(fp.initiatedShare),
+    },
+    axes: card.axes.slice(0, 10).map((axis) => ({
+      code: nonEmpty(axis.code, "axis", 64),
+      value: Number.isFinite(axis.value) ? axis.value : 0,
+    })),
+    type: {
+      code: card.type.code,
+      label: nonEmpty(card.type.label, "Тип в чате", 100),
+      evidence: card.type.evidence.slice(0, 10).map((axis) => ({
+        code: nonEmpty(axis.code, "axis", 64),
+        value: Number.isFinite(axis.value) ? axis.value : 0,
+      })),
+    },
+    twinId:
+      card.twinId !== null && validIds.has(card.twinId) ? card.twinId : null,
+  };
+  if (card.emotions) next.emotions = cleanEmotions(card.emotions);
+  if (highlights !== undefined) next.highlights = highlights;
+  return next;
+}
+
+/**
+ * Enforces every array bound, string max length, and numeric range required by
+ * link-payload.schema.json and validateLinkPayload for BOTH privacy modes.
+ */
+function normalizeSlideForContract(
+  slide: DeckSlide,
+  validIds: Set<string>,
+): DeckSlide {
+  const title = nonEmpty(slide.title, "Слайд", 500);
+  const base =
+    slide.subtitle !== undefined
+      ? { id: slide.id, title, subtitle: truncate(slide.subtitle, 500) }
+      : { id: slide.id, title };
+
+  switch (slide.kind) {
+    case "prologue": {
+      const data = slide.data;
+      return {
+        ...base,
+        kind: "prologue",
+        data: {
+          msgCount: Math.max(0, Math.round(data.msgCount || 0)),
+          activeDays: Math.max(0, Math.round(data.activeDays || 0)),
+          participantCount: Math.max(0, Math.round(data.participantCount || 0)),
+          firstMessage: data.firstMessage
+            ? {
+                day: data.firstMessage.day,
+                authorId:
+                  data.firstMessage.authorId !== null &&
+                  validIds.has(data.firstMessage.authorId)
+                    ? data.firstMessage.authorId
+                    : null,
+              }
+            : null,
+          balance: data.balance
+            ? data.balance
+                .filter((entry) => validIds.has(entry.participantId))
+                .slice(0, 2)
+                .map((entry) => ({
+                  participantId: entry.participantId,
+                  msgShare: clamp01(entry.msgShare),
+                  wordShare: clamp01(entry.wordShare),
+                }))
+            : null,
+        },
+      };
+    }
+    case "chapter": {
+      const data = slide.data;
+      return {
+        ...base,
+        kind: "chapter",
+        data: {
+          chapterIndex: Math.max(0, Math.min(2, Math.round(data.chapterIndex))),
+          name: nonEmpty(data.name, `Глава ${data.chapterIndex + 1}`, 200),
+          period: { from: data.period.from, to: data.period.to },
+          msgCount: Math.max(0, Math.round(data.msgCount || 0)),
+          topParticipantId:
+            data.topParticipantId !== null &&
+            validIds.has(data.topParticipantId)
+              ? data.topParticipantId
+              : null,
+          topWords: cleanWordList(data.topWords, 50),
+          record: data.record ? cleanRecordFact(data.record, validIds) : null,
+          spikeMemory: data.spikeMemory
+            ? {
+                day: data.spikeMemory.day,
+                msgCount: Math.max(
+                  0,
+                  Math.round(data.spikeMemory.msgCount || 0),
+                ),
+              }
+            : null,
+        },
+      };
+    }
+    case "riddle": {
+      const data = slide.data;
+      const detail: Record<string, string | number | boolean | null> = {};
+      for (const [key, value] of Object.entries(data.detail)) {
+        if (
+          value === null ||
+          typeof value === "string" ||
+          typeof value === "boolean" ||
+          (typeof value === "number" && Number.isFinite(value))
+        ) {
+          detail[key] = value;
+        }
+      }
+      return {
+        ...base,
+        kind: "riddle",
+        data: {
+          riddle: data.riddle,
+          question: nonEmpty(data.question, "Загадка", 500),
+          options: data.options.slice(0, 4).map((option) => ({
+            id: nonEmpty(option.id, "opt", 32),
+            label: nonEmpty(option.label, "Вариант", 200),
+          })),
+          correctOptionId: nonEmpty(data.correctOptionId, "opt", 32),
+          reveal: nonEmpty(data.reveal, "Ответ", 500),
+          detail,
+          revealAfterSec: Math.max(
+            1,
+            Math.min(300, Math.round(data.revealAfterSec || 15)),
+          ),
+        },
+      };
+    }
+    case "spikeDay": {
+      const data = slide.data;
+      return {
+        ...base,
+        kind: "spikeDay",
+        data: {
+          day: data.day,
+          msgCount: Math.max(0, Math.round(data.msgCount || 0)),
+          participantIds: data.participantIds
+            .filter((id) => validIds.has(id))
+            .slice(0, 50),
+          unusualWords: cleanWordList(data.unusualWords, 10),
+          isFallback: Boolean(data.isFallback),
+        },
+      };
+    }
+    case "words": {
+      const data = slide.data;
+      const next: WordsData = {
+        topWords: cleanWordList(data.topWords, 100),
+        born: cleanWordList(data.born, 50),
+        died: cleanWordList(data.died, 50),
+        thenNow: data.thenNow
+          ? {
+              before: cleanWindowSnapshot(data.thenNow.before),
+              after: cleanWindowSnapshot(data.thenNow.after),
+            }
+          : null,
+        tilt: data.tilt ? cleanTilt(data.tilt) : null,
+        pairWords: data.pairWords
+          ? {
+              shared: cleanWordList(data.pairWords.shared, 50),
+              personal: data.pairWords.personal
+                .filter((entry) => validIds.has(entry.participantId))
+                .slice(0, 2)
+                .map((entry) => ({
+                  participantId: entry.participantId,
+                  words: cleanWordList(entry.words, 50),
+                })),
+            }
+          : null,
+      };
+      if (data.yoy !== undefined) next.yoy = cleanYoyData(data.yoy);
+      if (data.monthlyTop !== undefined) {
+        const cleanedMonthly = data.monthlyTop
+          .slice(0, 12)
+          .map((entry) => ({
+            month: entry.month.slice(0, 7),
+            words: cleanWordList(entry.words, 20),
+          }))
+          .filter(
+            (entry) =>
+              /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(entry.month) &&
+              entry.words.length >= 3,
+          );
+        if (cleanedMonthly.length > 0) next.monthlyTop = cleanedMonthly;
+      }
+      if (data.mood !== undefined) next.mood = cleanEmotions(data.mood);
+      return { ...base, kind: "words", data: next };
+    }
+    case "mirror": {
+      const data = slide.data;
+      const next: MirrorData = {
+        selectable: Boolean(data.selectable),
+        participants: data.participants.slice(0, 50).map((participant) => ({
+          id: participant.id,
+          name:
+            participant.name === null ? null : truncate(participant.name, 128),
+          msgCount: Math.max(0, Math.round(participant.msgCount || 0)),
+        })),
+        cards: data.cards
+          .filter((card) => validIds.has(card.participantId))
+          .slice(0, 50)
+          .map((card) => cleanMirrorCard(card, validIds)),
+        pairRoles: data.pairRoles
+          ? data.pairRoles
+              .filter((role) => validIds.has(role.participantId))
+              .slice(0, 2)
+              .map((role) => ({
+                participantId: role.participantId,
+                role: nonEmpty(role.role, "Роль", 100),
+                evidence: nonEmpty(role.evidence, "—", 200),
+              }))
+          : null,
+      };
+      if (data.emotions !== undefined)
+        next.emotions = cleanEmotions(data.emotions);
+      return { ...base, kind: "mirror", data: next };
+    }
+    case "finale": {
+      const data = slide.data;
+      return {
+        ...base,
+        kind: "finale",
+        data: {
+          summary: data.summary.slice(0, 10).map((item) => ({
+            label: nonEmpty(item.label, "Итог", 200),
+            value:
+              typeof item.value === "number"
+                ? Number.isFinite(item.value)
+                  ? item.value
+                  : 0
+                : item.value,
+          })),
+          hasTracks: Boolean(data.hasTracks),
+        },
+      };
+    }
+    case "record": {
+      const records = slide.data.records
+        .slice(0, 3)
+        .map((record) => cleanRecordFact(record, validIds));
+      return {
+        ...base,
+        kind: "record",
+        data: {
+          records:
+            records.length > 0
+              ? records
+              : [
+                  {
+                    code: "record",
+                    label: "Рекорд",
+                    value: 0,
+                    participantId: null,
+                  },
+                ],
+        },
+      };
+    }
+  }
+}
+
 function scrubWordList(
   scrubber: NameScrubber,
   words: readonly WordCount[],
@@ -848,21 +1331,25 @@ export function buildLinkPayload(
       current = scrubSlide(current, scrubber, validIds, payloadParticipants);
     }
     current = sanitizeSlideRefs(current, validIds);
+    current = normalizeSlideForContract(current, validIds);
     transformed.push(current);
   }
 
   const tracks = deck.tracks
+    .filter((track) => /^[0-9]{1,64}$/.test(track.id))
     .slice(0, thresholds.deck.maxUserTracks)
     .map((track) => ({
       id: track.id,
-      title: truncate(
+      title: nonEmpty(
         privacy.hideNames ? scrubber.scrub(track.title, "Трек") : track.title,
+        "Трек",
         256,
       ),
-      artist: truncate(
+      artist: nonEmpty(
         privacy.hideNames
           ? scrubber.scrub(track.artist, "Артист")
           : track.artist,
+        "Артист",
         256,
       ),
     }));

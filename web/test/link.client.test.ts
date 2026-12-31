@@ -698,4 +698,42 @@ describe("validateLinkPayload", () => {
       ),
     ).not.toBeNull();
   });
+
+  it("normalizes large real-chat born/died lists, long tokens, and float tilt drift in buildLinkPayload", () => {
+    const deck = buildDemoDeck();
+    const wordsSlide = deck.segments
+      .flatMap((s) => s.slides)
+      .find((s) => s.kind === "words");
+    if (wordsSlide?.kind !== "words") {
+      throw new Error("expected words slide");
+    }
+    wordsSlide.data.born = Array.from({ length: 120 }, (_, i) => ({
+      w: `${"слово".repeat(16)}_${i}`,
+      c: 200 - i,
+    }));
+    wordsSlide.data.died = Array.from({ length: 95 }, (_, i) => ({
+      w: `старое_${i}`,
+      c: 150 - i,
+    }));
+    wordsSlide.data.tilt = {
+      code: "friendly",
+      label: "Дружеское",
+      share: 1.0000000000000002,
+      signs: ["смех"],
+      confidenceNote: "примерно, по поведению в чате",
+      shares: { friendly: 1.0000000000000002, work: 0 },
+    };
+
+    const payload = buildLinkPayload(deck);
+    const validated = validateLinkPayload(JSON.parse(JSON.stringify(payload)));
+    expect(validated).not.toBeNull();
+    const outWords = validated?.slides.find((s) => s.kind === "words");
+    expect(outWords?.kind).toBe("words");
+    if (outWords?.kind === "words") {
+      expect(outWords.data.born).toHaveLength(50);
+      expect(outWords.data.died).toHaveLength(50);
+      expect(outWords.data.born[0]?.w.length).toBeLessThanOrEqual(64);
+      expect(outWords.data.tilt?.share).toBe(1);
+    }
+  });
 });

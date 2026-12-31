@@ -464,6 +464,7 @@ export const texts = {
     deleted: "Ссылка удалена",
     error: "Не удалось выполнить действие со ссылкой. Попробуйте ещё раз.",
     unavailable: "Ссылки сейчас недоступны.",
+    close: "Закрыть",
   },
   recordsLibrary: {
     groups: {

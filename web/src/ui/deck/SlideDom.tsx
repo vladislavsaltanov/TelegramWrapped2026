@@ -1305,7 +1305,9 @@ function ChapterBody({
     return (
       <div class="chapter-body">
         <Beat order={1}>
-          <ul class="thermal-vbars month-or-hour-list">
+          <ul
+            class={`thermal-vbars month-or-hour-list${bars.length > 14 ? " thermal-vbars--dense" : ""}`}
+          >
             {bars.map((item, idx) => {
               const pct =
                 item.c > 0

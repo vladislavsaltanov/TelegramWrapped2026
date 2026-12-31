@@ -19,6 +19,7 @@ import {
 import {
   ClickSparkLayer,
   GrainGradient,
+  IconClose,
   IconDownload,
   IconPause,
   IconPlay,
@@ -91,6 +92,7 @@ export function DeckPlayer({
   >("idle");
   const [shareError, setShareError] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [shareToastOpen, setShareToastOpen] = useState(false);
 
   const [revealedScratches, setRevealedScratches] = useState<
     ReadonlySet<string>
@@ -420,6 +422,11 @@ export function DeckPlayer({
 
   async function handleShare() {
     if (shareStatus === "creating" || shareStatus === "deleting") return;
+    if (shareStatus === "created" && createdLink !== null) {
+      setShareToastOpen(true);
+      return;
+    }
+    setShareToastOpen(true);
     setShareStatus("creating");
     setShareError(null);
     setLinkCopied(false);
@@ -650,6 +657,7 @@ export function DeckPlayer({
 
       {/* Share result overlay when a 7-day link was created from Finale */}
       {linksEnabled &&
+      shareToastOpen &&
       (shareStatus === "created" ||
         shareStatus === "deleting" ||
         shareStatus === "deleted" ||
@@ -659,6 +667,16 @@ export function DeckPlayer({
           data-nav-ignore="true"
           aria-label={texts.share.button}
         >
+          <button
+            type="button"
+            class="deck-share-toast__close"
+            data-nav-ignore="true"
+            aria-label={texts.share.close}
+            title={texts.share.close}
+            onClick={() => setShareToastOpen(false)}
+          >
+            <IconClose size={14} />
+          </button>
           {shareStatus === "created" && createdLink ? (
             <>
               <p class="hint">{texts.share.created}</p>

@@ -388,7 +388,7 @@ export function analyzeChatTilt(input: TiltInput): ChatTiltResult {
   const summary: TiltSummary = {
     code: summaryCode,
     label: tiltLabels[summaryCode],
-    share: shares[summaryCode],
+    share: Math.max(0, Math.min(1, shares[summaryCode])),
     signs: summarySigns.map((sign) => truncate(sign, 100)),
     confidenceNote: TILT_CONFIDENCE_NOTE,
   };
@@ -400,7 +400,10 @@ export function analyzeChatTilt(input: TiltInput): ChatTiltResult {
       const avg = chapter.total / chapter.sessions.length;
       for (const acc of chapter.sessions) {
         const result = scoreAccumulator(acc, avg);
-        chapterShares[result.code] += acc.total / chapter.total;
+        chapterShares[result.code] = Math.min(
+          1,
+          chapterShares[result.code] + acc.total / chapter.total,
+        );
       }
     }
     byChapter.push({ index: chapter.index, shares: chapterShares });

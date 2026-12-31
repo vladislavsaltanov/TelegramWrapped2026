@@ -502,7 +502,8 @@ describe("keyboard", () => {
     expect(action("Home")).toEqual({ type: "first" });
     expect(action("End")).toEqual({ type: "last" });
     expect(action("Enter")).toBeNull();
-    expect(resolveKey("Escape", "autoplay")).toEqual({ kind: "explore" });
+    // A stray Esc in autoplay must not open any menu; it only exits explore.
+    expect(resolveKey("Escape", "autoplay")).toBeNull();
     expect(resolveKey("Escape", "explore")).toEqual({ kind: "exit" });
     expect(resolveKey("Esc", "explore")).toEqual({ kind: "exit" });
   });

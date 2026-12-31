@@ -321,7 +321,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: clamp(18px, 3vh, 28px);
   height: 100%;
   width: 100%;
@@ -338,6 +337,18 @@
   animation: deck-slide-enter 480ms var(--ease-expo) both;
 }
 
+/* Auto-margin centering: with spare space the slide is vertically centered;
+   when the content is taller than the slide the margins collapse to zero and
+   the content scrolls from its top instead of being cropped above the fold
+   (the "card cut off at the top" bug). */
+.deck-shell .deck-slide > .slide-header {
+  margin-top: auto;
+}
+
+.deck-shell .deck-slide > .slide-content {
+  margin-bottom: auto;
+}
+
 @keyframes deck-slide-enter {
   0% {
     opacity: 0;
@@ -345,6 +356,42 @@
 
   100% {
     opacity: 1;
+  }
+}
+
+/* Real story transition: the incoming slide rises out of a soft blur while
+   the chrome stays still. Inner beats stagger on top of this base. */
+.deck-shell .deck-slide > .slide-header {
+  animation: deck-header-enter 560ms var(--ease-expo) both;
+}
+
+.deck-shell .deck-slide > .slide-content {
+  animation: deck-content-enter 620ms var(--ease-expo) 120ms both;
+}
+
+@keyframes deck-header-enter {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(18px);
+  }
+
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes deck-content-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.985);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -723,28 +770,6 @@
   color: var(--ink-primary);
 }
 
-/* Balance Split Bar (DM) */
-.balance-split-bar {
-  display: flex;
-  width: 100%;
-  max-width: 420px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  gap: 4px;
-  margin: 6px 0 10px;
-}
-
-.balance-split-bar__a {
-  background: linear-gradient(90deg, var(--xmas-green-deep), var(--xmas-green));
-  border-radius: var(--radius-pill);
-}
-
-.balance-split-bar__b {
-  background: linear-gradient(90deg, var(--xmas-orange), var(--xmas-red));
-  border-radius: var(--radius-pill);
-}
-
 /* Borderless Glowing Thermal Bars (directly on canvas, zero dark box!) */
 .thermal-bars-list {
   list-style: none;
@@ -799,24 +824,27 @@
 .thermal-vbars {
   list-style: none;
   width: 100%;
+  max-width: 640px;
   margin: 8px 0;
   padding: 8px 4px;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(20px, 1fr);
-  gap: 8px;
+  /* 24 hour columns must always fit: minmax(0, 1fr) squeezes columns instead
+     of spilling a horizontal scrollbar across the slide. */
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(3px, 0.9vw, 8px);
   align-items: end;
-  overflow-x: auto;
 }
 
 .thermal-vbar {
   display: grid;
   justify-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .thermal-vbar__col {
-  height: 168px;
+  height: clamp(120px, 21vh, 168px);
   width: 100%;
   max-width: 24px;
   display: flex;
@@ -859,6 +887,23 @@
 .thermal-vbar__val {
   font-size: 0.72rem;
   color: var(--ink-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On narrow screens the per-column values collide; keep only the peak. */
+@media (max-width: 760px), (max-height: 620px) {
+  .thermal-vbar__val {
+    visibility: hidden;
+  }
+
+  .thermal-vbar.is-peak .thermal-vbar__val {
+    visibility: visible;
+    color: var(--scene-accent);
+    font-weight: 700;
+  }
 }
 
 .thermal-vbar__lbl {
@@ -946,7 +991,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 16px;
+  padding: 13px 18px;
   border-radius: var(--radius-pill);
   background: rgba(19, 19, 24, 0.62);
   border: 1px solid rgba(246, 242, 235, 0.16);
@@ -954,9 +999,12 @@
   -webkit-backdrop-filter: blur(12px);
   text-align: left;
   font-weight: 600;
+  cursor: pointer;
+  outline: none;
   transition:
     background-color 180ms ease,
-    border-color 180ms ease;
+    border-color 180ms ease,
+    transform 180ms var(--ease-expo);
 }
 
 .riddle-option:hover {
@@ -964,30 +1012,24 @@
   border-color: rgba(246, 242, 235, 0.34);
 }
 
-.riddle-option__letter {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  background: rgba(246, 242, 235, 0.1);
-  font-family: var(--font-condensed);
-  font-weight: 800;
-  font-size: 1rem;
-  color: var(--scene-accent);
+.riddle-option:active {
+  transform: scale(0.985);
+}
+
+.riddle-option:focus-visible {
+  border-color: var(--scene-accent);
+  box-shadow: 0 0 0 2px var(--scene-accent-soft);
+}
+
+.riddle-option__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .riddle-option.is-correct {
   background: rgba(121, 201, 143, 0.18);
   border-color: var(--xmas-green);
   color: var(--xmas-green);
-}
-
-.riddle-option.is-correct .riddle-option__letter {
-  background: var(--xmas-green);
-  color: #131316;
 }
 
 .riddle-option.is-wrong {
@@ -1226,9 +1268,20 @@
   text-align: center;
 }
 
+/* Number and its owner sit on one line: "50% · Аня" reads as one statement. */
+.record-fact__line {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
 .record-fact__label {
   font-size: 0.96rem;
   color: var(--ink-secondary);
+  max-width: 46ch;
 }
 
 .record-fact__value {
@@ -1241,6 +1294,57 @@
 .record-fact__who {
   font-size: 0.92rem;
   color: var(--ink-primary);
+}
+
+/* === Award Ceremony (s17 — суперсила пары, одна персона за раз) === */
+.award-body {
+  justify-content: center;
+}
+
+.award-stage {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.award-name {
+  margin: 0;
+  font-family: var(--font-condensed);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.award-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 8vw, 5rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+  text-wrap: balance;
+}
+
+.award-metric {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 6.4vw, 4rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.award-note {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink-secondary);
 }
 
 /* === Finale (ONE WebGL2 HoloCollectible + Raw Borderless Numbers — ZERO Boxes!) === */
@@ -1324,5 +1428,16 @@
   .editorial-two-col {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-shell .deck-slide,
+  .deck-shell .deck-slide > .slide-header,
+  .deck-shell .deck-slide > .slide-content,
+  .deck-shell .story-act.is-active {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
   }
 }

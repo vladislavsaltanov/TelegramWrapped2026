@@ -164,7 +164,7 @@ interface ActiveFade {
 const DEFAULT_INITIAL_TIMEOUT_MS = 3500;
 const DEFAULT_TICK_MS = 200;
 const DEFAULT_CONCURRENCY = 3;
-const DEFAULT_CROSSFADE_MS = 700;
+export const CROSSFADE_MS = 700;
 const FADE_STEP_MS = 35;
 export const VOLUME_STORAGE_KEY = "tgwrapped.volume";
 export const DEFAULT_VOLUME = 0.8;
@@ -264,10 +264,7 @@ export function createSoundtrackController(
     1,
   );
   const tickMs = normalizeNonNegative(options.tickMs, DEFAULT_TICK_MS);
-  const crossfadeMs = normalizeNonNegative(
-    options.crossfadeMs,
-    DEFAULT_CROSSFADE_MS,
-  );
+  const crossfadeMs = normalizeNonNegative(options.crossfadeMs, CROSSFADE_MS);
 
   const listeners = new Set<(snapshot: SoundtrackSnapshot) => void>();
   let disposed = false;

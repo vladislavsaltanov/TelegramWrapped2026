@@ -11,9 +11,10 @@ import {
   LinkClientError,
 } from "../../share/linkClient.ts";
 import { deckMusicSeed } from "../../shared/seed.ts";
-import type {
-  SoundtrackController,
-  SoundtrackSnapshot,
+import {
+  CROSSFADE_MS,
+  type SoundtrackController,
+  type SoundtrackSnapshot,
 } from "../../soundtrack/controller.ts";
 import {
   ClickSparkLayer,
@@ -293,6 +294,40 @@ export function DeckPlayer({
   useEffect(() => {
     controller?.setSegment(index);
   }, [controller, index]);
+
+  // Sync the track crossfade with the slide change: start switching the
+  // segment track CROSSFADE_MS before the last beat of the segment ends so the
+  // new track is fully faded in exactly when the next slide appears.
+  useEffect(() => {
+    if (!controller) return;
+    const st = nav.state;
+    if (
+      st.mode !== "autoplay" ||
+      st.paused ||
+      st.finished ||
+      st.riddlePhase === "hidden"
+    ) {
+      return;
+    }
+    if (index >= totalSegments - 1) return;
+    const subCount = segmentSlideCounts[index] ?? 1;
+    if (subIndex < subCount - 1) return;
+    const pageMs = subSlideDurationsMs[index]?.[subIndex] ?? 30_000 / subCount;
+    if (pageMs - st.elapsedMs > CROSSFADE_MS) return;
+    controller.setSegment(index + 1);
+  }, [
+    controller,
+    index,
+    subIndex,
+    totalSegments,
+    segmentSlideCounts,
+    subSlideDurationsMs,
+    nav.state.elapsedMs,
+    nav.state.mode,
+    nav.state.paused,
+    nav.state.finished,
+    nav.state.riddlePhase,
+  ]);
 
   useEffect(() => {
     controller?.setDefaultLoop(onWishesSlide);

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { type BuildDeckOptions, buildDeck } from "./deck/buildDeck.ts";
 import { buildDemoDeck, buildDemoDmDeck } from "./demo/index.ts";
 import { LinkViewer } from "./link/index.ts";
+import { getDefaultNlpStore } from "./nlp/nlpStore.ts";
 import type { NlpSampleItem } from "./nlp/sampler.ts";
 import type {
   ParsedChatSummary,
@@ -33,7 +34,7 @@ import {
 } from "./state/scrub.ts";
 import { DeckPlayer } from "./ui/deck/DeckPlayer.tsx";
 import { ExportSteps, PhoneOpenOnComputer } from "./ui/demo/index.ts";
-import { NlpConsentPanel } from "./ui/nlp/NlpConsentPanel.tsx";
+import { NlpAnalysisScreen } from "./ui/nlp/NlpAnalysisScreen.tsx";
 import { RestorePrompt } from "./ui/restore/index.ts";
 import { TrackPicker } from "./ui/soundtrack/index.ts";
 import {
@@ -56,7 +57,8 @@ interface ProgressState {
   totalBytes: number;
 }
 
-type Status = "idle" | "parsing" | "choosing" | "verify" | "ready" | "error";
+type Status =
+  "idle" | "parsing" | "choosing" | "verify" | "analysis" | "ready" | "error";
 
 interface PendingParse {
   summary: ParsedChatSummary;
@@ -147,6 +149,10 @@ function App() {
   const [deck, setDeck] = useState<Deck | null>(null);
   const [nlpSample, setNlpSample] = useState<NlpSampleItem[] | null>(null);
   const [nlpChatKey, setNlpChatKey] = useState<string | null>(null);
+  // Mirrors of the two above so the async deck build can decide whether the
+  // analysis step applies without waiting for a re-render.
+  const nlpSampleRef = useRef<NlpSampleItem[] | null>(null);
+  const nlpChatKeyRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chats, setChats] = useState<TelegramChatInfo[] | null>(null);
   const [selectedChat, setSelectedChat] = useState(0);
@@ -306,7 +312,15 @@ function App() {
     );
     setDeck(built.deck);
     setPending(null);
-    setStatus("ready");
+    // The tone analysis runs before the show, so its findings are already in
+    // the deck by the time the first slide appears.
+    const snapshot = soundtrackRef.current?.getSnapshot();
+    const analysisStep =
+      snapshot?.configLoaded === true &&
+      snapshot.config.serverNlp &&
+      nlpChatKeyRef.current !== null &&
+      (nlpSampleRef.current?.length ?? 0) > 0;
+    setStatus(analysisStep ? "analysis" : "ready");
   }
 
   function startParse(
@@ -321,6 +335,8 @@ function App() {
     setStatus("parsing");
     setProgress(null);
     setDeck(null);
+    nlpSampleRef.current = null;
+    nlpChatKeyRef.current = null;
     setNlpSample(null);
     setNlpChatKey(null);
     setError(null);
@@ -361,8 +377,12 @@ function App() {
       }
       worker.terminate();
       workerRef.current = null;
-      setNlpSample(data.nlpSample ?? null);
-      setNlpChatKey(`${data.summary.chat.id ?? "chat"}|${data.analysis.year}`);
+      const nextSample = data.nlpSample ?? null;
+      const nextKey = `${data.summary.chat.id ?? "chat"}|${data.analysis.year}`;
+      nlpSampleRef.current = nextSample;
+      nlpChatKeyRef.current = nextKey;
+      setNlpSample(nextSample);
+      setNlpChatKey(nextKey);
       if (options.verified) {
         const verified = options.verified;
         const period = periodForYear(
@@ -435,10 +455,10 @@ function App() {
   }
 
   function handleRestoreContinue(session: RestoreSession) {
+    nlpSampleRef.current = null;
+    nlpChatKeyRef.current = null;
     setNlpSample(null);
-    setNlpChatKey(
-      `${session.identity.chatId ?? "chat"}|${session.stats?.analysis.year ?? 2026}`,
-    );
+    setNlpChatKey(null);
     const stats = session.stats;
     startSoundtrack([]);
     const summary = summaryFromRestore(session);
@@ -475,7 +495,31 @@ function App() {
     setDeck(built.deck);
     setPending(null);
     setRestoreSessions([]);
-    setStatus("ready");
+    // A restored session can still carry an unfinished (or finished) tone
+    // analysis in IndexedDB. Route through the pre-deck step so it can be
+    // resumed or applied instead of silently dropping the checkpoint.
+    const snapshot = soundtrackRef.current?.getSnapshot();
+    const nlpEnabled =
+      snapshot?.configLoaded === true && snapshot.config.serverNlp;
+    const chatKey = `${summary.chat.id ?? "chat"}|${stats.analysis.year}`;
+    if (!nlpEnabled) {
+      setStatus("ready");
+      return;
+    }
+    void (async () => {
+      const record = await getDefaultNlpStore()
+        .get(chatKey)
+        .catch(() => null);
+      if (record === null) {
+        setStatus("ready");
+        return;
+      }
+      nlpChatKeyRef.current = chatKey;
+      nlpSampleRef.current = [];
+      setNlpChatKey(chatKey);
+      setNlpSample([]);
+      setStatus("analysis");
+    })();
   }
 
   function handleRestoreDelete(session: RestoreSession) {
@@ -490,6 +534,8 @@ function App() {
   }
 
   function handleWatchDemo(mode: "group" | "dm" = "group") {
+    nlpSampleRef.current = null;
+    nlpChatKeyRef.current = null;
     setNlpSample(null);
     setNlpChatKey(null);
     startSoundtrack([]);
@@ -611,24 +657,21 @@ function App() {
           </section>
         </FlowShell>
       )}
+      {status === "analysis" && deck !== null && nlpChatKey !== null && (
+        <NlpAnalysisScreen
+          deck={deck}
+          sample={nlpSample ?? []}
+          sessionKey={nlpChatKey}
+          onApplyDeck={setDeck}
+          onContinue={() => setStatus("ready")}
+        />
+      )}
       {status === "ready" && deck !== null && (
         <main class="shell shell--deck">
           <DeckPlayer
             deck={deck}
             controller={soundtrackRef.current}
             soundtrack={soundtrack}
-            nlpPanel={
-              soundtrack.configLoaded &&
-              soundtrack.config.serverNlp &&
-              nlpChatKey !== null ? (
-                <NlpConsentPanel
-                  deck={deck}
-                  sample={nlpSample ?? []}
-                  sessionKey={nlpChatKey}
-                  onApplyDeck={setDeck}
-                />
-              ) : undefined
-            }
           />
         </main>
       )}

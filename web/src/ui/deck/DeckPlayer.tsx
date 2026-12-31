@@ -1,5 +1,4 @@
 import type { Deck, DeckSlide } from "@tgwrapped/contracts";
-import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { copyText } from "../../demo/phoneHelper.ts";
 import { downloadBlob, slideToPng } from "../../render/exportPng.ts";
@@ -45,7 +44,6 @@ export interface DeckPlayerProps {
   controller: SoundtrackController | null;
   soundtrack: SoundtrackSnapshot;
   variant?: "owner" | "shared";
-  nlpPanel?: ComponentChildren;
 }
 
 function slideTheme(slide: DeckSlide | null): {
@@ -80,7 +78,6 @@ export function DeckPlayer({
   controller,
   soundtrack,
   variant = "owner",
-  nlpPanel,
 }: DeckPlayerProps) {
   const shared = variant === "shared";
   const [exporting, setExporting] = useState(false);
@@ -330,6 +327,10 @@ export function DeckPlayer({
     <section
       class="stage deck-shell deck-shell--minimal"
       data-palette={theme.palette}
+      // State hooks for tests and assistive tech: the minimal chrome has no
+      // pause button, so the paused state is exposed on the root instead.
+      data-paused={nav.state.paused ? "true" : "false"}
+      data-nav-frozen={nav.frozen ? "true" : "false"}
       {...carouselProps()}
     >
       <GrainGradient
@@ -422,8 +423,6 @@ export function DeckPlayer({
         </button>
       </div>
 
-      {nlpPanel ? <div class="deck-nlp-slot">{nlpPanel}</div> : null}
-
       <div class="deck-stage">
         <ClickSparkLayer class="deck-spark-stage">
           <div
@@ -484,6 +483,7 @@ export function DeckPlayer({
           <SpecularButton
             variant="ghost"
             class="records-finale-showcase-btn"
+            data-testid="records-showcase-button"
             onClick={() => openRecordsPanel("showcase")}
           >
             <IconTrophy size={16} />

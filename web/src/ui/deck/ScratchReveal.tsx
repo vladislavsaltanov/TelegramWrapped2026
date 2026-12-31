@@ -1,6 +1,6 @@
 import type { ComponentChildren, Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { HoloCard } from "../fx/HoloCard.tsx";
+import { FoilCard } from "../fx/HoloCard.tsx";
 import { IconSparkle } from "../fx/icons.tsx";
 import { SpecularButton } from "../fx/SpecularButton.tsx";
 import { texts } from "../texts.ts";
@@ -20,8 +20,8 @@ export interface ScratchRevealViewProps {
 
 /**
  * Pure presentational part of ScratchReveal (unit-testable without DOM/canvas).
- * Styled as a Spotify Wrapped 2026 collectible holographic trading-card foil pack (ref #5)
- * that tears open into a dark iridescent award card (ref #15).
+ * The covered state stays flat (no 3D tilt) with a dark high-contrast reveal
+ * stage beneath the opaque foil canvas so every stroke visibly uncovers text.
  */
 export function ScratchRevealView(props: ScratchRevealViewProps) {
   const {
@@ -44,10 +44,10 @@ export function ScratchRevealView(props: ScratchRevealViewProps) {
         data-scratch-key={revealKey}
         data-revealed="true"
       >
-        <HoloCard variant="dark" spine="2026 WRAPPED" serial="#01">
+        <FoilCard variant="dark" spine="2026 WRAPPED" serial="#01">
           {label ? <span class="scratch-label">{label}: </span> : null}
           <div class="scratch-revealed__value">{children}</div>
-        </HoloCard>
+        </FoilCard>
       </div>
     );
   }
@@ -59,8 +59,8 @@ export function ScratchRevealView(props: ScratchRevealViewProps) {
       data-revealed="false"
       data-nav-ignore="true"
     >
-      <HoloCard variant="foil" spine="2026 WRAPPED" serial="PACK">
-        <div class="scratch-stage">
+      <div class="scratch-card-frame" data-nav-ignore="true">
+        <div class="scratch-stage" data-nav-ignore="true">
           <div class="scratch-under" aria-hidden="true">
             {label ? <span class="scratch-label">{label}: </span> : null}
             {children}
@@ -82,7 +82,11 @@ export function ScratchRevealView(props: ScratchRevealViewProps) {
               : {})}
           />
         </div>
-      </HoloCard>
+        <div class="scratch-card-spine" aria-hidden="true">
+          <span>2026 WRAPPED</span>
+          <span>PACK</span>
+        </div>
+      </div>
       <SpecularButton
         variant="ghost"
         class="scratch-open-btn"
@@ -138,7 +142,7 @@ function clearedFraction(canvas: HTMLCanvasElement): number {
   }
 }
 
-/** Paint iridescent holographic trading-card foil cover on canvas (ref #5). */
+/** Paint opaque iridescent foil cover on the scratch canvas. */
 function paintFoilPack(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -155,7 +159,6 @@ function paintFoilPack(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle foil diagonal specular sheen bands.
   ctx.save();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
   ctx.lineWidth = Math.max(1, 2 * dpr);
@@ -168,7 +171,6 @@ function paintFoilPack(
   }
   ctx.restore();
 
-  // Top & bottom crimp ridges like a sealed collectible foil pack.
   ctx.fillStyle = "rgba(20, 19, 24, 0.14)";
   const ridge = Math.max(3, Math.round(5 * dpr));
   ctx.fillRect(0, ridge, width, Math.max(1, dpr));
@@ -176,7 +178,6 @@ function paintFoilPack(
   ctx.fillRect(0, height - ridge, width, Math.max(1, dpr));
   ctx.fillRect(0, height - ridge * 2.2, width, Math.max(1, dpr));
 
-  // Bold dark display prompt fitted cleanly inside the foil pack width.
   ctx.fillStyle = "#141318";
   const fontSize = Math.max(11, Math.min(15, width / (dpr * 24)));
   ctx.font = `700 ${Math.round(fontSize * dpr)}px "Unbounded", "Onest", sans-serif`;
@@ -190,6 +191,7 @@ function paintFoilPack(
   );
 }
 
+/** Interactive foil scratch reveal; [Command] erases cover on pointer drag. */
 export function ScratchReveal(props: ScratchRevealProps) {
   const { revealKey, revealed, onReveal } = props;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -200,12 +202,10 @@ export function ScratchReveal(props: ScratchRevealProps) {
   onRevealRef.current = onReveal;
   const [reduced] = useState(prefersReducedMotion);
 
-  // Reduced motion: open immediately without animation.
   useEffect(() => {
     if (reduced && !revealed) onRevealRef.current(revealKey);
   }, [reduced, revealed, revealKey]);
 
-  // Autoplay: open by itself, but late enough that the surprise survives.
   useEffect(() => {
     if (revealed || reduced || !props.autoReveal) return;
     const delay = props.autoRevealMs ?? 16_000;
@@ -213,9 +213,7 @@ export function ScratchReveal(props: ScratchRevealProps) {
     return () => clearTimeout(timer);
   }, [revealed, reduced, props.autoReveal, props.autoRevealMs, revealKey]);
 
-  // Paint holographic foil cover onto canvas and keep it sized to its container.
-  // Repainting resets the canvas, so it only happens when the box really
-  // changed size — otherwise any layout jitter wiped the user's scratches.
+  // Repaint only on real size changes (> 4 px) so subpixel jitter never wipes scratches.
   useEffect(() => {
     if (revealed || reduced) return;
     const canvas = canvasRef.current;
@@ -229,10 +227,16 @@ export function ScratchReveal(props: ScratchRevealProps) {
       const rect = (parent ?? canvas).getBoundingClientRect();
       const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
       const cssWidth = rect.width || 320;
-      const cssHeight = rect.height || 130;
+      const cssHeight = rect.height || 164;
       const width = Math.max(1, Math.round(cssWidth * dpr));
       const height = Math.max(1, Math.round(cssHeight * dpr));
-      if (width === lastWidth && height === lastHeight) return;
+      if (
+        lastWidth > 0 &&
+        Math.abs(width - lastWidth) <= 4 &&
+        Math.abs(height - lastHeight) <= 4
+      ) {
+        return;
+      }
       lastWidth = width;
       lastHeight = height;
       canvas.width = width;
@@ -275,7 +279,7 @@ export function ScratchReveal(props: ScratchRevealProps) {
     ctx.globalCompositeOperation = "destination-out";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(28, canvas.width * 0.085);
+    ctx.lineWidth = Math.max(32, canvas.width * 0.095);
     ctx.strokeStyle = "rgba(0,0,0,1)";
     const prev = fromStart ? point : (lastPointRef.current ?? point);
     ctx.beginPath();
@@ -292,7 +296,7 @@ export function ScratchReveal(props: ScratchRevealProps) {
     const now = Date.now();
     if (!force && now - lastCheckRef.current < 50) return;
     lastCheckRef.current = now;
-    if (clearedFraction(canvas) >= 0.4) {
+    if (clearedFraction(canvas) >= 0.35) {
       drawingRef.current = false;
       onRevealRef.current(revealKey);
     }
@@ -320,10 +324,16 @@ export function ScratchReveal(props: ScratchRevealProps) {
         checkThreshold(false);
       }}
       onCanvasPointerMove={(event) => {
-        if (!drawingRef.current) return;
+        // Fallback when pointerdown started outside or capture was dropped during drag.
+        const dragging =
+          drawingRef.current ||
+          (event.pointerType === "mouse" && (event.buttons & 1) === 1);
+        if (!dragging) return;
         event.stopPropagation();
+        const isFirst = !drawingRef.current;
+        drawingRef.current = true;
         const point = pointFromEvent(event);
-        if (point) strokeTo(point, false);
+        if (point) strokeTo(point, isFirst);
         checkThreshold(false);
       }}
       onCanvasPointerUp={(event) => {

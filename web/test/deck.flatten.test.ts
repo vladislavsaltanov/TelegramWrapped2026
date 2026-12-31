@@ -15,7 +15,11 @@ import {
   ScratchReveal,
   ScratchRevealView,
 } from "../src/ui/deck/ScratchReveal.tsx";
-import { SlideDom, slideActCount } from "../src/ui/deck/SlideDom.tsx";
+import {
+  SlideDom,
+  slideActCount,
+  slideBeatDurationsMs,
+} from "../src/ui/deck/SlideDom.tsx";
 import { texts } from "../src/ui/texts.ts";
 
 function renderText(vnode: ComponentChildren): string {
@@ -143,5 +147,26 @@ describe("flattened acts -> sub-slides", () => {
     }
     expect(new Set(libraryCodes).size).toBe(libraryCodes.length);
     expect(heroSlides.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("finale has 3 beats ending on New Year wishes and keeps durations aligned", () => {
+    const { summary, analysis } = analyze(dmFixture);
+    const { deck } = buildDeck(summary, undefined, analysis);
+    const finale = allSlides(deck).find((s) => s.kind === "finale");
+    expect(finale).toBeDefined();
+    if (!finale) return;
+    expect(slideActCount(finale, deck.mode)).toBe(3);
+    for (const slide of allSlides(deck)) {
+      expect(slideBeatDurationsMs(slide, deck.mode)).toHaveLength(
+        slideActCount(slide, deck.mode),
+      );
+    }
+    const cardText = renderText(SlideDom({ slide: finale, deck, actIndex: 0 }));
+    expect(cardText).toContain(texts.slides.finaleCard.achievementsTitle);
+    const wishesText = renderText(
+      SlideDom({ slide: finale, deck, actIndex: 2 }),
+    );
+    expect(wishesText).toContain(texts.slides.wishes.kicker);
+    expect(wishesText).toContain(texts.slides.wishes.sign);
   });
 });

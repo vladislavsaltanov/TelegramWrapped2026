@@ -844,6 +844,56 @@ export function GrainGradient({
   const pointerTargetRef = useRef({ x: 0, y: 0 });
   const pointerCurrentRef = useRef({ x: 0, y: 0 });
   const paintNowRef = useRef<(() => void) | null>(null);
+  // Smooth RGB transition across slide palette switches without new GL contexts.
+  const colorLerpRef = useRef<{
+    from: [
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+    ];
+    current: [
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+    ];
+    to: [
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+      [number, number, number],
+    ];
+    progress: number;
+    angleFrom: number;
+    angleCurrent: number;
+    angleTo: number;
+    rafId: number;
+  }>({
+    from: [
+      [...palette.rgb[0]],
+      [...palette.rgb[1]],
+      [...palette.rgb[2]],
+      [...palette.rgb[3]],
+    ],
+    current: [
+      [...palette.rgb[0]],
+      [...palette.rgb[1]],
+      [...palette.rgb[2]],
+      [...palette.rgb[3]],
+    ],
+    to: [
+      [...palette.rgb[0]],
+      [...palette.rgb[1]],
+      [...palette.rgb[2]],
+      [...palette.rgb[3]],
+    ],
+    progress: 1,
+    angleFrom: safeAngleRad,
+    angleCurrent: safeAngleRad,
+    angleTo: safeAngleRad,
+    rafId: 0,
+  });
 
   // Interactive pointer tracking
   useEffect(() => {
@@ -894,7 +944,9 @@ export function GrainGradient({
 
     const sizeCanvas = () => {
       const rect = container.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // Soft atmospheric grain backdrop needs at most 1× pixels; keeping DPR at
+      // 1 cuts fragment shading work >2× without affecting text sharpness.
+      dpr = 1;
       const nextW = Math.max(1, Math.round(rect.width * dpr));
       const nextH = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== nextW || canvas.height !== nextH) {
@@ -929,7 +981,8 @@ export function GrainGradient({
         gl.uniform1f(handles.uPhase, phase);
         gl.uniform1f(handles.uGrain, p.grain);
         gl.uniform1f(handles.uWarp, p.warp);
-        gl.uniform1f(handles.uAngle, p.angleRad);
+        const lerped = colorLerpRef.current.current;
+        gl.uniform1f(handles.uAngle, colorLerpRef.current.angleCurrent);
         gl.uniform1f(handles.uScale, p.scale);
         gl.uniform1f(handles.uMode, p.mode);
         gl.uniform2f(
@@ -938,10 +991,10 @@ export function GrainGradient({
           pointerCurrentRef.current.y,
         );
         gl.uniform1f(handles.uGrainStep, grainStep);
-        gl.uniform3f(handles.uColor0, p.rgb[0][0], p.rgb[0][1], p.rgb[0][2]);
-        gl.uniform3f(handles.uColor1, p.rgb[1][0], p.rgb[1][1], p.rgb[1][2]);
-        gl.uniform3f(handles.uColor2, p.rgb[2][0], p.rgb[2][1], p.rgb[2][2]);
-        gl.uniform3f(handles.uColor3, p.rgb[3][0], p.rgb[3][1], p.rgb[3][2]);
+        gl.uniform3f(handles.uColor0, lerped[0][0], lerped[0][1], lerped[0][2]);
+        gl.uniform3f(handles.uColor1, lerped[1][0], lerped[1][1], lerped[1][2]);
+        gl.uniform3f(handles.uColor2, lerped[2][0], lerped[2][1], lerped[2][2]);
+        gl.uniform3f(handles.uColor3, lerped[3][0], lerped[3][1], lerped[3][2]);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       } else {
@@ -1001,9 +1054,89 @@ export function GrainGradient({
     };
   }, []);
 
-  // Re-paint immediately whenever visual props change while paused or reduced-motion
+  // Smoothly interpolate shader palette RGB + angle when props change.
   useEffect(() => {
-    paintNowRef.current?.();
+    const lerp = colorLerpRef.current;
+    const sameColors =
+      lerp.to[0][0] === palette.rgb[0][0] &&
+      lerp.to[0][1] === palette.rgb[0][1] &&
+      lerp.to[0][2] === palette.rgb[0][2] &&
+      lerp.to[1][0] === palette.rgb[1][0] &&
+      lerp.to[1][1] === palette.rgb[1][1] &&
+      lerp.to[1][2] === palette.rgb[1][2] &&
+      lerp.to[2][0] === palette.rgb[2][0] &&
+      lerp.to[2][1] === palette.rgb[2][1] &&
+      lerp.to[2][2] === palette.rgb[2][2] &&
+      lerp.to[3][0] === palette.rgb[3][0] &&
+      lerp.to[3][1] === palette.rgb[3][1] &&
+      lerp.to[3][2] === palette.rgb[3][2] &&
+      Math.abs(lerp.angleTo - safeAngleRad) < 0.001;
+    if (sameColors) {
+      paintNowRef.current?.();
+      return;
+    }
+
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      for (let i = 0; i < 4; i += 1) {
+        const src = palette.rgb[i] as [number, number, number];
+        lerp.from[i] = [...src];
+        lerp.current[i] = [...src];
+        lerp.to[i] = [...src];
+      }
+      lerp.angleFrom = safeAngleRad;
+      lerp.angleCurrent = safeAngleRad;
+      lerp.angleTo = safeAngleRad;
+      lerp.progress = 1;
+      paintNowRef.current?.();
+      return;
+    }
+
+    for (let i = 0; i < 4; i += 1) {
+      const cur = lerp.current[i] as [number, number, number];
+      const dst = palette.rgb[i] as [number, number, number];
+      lerp.from[i] = [...cur];
+      lerp.to[i] = [...dst];
+    }
+    lerp.angleFrom = lerp.angleCurrent;
+    lerp.angleTo = safeAngleRad;
+    lerp.progress = 0;
+
+    if (lerp.rafId) cancelAnimationFrame(lerp.rafId);
+    const startTs = performance.now();
+    const stepLerp = (now: number) => {
+      // Wall-clock progress ensures the transition finishes within 780ms
+      // even on low-FPS GPUs or software WebGL.
+      lerp.progress = Math.min(1, (now - startTs) / 780);
+      const ease = 1 - (1 - lerp.progress) ** 3;
+      for (let i = 0; i < 4; i += 1) {
+        const a = lerp.from[i] as [number, number, number];
+        const b = lerp.to[i] as [number, number, number];
+        lerp.current[i] = [
+          a[0] + (b[0] - a[0]) * ease,
+          a[1] + (b[1] - a[1]) * ease,
+          a[2] + (b[2] - a[2]) * ease,
+        ];
+      }
+      lerp.angleCurrent =
+        lerp.angleFrom + (lerp.angleTo - lerp.angleFrom) * ease;
+      paintNowRef.current?.();
+      if (lerp.progress < 1) {
+        lerp.rafId = requestAnimationFrame(stepLerp);
+      } else {
+        lerp.rafId = 0;
+      }
+    };
+    lerp.rafId = requestAnimationFrame(stepLerp);
+    return () => {
+      if (lerp.rafId) {
+        cancelAnimationFrame(lerp.rafId);
+        lerp.rafId = 0;
+      }
+    };
   }, [
     presetCfg.mode,
     palette.hex[0],

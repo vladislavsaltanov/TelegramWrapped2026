@@ -1030,7 +1030,8 @@ body::after {
 .records-open-card-btn__title {
   min-width: 0;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .records-open-card-btn__value {
@@ -1066,7 +1067,8 @@ body::after {
   padding: 16px 0;
   margin: 8px 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .records-single-card-view .records-card {
@@ -1118,7 +1120,8 @@ body::after {
   line-height: 1.06;
   color: var(--scene-accent);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
   margin: 10px 0 12px;
 }
 
@@ -1192,6 +1195,8 @@ body::after {
   color: var(--ink-primary);
   text-align: left;
   cursor: pointer;
+  overflow-wrap: normal;
+  word-break: normal;
   transition:
     border-color 150ms ease,
     background-color 150ms ease;
@@ -1226,7 +1231,8 @@ body::after {
 .records-library-panel li,
 .receipts-library-all,
 .receipts-library-all summary {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
   max-width: 100%;
   min-width: 0;
 }

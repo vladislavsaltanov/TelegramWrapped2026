@@ -33,6 +33,7 @@ export interface DeckNavigationOptions {
   segmentSlideCounts?: readonly number[];
   riddleIndices?: readonly number[];
   riddleSubIndices?: readonly (readonly number[])[];
+  subSlideDurationsMs?: readonly (readonly number[])[];
   segmentDurationMs?: number;
   riddleRevealMs?: number;
   tickMs?: number;
@@ -115,6 +116,9 @@ export function useDeckNavigation(
       riddleIndices: options.riddleIndices ?? [],
       ...(options.riddleSubIndices !== undefined
         ? { riddleSubIndices: options.riddleSubIndices }
+        : {}),
+      ...(options.subSlideDurationsMs !== undefined
+        ? { subSlideDurationsMs: options.subSlideDurationsMs }
         : {}),
       durationMs: options.segmentDurationMs ?? DEFAULT_SEGMENT_MS,
       riddleRevealMs: options.riddleRevealMs ?? DEFAULT_RIDDLE_REVEAL_MS,

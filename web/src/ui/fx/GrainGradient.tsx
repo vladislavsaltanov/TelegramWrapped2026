@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "preact/hooks";
 import { LazyBit } from "./LazyBit.tsx";
 import "../knowns/knowns-grain.css";
 
@@ -18,8 +19,7 @@ export interface GrainGradientProps {
 
 const loadKnownsGrain = () => import("../knowns/GrainGradient.tsx");
 
-// Soft Christmas / New Year 35mm grain presets (deep matte charcoal center + luminous thermal edge waves):
-// soft crimson (#e57b76), evergreen green (#6cc488 / #21543a), soft tangerine (#f3a664), frost blue (#8ed0f4)
+// Soft Christmas / New Year 35mm grain presets (deep matte charcoal center + luminous thermal edge waves).
 const KNOWN_PRESETS: Readonly<
   Record<
     ThermalPaletteName,
@@ -52,10 +52,16 @@ const KNOWN_PRESETS: Readonly<
   },
 };
 
+interface LayerSpec {
+  id: number;
+  palette: ThermalPaletteName;
+  layout: ThermalLayout;
+}
+
 /**
  * Spotify Wrapped 2026 thermal contour backdrop (soft Christmas edition):
- * Official Knowns UI 35mm GrainGradient + signature top/bottom multi-ring thermal contour waves
- * framing a calm, deep matte charcoal stage.
+ * interpolates shader colors in place and crossfades top/bottom thermal wave
+ * layers whenever the slide switches palette or layout.
  */
 export function GrainGradient({
   palette = "pine-champagne",
@@ -77,8 +83,27 @@ export function GrainGradient({
     .filter(Boolean)
     .join(" ");
 
+  const isNode = typeof window === "undefined";
+  const nextIdRef = useRef(1);
+  const currentRef = useRef<LayerSpec>({ id: 0, palette, layout });
+  const [prevLayer, setPrevLayer] = useState<LayerSpec | null>(null);
+
+  useEffect(() => {
+    if (isNode) return;
+    const prev = currentRef.current;
+    if (prev.palette === palette && prev.layout === layout) return;
+    const leaving: LayerSpec = { ...prev, id: nextIdRef.current };
+    nextIdRef.current += 1;
+    currentRef.current = { id: nextIdRef.current, palette, layout };
+    setPrevLayer(leaving);
+    const timer = window.setTimeout(() => {
+      setPrevLayer((active) => (active?.id === leaving.id ? null : active));
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [palette, layout, isNode]);
+
   return (
-    <div class={clsName} aria-hidden="true">
+    <div class={clsName} data-bg-palette={palette} aria-hidden="true">
       <div class="grain-gradient__shader">
         <LazyBit
           loader={loadKnownsGrain}
@@ -94,8 +119,25 @@ export function GrainGradient({
           }}
         />
       </div>
-      <div class="grain-gradient__thermal grain-gradient__thermal--top" />
-      <div class="grain-gradient__thermal grain-gradient__thermal--bottom" />
+
+      {/* Current thermal wave layer sits underneath the fading outgoing layer. */}
+      <div
+        class={`grain-gradient__thermal-layer grain-gradient__thermal-layer--curr grain-gradient--${palette} grain-gradient--layout-${layout}`}
+      >
+        <div class="grain-gradient__thermal grain-gradient__thermal--top" />
+        <div class="grain-gradient__thermal grain-gradient__thermal--bottom" />
+      </div>
+
+      {prevLayer ? (
+        <div
+          key={prevLayer.id}
+          class={`grain-gradient__thermal-layer grain-gradient__thermal-layer--prev grain-gradient--${prevLayer.palette} grain-gradient--layout-${prevLayer.layout}`}
+        >
+          <div class="grain-gradient__thermal grain-gradient__thermal--top" />
+          <div class="grain-gradient__thermal grain-gradient__thermal--bottom" />
+        </div>
+      ) : null}
+
       <div class="grain-gradient__vignette" />
       <div class="grain-gradient__grain" />
     </div>

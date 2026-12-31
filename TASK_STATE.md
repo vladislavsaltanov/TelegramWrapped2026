@@ -1,65 +1,37 @@
-# TASK_STATE — текущее рабочее состояние (28.12.2026)
-
-## Текущий этап
-- Релиз **31.12.2026**, заморозка кода **30.12.2026** (сдвинута с 28.12 по прямому решению владельца #58).
-- Визуального оформления сейчас нет: интерфейс — временная функциональная разметка, выводящая все данные рубрик словами и списками. Интерфейс и механики описываются словами. Внешний вид появится позже отдельной задачей по прямой команде владельца.
-- Не коммитить и не пушить без прямого разрешения владельца. Чистка #57 уже собрана в 8 коммитов и запушена в `origin/design/wrapped2026-editorial` (HEAD `5b5ec8b`). Правки #58 (зеркало 7 граней на персональный сид, AI `manner`/`focus`, OCR) лежат **незакоммиченными в рабочем дереве** и ждут отдельного разрешения.
-- Прод намеренно недоступен («проект не закончен»). В тестах только синтетика.
-
-## Что реализовано в текущем коде
-- Контракты: `author` в элементах тона/AI-задач и результатах, `MirrorCard.highlights`, `WordsData.monthlyTop`/`mood`, `TiltSummary.shares`, JSON Schema и TS-типы `/api/ai/jobs`.
-- Сервер: строгая глобальная FIFO-очередь ИИ (одна задача пользователя целиком, без перемешивания) с гейтом головы по общесистемным CPU/RAM < 85%; маршруты `/api/ai/jobs` за флагом `serverNlp` (без обходного `/api/tone`); `X-Job-Token` только заголовком; RAM-only с затиранием текстов и TTL; fail-closed монитор нагрузки; CSRF-проверка `Origin`/`Sec-Fetch-Site` до лимитеров и требование `application/json` на создании задачи. Модели System 1: Thymos + MiniLM ONNX на `tokenizers==1.0.0`, kNN-прототипы `server/model_heads.json` (уклон `tilt`, стили `style`, темы `topic` и добавленная в #58 голова формы речи `manner` из 5 классов, k=4 T=20 — 56 скоров на элемент).
-- Клиент System 1: обезличивание текста, детерминированная выборка окон, неэкспортируемый AES-ключ в памяти вкладки и AAD `batchId:i` с проверкой локального автора, одна задача в очередь, чекпоинт в IndexedDB до завершения и стирание текстов после, досчёт после reload (только если не было явного «Отменить»).
-- Механики колоды: ChatMap-канонизация и триграммная склейка основ; 3 загадки из 5 на сид чата; топ слов по месяцам без повторов между месяцами и с порогом ≥3 слов; скретч-пад для главного слова и топ-1 автора; `s21` опечатка года с чекбоксом скрытия; до 7 видов граней зеркала на **персональный сид `${chatId}|${year}|${participantId}`** из пула 14 (`maxItems: 7`), с обновлением `style`/`topic`/`manner`/`focus`/`emojiVibe` от System 1 в присутствующих слотах; explore с оглавлением, переходом к под-слайду и возвратом к автопоказу. Временная разметка слайдов без визуального оформления выводит все данные рубрик словами и списками.
-
-## Чистка старого интерфейса (28.12.2026, завершена, DECISIONS #57)
-- Физически удалены: прежние скриншоты колоды и временные скрипты их съёмки, неподключённый модуль фоновой отрисовки `web/src/background/` (общие функции хэша/PRNG и сид музыки перенесены в `web/src/shared/seed.ts`), прежние шрифтовые файлы и их лицензии (остался self-host Onest), `START_PROMPT.md`, `docs/INTERNAL_INTERFACES.md`, `docs/REGRESSION_OPTIMIZATION.md`, архив исходного текста плана в `docs/FINAL_PLAN.md` и временные скрипты чистки (`scripts/.clean-interface-docs.tmp.py` и др.).
-- Из кода, тестов и документов убраны упоминания прежних визуальных направлений, палитр, шрифтов оформления и ограничений карточек; ранее добавленные плашки-запреты сняты (не заменены новыми). Безопасность, приватность, CSP и серверные лимиты не затронуты.
-- В `web/src/render/renderSlide.ts` (экспорт PNG) убраны таблица цветных палитр по типам слайдов, декоративные диагональные полосы, блок `Card-free` (пропуск отрисовки панелей) и мёртвая ветка `display`/`setDisplayFont`: экспорт идёт на светлом фоне с чёрно-серым текстом, отрисовывая реальные панели, бары и значения `slide.data`.
-- Из `web/src/ui/texts.ts` удалены 89 неиспользуемых ключей/блоков старых экранов; удалены `isAwardSlide`/`dmSceneTag` и негативные проверки старых CSS-классов в e2e/CSP; исправлен дубль `const ids` в `web/test/dm.scenes.test.ts` (оставшийся от прерванного скрипта, до чистки typecheck падал на нём).
-- `web/public/og.png` (1200×630) перерисован нейтрально (светлый фон, текст без градиентов) — статические OG-теги не менялись. Класс зоны загрузки — `dropzone`. Память `.workbuddy-ai/memory/MEMORY.md` обновлена.
-
-## Добавлено после чистки (решение #58, 28.12.2026)
-- **Зеркало:** персональный сид `${chatId}|${year}|${participantId}` и цель **7 граней** (честные непустые значения, меньше 7 если данных не хватает). Исправлен мёртвый локальный `topic` (теперь честный прокси по `favoriteWords`).
-- **AI `manner`/`focus`:** без обучения нейросети с нуля — kNN-голова `manner` (5 форм письма, 140 синтетических фраз, disjoint hold-out **55/60 = 91,7%**) и `focus` по доле окон с ведущей `topic`-темой MiniLM. Сервер 56 скоров; `runner.ts` пропускает `manner:`.
-- **OCR треков:** `tesseract.js@7.0.0` (`rus`+`eng`), полностью локально, self-host worker/WASM/`traineddata` по SHA-256 (`scripts/prepare-ocr-assets.mjs`, команда `pnpm ocr:assets`), `allowBuilds: { tesseract.js: false }` при включённом `strictDepBuilds: true`, ленивый чанк вне initial JS. Экран проверки и редактирования строк перед любым поиском Deezer, ≤20 последовательных запросов за раз, лимит 10 треков. Попутно исправлено прежнее переполнение Verify-экрана на 360 px.
-- Ревью #58 отдельным субагентом: **CLEAN TO COMMIT** (0 Crit/High; 2 Medium + 3 Low исправлены до прогонов ниже).
-- **#59 (реальные данные, локально):** на разрешённом локальном экспорте (личный чат, 57 тыс. сообщений за год) нашли узкое место сэмплера — уходило только 149 окон (по 48 на человека) вместо бюджета 900. Сэмплер переведён на адаптивное круговое заполнение с перераспределением и эмодзи-лимитом ≤10%: на реальном A/B конвейерные окна выросли **96 → 847** (на человека **48 → ~424**), утечек имён/хендлов **0**. Скраббер получает все исторические ники, вырезание ссылок и голых доменов переведено на линейный `split` + кодовую проверку хоста по `Set` TLD и ограниченный `EMAIL_RE` (закрыты найденные ревью ReDoS и хвосты query/TLD без порчи имён файлов; финальное ревью обезличивания чистым контекстом — **CLEAN**). OCR переведён на `SPARSE_TEXT` + TSV-парсер двухстрочных списков (`parseTrackTsv.ts`): на 1 присланном реальном скриншоте находит все **11/11 треков с верными исполнителями** (10/11 названий точно, 1 с кириллическими гомоглифами при точном исполнителе — редактируется на экране проверки). Полный гейт S3 ждёт ещё 3–4 скриншота с перекрытием. Все правки #58/#59 незакоммичены в рабочем дереве.
-
-
-## Решение #60 (28.12.2026, вечер): все 46 рекордов, инкрементальные коммиты и новые скриншоты OCR
-- Постоянное правило владельца: **коммитить по мере работы мелкими коммитами** (Conventional Commits) и пушить в рабочую ветку после проверки. #58, #59 и #60 разбиты на последовательные коммиты и запушены в `origin/design/wrapped2026-editorial`; `main` не менялся, PR не открывался.
-- OCR: поддержан второй интерфейс списка с тремя колонками (`parseTrackTableTsv.ts` — решётка номеров и резервная решётка строк, отсев обложек/альбома/даты, `E`/`...`, выделенная строка с play вместо номера); строгий матчинг Deezer (название и исполнитель отдельно, чужой исполнитель отклоняется → `track: null`). На 3 новых скриншотах: 30/30 строк в порядке списка, 28/30 треков сразу верно в Deezer (0 ложных), 2 гомоглиф-строки честно `null` и находятся после правки; реальные перекрывающиеся кропы склеиваются без дублей.
-- 46 рекордов и метрик (`FINAL_PLAN` §8.2) реализованы полностью в `web/src/records/` и считаются в воркере (`buildDeckAnalysis`). В `Deck` добавлено опциональное локальное поле `recordsLibrary` (`items` 46 шт., `featuredNums` до 20 по сиду `${chatId}|${year}|records-20` из доступных, честные `reason` у недоступных, без цитат текста). `LinkPayload` не менялся и библиотеку не содержит. UI: кнопка «Рекорды (20)» в панели управления, «Рекорды чата: 20 из библиотеки» и **«Остальная статистика»** на финале, переключение между ними, угадайка перед reveal (пункт 44) с паузой музыки и слайдов, сворачиваемые Receipts топ-20/помесячно (пункт 45 — в карточках и в `explore` Receipts), контексты у больших чисел (пункт 46). Важное исправление интеграции: `parseWorker` раньше ставил `minimalRecords: true`, что обрезало голосовые длительности, правки, реакции и entities — переведено на `minimalRecords: false` (покрыто реальным e2e через Worker).
-
-## Последние прогоны после #60 (28.12.2026, локально, Windows, Node v22.23.4)
-- `pnpm install --frozen-lockfile` — exit 0 (ни один install-скрипт не выполнен, защиты pnpm целы).
-- `pnpm run check` — exit 0 (typecheck, Biome **253 файла** чисто, Vitest **480/480** в **52 файлах**, сборка, **105.2 KB gzip** при лимите 150 KB; `tesseract.js` в отдельном ленивом чанке).
-- Повторное ревью безопасности отдельным субагентом с чистым контекстом перед пушем — вердикт **CLEAN TO PUSH** (0 Critical/High/Medium); единственный Low по fallback в IndexedDB и маркеру согласия при `done` исправлен и покрыт тестами.
-- `pnpm run test:release` — **1/1 passed**.
-- `cd server && uv run pytest -q` — **98 passed** (exit 0); симуляция GitHub CI без весов `.onnx` — **95 passed, 3 skipped** (exit 0).
-- `pnpm run test:e2e` — **30/30 passed** (Chromium, включая 3 реальных OCR-теста и 2 теста библиотеки рекордов с реальным Worker).
-- `node scripts/check-csp.mjs` — **3/3 PASS** (exit code 0).
-- `pnpm audit` — **0 известных уязвимостей** (exit 0); `cd server && uv lock --check` — ок. Симуляция серверного CI без скачанных весов `.onnx` — `test_model_heads_json_shape_and_finite_values` проходит без весов, два теста инференса штатно `skipped`.
-- `pnpm run bench:browser` (Chromium, синтетика, текущая сборка): 20 MiB — **6 615 мс** / peak RSS 480.1 МБ; 100 MiB — **29 022 мс** / peak RSS 642.1 МБ; ошибок страницы 0. На телефоне не мерилось.
-
-## Что НЕ сделано / не проверено
-- Код OCR написан и `A5.2` пройден локально, но **точность на реальных скриншотах приложения владельца (спайк S3) не проверена** — нужны 4–5 живых скриншотов и название музыкального приложения.
-- Внешний вид — отдельная будущая задача владельца; сейчас его нет.
-- Реальные телефоны/браузеры (`R1`), OG-превью в Telegram (`A3.4`), AVX2 и память на VPS, разметка реального сленга владельца (`C7`), замер 100 MiB и 1 млн слов на телефоне (замер 20/100 MiB на десктопе выполнен — см. выше), ручной скринридер, сборка Docker-образов (daemon выключен), попиксельное совпадение PNG с DOM.
-- Подробно — `TRACEABILITY.md`, полный реестр рубрик и идей — `docs/FINAL_PLAN.md`.
-
-## Ключевые документы для агента
-1. `AGENTS.md`.
-2. `docs/BUILD_SPEC.md`, `docs/CATEGORIES_SPEC.md`, `docs/YOY_COMPARISON_SPEC.md`.
-3. `docs/FINAL_PLAN.md`.
-4. `TRACEABILITY.md`.
-
-## Готовность к старту визуального дизайна (29.12.2026, решение #61)
-- **Функциональный этап закрыт.** Все 46 рекордов (`featuredNums` 20 по сиду + «Остальная статистика»), OCR треков скриншотами (два формата приложений, перекрытия, строгий Deezer-матчинг), System 1 NLP (вес благодарности **0,5** в `mood`/`person.emotions`/`emojiVibe` и пояснение этого веса), краткие пояснения у всех 14 граней зеркала и 7 осей, зеркало до 7 граней на персональный сид, очистка старого дизайна (#57) — сделаны и проверены.
-- **Контракты стабильны и типизированы:** `Deck` и `deck.schema.json` валидируются тестами при всех комбинациях `privacy`; `recordsLibrary` локальное и не ломает ссылки (`LinkPayload` на 10 первичных слайдов). Все тексты интерфейса русские и централизованы в `web/src/ui/texts.ts`. Визуальный дизайн можно начинать поверх `slide.data` / `deck.recordsLibrary` / `MirrorHighlight.detail` / `texts.axisNotes` без изменения сервера или схем.
-- **CI и локальные гейты зелёные:** GitHub Actions `52391429028` = `success` на `d659e90` (PR #1 закрыт без мёржа, `main` на `9ab581b`); локально `pnpm check` (480 unit, Biome 253, 105,2 KB gzip), Playwright 30/30, `test:release` 1/1, CSP 3/3, `pytest` 98 passed, audit 0. Рабочее дерево чистое, все коммиты запушены.
-- **Сознательно выведено за рамки релиза перед дизайном (#61):** 10 коллективных психотипов `§4.3` (не заказывались и закрыты решением о готовности к дизайну).
-- **Что остаётся за пределами подготовки к дизайну (не блокирует дизайн):**
-  - Прод/стенд: сам прод (домен/TLS, выкатка, OG-превью ссылки в Telegram, AVX2 VPS), сборка и подъём Docker-образа (на этой машине заблокирован старт `wsl.exe` песочницей — команда для обычного терминала: `docker desktop start && docker compose build`).
-  - Физические устройства и ручные проверки: реальные телефоны (iOS Safari, Android Chrome, встроенные браузеры Telegram), ручной скринридер нового интерфейса, попиксельная сверка PNG с новым дизайном (это пункты **самой фазы дизайна/приёмки**, а не недоделанный функционал), ручная разметка человеком 40–50 сленговых окон (`C7`).
+# Task
+Goal: Fix all 14 reported UI, scratch card, pacing, finale card, New Year wishes, background transition, and 4:5 PNG export issues on `feature/wrapped-ui-redesign`.
+Status: IN_PROGRESS (step 1/7)
+Affected files and callers:
+- `web/src/styles/fx.css` (`.fx-beat`, `.foil-card`, stale `.wake-slider` removal, dual-layer thermal crossfade)
+- `web/src/styles/deck.css` (exclude `.fx-beat` from `deck-beat-rise`, word-only wrapping, `.deck-audio-dock` gaps + pause button, compact single-screen layouts, `.finale-card`, `.scratch-*` high-contrast stage, reduced motion)
+- `web/src/styles.css` (word-only wrapping on `.records-*`, `.deck-slide`)
+- `web/src/ui/fx/HoloCard.tsx` (rename CSS card to `.foil-card`, fix `HoloCollectible` shadow depth / export clean DOM collectible option)
+- `web/src/ui/reactbits/HoloCard/HoloCard.css` (prevent `.holo-card__shadow` z=0 diagonal plane intersection via `translateZ(-60px)` / isolation)
+- `web/src/ui/deck/ScratchReveal.tsx` (flat non-tilting scratch stage, dark high-contrast reveal under bright foil cover, subpixel-safe ResizeObserver, 0.35 threshold, mouse drag fallback)
+- `web/src/ui/fx/GrainGradient.tsx` + `web/src/ui/knowns/GrainGradient.tsx` (smooth RGB uniform interpolation + dual-layer thermal crossfade on palette/layout change)
+- `web/src/ui/texts.ts` (humanized New Year wishes, finale card labels)
+- `web/src/ui/deck/SlideDom.tsx` (split tall beats so every beat fits 1 screen, redesign Finale card with nickname/achievements/fun stats, add `finale-wishes` beat, keep `slideActCount` synced)
+- `web/src/ui/navigation/machine.ts` (bump `MAX_SUB_SLIDES` to 12, add optional `subSlideDurationsMs` per segment for density-weighted pacing, keep backwards-compatible defaults)
+- `web/src/ui/navigation/useDeckNavigation.ts` (pass `subSlideDurationsMs` through)
+- `web/src/ui/deck/DeckPlayer.tsx` (weighted per-beat durations, pause button left of mute button, do not auto-open TOC when `finished`, move records actions cleanly inside finale, pass active palette/state)
+- `web/src/render/renderSlide.ts` (`CANONICAL_HEIGHT = 1350` 4:5 vertical, subtle reserved bottom signature, word-only wrapping preferring shrink before char split)
+- `web/src/render/exportPng.ts` (exact 4:5 1080×1350 PNG capture with live WebGL backdrop + palette thermal waves + 540×675 portrait DOM clone inside `.deck-shell` + solid text-clip fallback + reserved bottom signature)
+- Tests: `web/test/render.test.ts`, `web/test/deck.flatten.test.ts`, `web/test/navigation.test.ts`, `e2e/upload.spec.ts`, `scripts/check-csp.mjs` (4:5 assertions, weighted pacing, wishes beat, no auto-TOC on finish)
+Verified APIs (source or doc checked):
+- `web/src/ui/knowns/GrainGradient.tsx` uses `preserveDrawingBuffer: true` (line 480), so `ctx.drawImage(grainCanvas, ...)` captures live pixels safely.
+- `Caddyfile` CSP: `default-src 'self'; img-src 'self' blob: data:;` (no `style-src 'unsafe-inline'` in main document; isolated `data:image/svg+xml` SVG inside `<img>` works with inline styles).
+- No contract/schema changes, no new dependencies.
+Open assumptions:
+- Keep `navReducer` setting `finished: true, mode: "explore"` on final tick so existing `navigation.test.ts` assertions remain valid; `DeckPlayer` keeps TOC closed automatically when `nav.state.finished` is true (user can still toggle via Escape if desired? Actually check `resolveKey("Escape", "explore")`).
+Plan:
+- [ ] Step 1: Fix CSS blur (`.fx-beat` override), word-only wrapping, stale `.wake-slider` double nesting, `.deck-audio-dock` button spacing, and `.foil-card` / `HoloCard.css` shadow depth.
+- [ ] Step 2: Fix `ScratchReveal` (flat high-contrast scratch stage, subpixel-safe paint, snappy reveal) and build crisp large `.finale-card` (nickname, top achievements, fun stats, no mosaic/confetti).
+- [ ] Step 3: Split overloaded beats in `SlideDom.tsx` + `slideActCount()` + compact CSS so every single beat fits 1 screen; add humanized New Year wishes beat (`finale-wishes`) in `texts.ts` and `SlideDom.tsx`.
+- [ ] Step 4: Add density-weighted per-beat durations in `machine.ts` / `useDeckNavigation.ts` / `DeckPlayer.tsx`, pause button left of mute button, prevent auto-opening TOC on finish, move records actions inside finale.
+- [ ] Step 5: Add smooth animated background crossfade across slide switches in `GrainGradient.tsx` + `knowns/GrainGradient.tsx` + `fx.css`.
+- [ ] Step 6: Rebuild 4:5 (1080×1350) PNG export in `exportPng.ts` and `renderSlide.ts` matching live colors, palette, spacing, fonts, and reserved small bottom `Telegram Wrapped 2026` signature.
+- [ ] Step 7: Update tests, run typecheck/biome/targeted vitest/build/Playwright verification including visual screenshot checks of every slide & exported PNG, fix any overflow or mismatch, commit cleanly.
+Later (out of scope, do not do now):
+- Real device iOS Safari / Android Chrome / VPS smoke testing.
+Log:
+- Recon complete; all 14 root causes verified directly in source.

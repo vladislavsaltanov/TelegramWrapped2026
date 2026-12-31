@@ -127,7 +127,7 @@ class FakeContext {
   }
 }
 
-const ASSETS: RenderAssets = { width: 1080, height: 1920 };
+const ASSETS: RenderAssets = { width: 1080, height: 1350 };
 
 function render(
   slide: DeckSlide,
@@ -648,7 +648,7 @@ const minimalSlides: DeckSlide[] = [
 describe("renderSlide", () => {
   it("exposes canonical size constants and export helpers", () => {
     expect(CANONICAL_WIDTH).toBe(1080);
-    expect(CANONICAL_HEIGHT).toBe(1920);
+    expect(CANONICAL_HEIGHT).toBe(1350);
     expect(T_END).toBe(1);
     expect(typeof exportPng.slideToPng).toBe("function");
     expect(typeof exportPng.downloadBlob).toBe("function");
@@ -665,7 +665,7 @@ describe("renderSlide", () => {
             call.args[0] === 0 &&
             call.args[1] === 0 &&
             call.args[2] === 1080 &&
-            call.args[3] === 1920,
+            call.args[3] === 1350,
         );
         expect(background, `${slide.kind} background`).toBeDefined();
         expect(ctx.texts.length, `${slide.kind} text`).toBeGreaterThan(0);

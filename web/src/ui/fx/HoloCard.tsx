@@ -130,7 +130,11 @@ export interface HoloCardProps {
  * React Bits Holo Card + Spotify Wrapped 2026 trading-card spine aesthetic.
  * Hook-free pointer tracking via event.currentTarget for zero overhead and pure VNode testability.
  */
-export function HoloCard({
+export function HoloCard(props: HoloCardProps) {
+  return <FoilCard {...props} />;
+}
+
+export function FoilCard({
   children,
   variant = "dark",
   spine = "2026 WRAPPED",
@@ -164,8 +168,8 @@ export function HoloCard({
   };
 
   const classes = [
-    "holo-card",
-    variant === "foil" ? "holo-card--foil" : "holo-card--dark",
+    "foil-card",
+    variant === "foil" ? "foil-card--foil" : "foil-card--dark",
     cls ?? "",
   ]
     .filter(Boolean)
@@ -173,12 +177,12 @@ export function HoloCard({
 
   return (
     <div class={classes} onPointerMove={onMove} onPointerLeave={onLeave}>
-      <div class="holo-card__inner">
-        <div class="holo-card__sheen" aria-hidden="true" />
-        <div class="holo-card__body">
-          <div class="holo-card__content">{children}</div>
+      <div class="foil-card__inner">
+        <div class="foil-card__sheen" aria-hidden="true" />
+        <div class="foil-card__body">
+          <div class="foil-card__content">{children}</div>
           {spine ? (
-            <div class="holo-card__spine" aria-hidden="true">
+            <div class="foil-card__spine" aria-hidden="true">
               <span>{spine}</span>
               {serial ? <span>{serial}</span> : null}
             </div>

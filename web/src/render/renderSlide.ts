@@ -31,7 +31,7 @@ export interface RenderAssets {
 }
 
 export const CANONICAL_WIDTH = 1080;
-export const CANONICAL_HEIGHT = 1920;
+export const CANONICAL_HEIGHT = 1350;
 export const T_END = 1;
 
 const SEGMENT_SEC = 30;
@@ -213,13 +213,17 @@ function wrapLines(ctx: Canvas2D, text: string, maxWidth: number): string[] {
     }
     if (ctx.measureText(word).width <= maxWidth) {
       current = word;
-    } else {
+    } else if (word.length > 24) {
+      // Only break exceptionally long non-word tokens (URLs/hashes); keep real words intact.
       const parts = splitLongToken(ctx, word, maxWidth);
       for (let index = 0; index < parts.length - 1; index += 1) {
         const part = parts[index];
         if (part !== undefined) lines.push(part);
       }
       current = parts[parts.length - 1] ?? "";
+    } else {
+      lines.push(word);
+      current = "";
     }
   }
   if (current !== "") lines.push(current);
@@ -474,61 +478,136 @@ function grainRandom(seed: number): () => number {
   };
 }
 
+export interface BackgroundPaletteStops {
+  topInner: string;
+  topMid: string;
+  topOuter: string;
+  bottomInner: string;
+  bottomMid: string;
+  bottomOuter: string;
+}
+
+const BACKDROP_PALETTES: Readonly<Record<string, BackgroundPaletteStops>> = {
+  "pine-champagne": {
+    topInner: "rgba(147, 211, 244, 0.24)",
+    topMid: "rgba(121, 201, 143, 0.30)",
+    topOuter: "rgba(243, 166, 100, 0.14)",
+    bottomInner: "rgba(243, 166, 100, 0.26)",
+    bottomMid: "rgba(229, 123, 118, 0.20)",
+    bottomOuter: "rgba(121, 201, 143, 0.14)",
+  },
+  "hearth-coral": {
+    topInner: "rgba(243, 166, 100, 0.28)",
+    topMid: "rgba(229, 123, 118, 0.32)",
+    topOuter: "rgba(138, 48, 52, 0.18)",
+    bottomInner: "rgba(229, 123, 118, 0.28)",
+    bottomMid: "rgba(243, 166, 100, 0.24)",
+    bottomOuter: "rgba(121, 201, 143, 0.10)",
+  },
+  "winter-twilight": {
+    topInner: "rgba(210, 240, 255, 0.24)",
+    topMid: "rgba(147, 211, 244, 0.30)",
+    topOuter: "rgba(42, 92, 122, 0.20)",
+    bottomInner: "rgba(121, 201, 143, 0.24)",
+    bottomMid: "rgba(147, 211, 244, 0.24)",
+    bottomOuter: "rgba(229, 123, 118, 0.10)",
+  },
+  "holo-foil": {
+    topInner: "rgba(243, 166, 100, 0.26)",
+    topMid: "rgba(147, 211, 244, 0.26)",
+    topOuter: "rgba(229, 123, 118, 0.18)",
+    bottomInner: "rgba(147, 211, 244, 0.24)",
+    bottomMid: "rgba(121, 201, 143, 0.20)",
+    bottomOuter: "rgba(243, 166, 100, 0.16)",
+  },
+};
+
+/**
+ * Draw palette-matched thermal contour overlay (used both by the offline
+ * renderer and layered atop the captured live WebGL canvas during PNG export).
+ */
+export function drawThermalOverlay(
+  ctx: Canvas2D,
+  width: number,
+  height: number,
+  paletteName = "pine-champagne",
+): void {
+  const stops =
+    BACKDROP_PALETTES[paletteName] ?? BACKDROP_PALETTES["pine-champagne"];
+  if (!stops) return;
+
+  const top = ctx.createLinearGradient(0, 0, 0, height * 0.44);
+  top.addColorStop(0, stops.topInner);
+  top.addColorStop(0.45, stops.topMid);
+  top.addColorStop(0.75, stops.topOuter);
+  top.addColorStop(1, "rgba(19, 19, 22, 0)");
+  ctx.fillStyle = top;
+  ctx.fillRect(0, 0, width, height * 0.44);
+
+  const bottom = ctx.createLinearGradient(0, height * 0.56, 0, height);
+  bottom.addColorStop(0, "rgba(19, 19, 22, 0)");
+  bottom.addColorStop(0.32, stops.bottomOuter);
+  bottom.addColorStop(0.68, stops.bottomMid);
+  bottom.addColorStop(1, stops.bottomInner);
+  ctx.fillStyle = bottom;
+  ctx.fillRect(0, height * 0.56, width, height * 0.44);
+
+  // Calm center radial vignette matching .grain-gradient__vignette in fx.css.
+  const cx = width / 2;
+  const cy = height / 2;
+  const r = Math.max(width, height) * 0.65;
+  if (typeof ctx.createRadialGradient === "function") {
+    const vig = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+    vig.addColorStop(0, "rgba(19, 19, 22, 0.88)");
+    vig.addColorStop(0.55, "rgba(19, 19, 22, 0.58)");
+    vig.addColorStop(1, "rgba(19, 19, 22, 0.06)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    const centre = ctx.createLinearGradient(0, height * 0.16, 0, height * 0.84);
+    centre.addColorStop(0, "rgba(19, 19, 22, 0)");
+    centre.addColorStop(0.5, "rgba(19, 19, 22, 0.62)");
+    centre.addColorStop(1, "rgba(19, 19, 22, 0)");
+    ctx.fillStyle = centre;
+    ctx.fillRect(0, height * 0.16, width, height * 0.68);
+  }
+}
+
 /**
  * Story backdrop: warm graphite, thermal glow along the top and bottom edges,
- * a calm centre for the type, and a film-grain pass. Only linear gradients are
- * used so the renderer keeps working on minimal canvas implementations.
+ * a calm centre for the type, and a film-grain pass.
  */
 export function drawBackground(
   ctx: Canvas2D,
   width: number,
   height: number,
+  paletteName = "pine-champagne",
 ): void {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
 
-  const top = ctx.createLinearGradient(0, 0, 0, height * 0.46);
-  top.addColorStop(0, "rgba(121, 201, 143, 0.30)");
-  top.addColorStop(0.35, "rgba(37, 87, 60, 0.20)");
-  top.addColorStop(1, "rgba(22, 21, 25, 0)");
-  ctx.fillStyle = top;
-  ctx.fillRect(0, 0, width, height * 0.46);
-
-  const bottom = ctx.createLinearGradient(0, height * 0.54, 0, height);
-  bottom.addColorStop(0, "rgba(22, 21, 25, 0)");
-  bottom.addColorStop(0.6, "rgba(243, 166, 100, 0.16)");
-  bottom.addColorStop(1, "rgba(229, 123, 118, 0.26)");
-  ctx.fillStyle = bottom;
-  ctx.fillRect(0, height * 0.54, width, height * 0.46);
-
-  // Darken the reading band so the type keeps its contrast.
-  const centre = ctx.createLinearGradient(0, height * 0.18, 0, height * 0.82);
-  centre.addColorStop(0, "rgba(22, 21, 25, 0)");
-  centre.addColorStop(0.5, "rgba(22, 21, 25, 0.62)");
-  centre.addColorStop(1, "rgba(22, 21, 25, 0)");
-  ctx.fillStyle = centre;
-  ctx.fillRect(0, height * 0.18, width, height * 0.64);
+  drawThermalOverlay(ctx, width, height, paletteName);
 
   const random = grainRandom(2026);
-  const specks = 1500;
+  const specks = 1200;
   const size = Math.max(2, Math.round(width / 540));
   for (let index = 0; index < specks; index += 1) {
     const x = Math.round(random() * width);
     const y = Math.round(random() * height);
     const light = random() > 0.5;
     ctx.fillStyle = light
-      ? `rgba(246, 242, 235, ${(0.03 + random() * 0.06).toFixed(3)})`
-      : `rgba(0, 0, 0, ${(0.05 + random() * 0.09).toFixed(3)})`;
+      ? `rgba(246, 242, 235, ${(0.025 + random() * 0.045).toFixed(3)})`
+      : `rgba(0, 0, 0, ${(0.04 + random() * 0.07).toFixed(3)})`;
     ctx.fillRect(x, y, size, size);
   }
 }
 
 export function drawFooter(ctx: Canvas2D, width: number, height: number): void {
-  ctx.fillStyle = "rgba(246,242,235,0.5)";
+  ctx.fillStyle = "rgba(246, 242, 235, 0.52)";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  setFont(ctx, 30, 700, "condensed");
-  ctx.fillText(texts.slides.footer.toUpperCase(), width / 2, height - 72);
+  setFont(ctx, 22, 700, "condensed");
+  ctx.fillText(texts.slides.footer.toUpperCase(), width / 2, height - 30);
 }
 
 function drawProgress(
@@ -2658,32 +2737,44 @@ export function renderSlide(
   drawBackground(ctx, width, height);
   ctx.save();
   ctx.globalAlpha = 1;
+  // Offline fallback panel heights are authored for 1920 px; scale uniformly
+  // into shorter canvases (e.g. 4:5 1350 px) so no panel is clipped or dropped.
+  const layoutHeight = height < 1600 ? 1920 : height;
+  const layoutScale = height / layoutHeight;
+  if (layoutScale < 1 && typeof ctx.scale === "function") {
+    const reserve = 68;
+    const fit = Math.min(layoutScale, (height - reserve) / (layoutHeight - 60));
+    ctx.translate((width - width * fit) / 2, 0);
+    ctx.scale(fit, fit);
+  }
   switch (slide.kind) {
     case "prologue":
-      renderPrologue(ctx, slide, slide.data, width, height, palette);
+      renderPrologue(ctx, slide, slide.data, width, layoutHeight, palette);
       break;
     case "chapter":
-      renderChapter(ctx, slide, slide.data, width, height, palette);
+      renderChapter(ctx, slide, slide.data, width, layoutHeight, palette);
       break;
     case "riddle":
-      renderRiddle(ctx, slide, slide.data, width, height, time);
+      renderRiddle(ctx, slide, slide.data, width, layoutHeight, time);
       break;
     case "spikeDay":
       renderSpikeDay(ctx, slide, slide.data, width, palette);
       break;
     case "words":
-      renderWords(ctx, slide, slide.data, width, height, palette);
+      renderWords(ctx, slide, slide.data, width, layoutHeight, palette);
       break;
     case "mirror":
-      renderMirror(ctx, slide, slide.data, width, height, palette);
+      renderMirror(ctx, slide, slide.data, width, layoutHeight, palette);
       break;
     case "finale":
-      renderFinale(ctx, slide, slide.data, width, height, palette);
+      renderFinale(ctx, slide, slide.data, width, layoutHeight, palette);
       break;
     case "record":
-      renderRecord(ctx, slide, slide.data, width, height, palette);
+      renderRecord(ctx, slide, slide.data, width, layoutHeight, palette);
       break;
   }
+  ctx.restore();
+  ctx.save();
   drawProgress(ctx, width, height, time);
   drawFooter(ctx, width, height);
   ctx.restore();

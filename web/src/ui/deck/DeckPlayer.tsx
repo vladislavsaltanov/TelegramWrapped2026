@@ -19,8 +19,8 @@ import {
   ClickSparkLayer,
   GrainGradient,
   IconDownload,
-  IconGrid,
-  IconTrophy,
+  IconPause,
+  IconPlay,
   IconVolume,
   IconVolumeMute,
   SpecularButton,
@@ -31,13 +31,14 @@ import {
 import {
   carouselProps,
   DeckNavigationAnnouncer,
+  pauseButtonLabel,
   slideProps,
   useDeckNavigation,
 } from "../navigation/index.ts";
 import { soundtrackTexts } from "../soundtrack/soundtrackTexts.ts";
 import { texts } from "../texts.ts";
 import { ReceiptsTables, RecordsLibraryPanel } from "./RecordsLibraryPanel.tsx";
-import { SlideDom, slideActCount } from "./SlideDom.tsx";
+import { SlideDom, slideActCount, slideBeatDurationsMs } from "./SlideDom.tsx";
 
 export interface DeckPlayerProps {
   deck: Deck;
@@ -102,17 +103,29 @@ export function DeckPlayer({
   // press of → always means "the next idea" (owner rule: Spotify-style, one
   // idea per screen, no hidden beats inside a slide).
   const flatBySegment = deck.segments.map((segment) => {
-    const entries: Array<{ slide: DeckSlide; actIndex: number }> = [];
+    const entries: Array<{
+      slide: DeckSlide;
+      actIndex: number;
+      durationMs: number;
+    }> = [];
     for (const item of segment.slides) {
       const count = slideActCount(item, deck.mode);
+      const durations = slideBeatDurationsMs(item, deck.mode);
       for (let act = 0; act < count; act += 1) {
-        entries.push({ slide: item, actIndex: act });
+        entries.push({
+          slide: item,
+          actIndex: act,
+          durationMs: durations[act] ?? 10_000,
+        });
       }
     }
     return entries;
   });
   const segmentSlideCounts = flatBySegment.map((entries) =>
     Math.max(1, entries.length),
+  );
+  const subSlideDurationsMs = flatBySegment.map((entries) =>
+    entries.map((entry) => entry.durationMs),
   );
   const riddleSubIndices = flatBySegment.map((entries) =>
     entries
@@ -128,6 +141,7 @@ export function DeckPlayer({
   const nav = useDeckNavigation({
     count: deck.segments.length,
     segmentSlideCounts,
+    subSlideDurationsMs,
     riddleIndices,
     riddleSubIndices,
     segmentDurationMs: 30_000,
@@ -463,7 +477,7 @@ export function DeckPlayer({
         </aside>
       ) : null}
 
-      {/* Top-right single translucent circular mute button + desktop hover-reveal WakeSlider */}
+      {/* Top-right dock: hover-reveal WakeSlider, pause circle, mute circle */}
       <div class="deck-audio-dock" data-nav-ignore="true">
         <div class="deck-audio-dock__slider">
           <WakeSlider
@@ -474,6 +488,15 @@ export function DeckPlayer({
             }}
           />
         </div>
+        <button
+          type="button"
+          class={`deck-circle-btn deck-pause-btn${nav.state.paused ? " is-paused" : ""}`}
+          aria-label={pauseButtonLabel(nav.state)}
+          aria-pressed={nav.state.paused}
+          onClick={nav.togglePause}
+        >
+          {nav.state.paused ? <IconPlay size={17} /> : <IconPause size={17} />}
+        </button>
         <button
           type="button"
           class={`deck-circle-btn deck-mute-btn${isMuted ? " is-muted" : ""}`}
@@ -534,6 +557,11 @@ export function DeckPlayer({
                   onShare={() => {
                     void handleShare();
                   }}
+                  canOpenRecords={Boolean(
+                    deck.recordsLibrary &&
+                      deck.recordsLibrary.totalAvailable > 0,
+                  )}
+                  onOpenRecords={openRecordsPanel}
                 />
               ) : (
                 <p>{texts.noSlide}</p>
@@ -544,32 +572,6 @@ export function DeckPlayer({
       </div>
 
       <p class="sr-only">{viewSlide ? slideToText(viewSlide) : ""}</p>
-
-      {/* Finale-only extra stats actions live cleanly above the fold inside Finale */}
-      {slide?.kind === "finale" &&
-      deck.recordsLibrary &&
-      deck.recordsLibrary.totalAvailable > 0 ? (
-        <div class="records-finale-actions" data-nav-ignore="true">
-          <SpecularButton
-            variant="ghost"
-            class="records-finale-showcase-btn"
-            data-testid="records-showcase-button"
-            onClick={() => openRecordsPanel("showcase")}
-          >
-            <IconTrophy size={16} />
-            <span>{texts.recordsLibrary.ui.showcaseButton}</span>
-          </SpecularButton>
-          <SpecularButton
-            variant="ghost"
-            class="records-finale-other-btn"
-            data-testid="records-other-stats-button"
-            onClick={() => openRecordsPanel("other")}
-          >
-            <IconGrid size={16} />
-            <span>{texts.recordsLibrary.ui.otherButton}</span>
-          </SpecularButton>
-        </div>
-      ) : null}
 
       {/* Share result overlay when a 7-day link was created from Finale */}
       {linksEnabled &&
@@ -626,8 +628,8 @@ export function DeckPlayer({
         </section>
       ) : null}
 
-      {/* Explore overlay (opened via Escape key) */}
-      {nav.state.mode === "explore" ? (
+      {/* Explore overlay — never auto-open when presentation finishes on New Year wishes */}
+      {nav.state.mode === "explore" && !nav.state.finished ? (
         <aside
           class="explore-panel"
           data-nav-ignore="true"

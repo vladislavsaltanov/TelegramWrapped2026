@@ -82,12 +82,8 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
   const bytes = await readFile(filePath as string);
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   expect(bytes.readUInt32BE(16)).toBe(1080);
-  // Export renders what is on screen at the viewport's aspect ratio.
-  const vp = page.viewportSize();
-  expect(vp).not.toBeNull();
-  expect(bytes.readUInt32BE(20)).toBe(
-    Math.round((1080 * (vp?.height ?? 1)) / (vp?.width ?? 1)),
-  );
+  // Exports are always vertical 4:5 (1080×1350) regardless of window aspect.
+  expect(bytes.readUInt32BE(20)).toBe(1350);
   expect(bytes.byteLength).toBeGreaterThan(10_000);
 });
 

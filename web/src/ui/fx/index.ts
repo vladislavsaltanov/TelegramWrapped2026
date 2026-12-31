@@ -22,6 +22,7 @@ export {
   type ThermalPaletteName,
 } from "./GrainGradient.tsx";
 export {
+  FoilCard,
   HoloCard,
   type HoloCardProps,
   HoloCollectible,

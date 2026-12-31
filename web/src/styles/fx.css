@@ -29,6 +29,7 @@
   filter: blur(22px) saturate(1.12);
   mix-blend-mode: screen;
   opacity: 0.9;
+  transition: opacity 720ms ease-out;
   mask-image: radial-gradient(
     ellipse 46% 56% at 50% 50%,
     #000 0%,
@@ -41,6 +42,34 @@
     rgba(0, 0, 0, 0.78) 46%,
     transparent 84%
   );
+}
+
+.grain-gradient__thermal-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 720ms ease-out;
+}
+
+.grain-gradient__thermal-layer--prev {
+  z-index: 1;
+  opacity: 0;
+  animation: grain-layer-fade-out 760ms ease-out forwards;
+}
+
+.grain-gradient__thermal-layer--curr {
+  z-index: 1;
+  opacity: 1;
+}
+
+@keyframes grain-layer-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 .grain-gradient__thermal--top {
@@ -401,8 +430,8 @@
   display: block;
 }
 
-/* === 4. Holo Card (Spotify Wrapped 2026 Collectible Card & Foil Pack) === */
-.holo-card {
+/* === 4. Foil Card (CSS Collectible Card & Scratch Frame — separate from WebGL .holo-card) === */
+.foil-card {
   --hc-rx: 0deg;
   --hc-ry: 0deg;
   --hc-px: 50%;
@@ -413,7 +442,7 @@
   transform-style: preserve-3d;
 }
 
-.holo-card__inner {
+.foil-card__inner {
   position: relative;
   border-radius: 36px 20px 20px 20px;
   overflow: hidden;
@@ -429,7 +458,7 @@
   will-change: transform;
 }
 
-.holo-card--foil .holo-card__inner {
+.foil-card--foil .foil-card__inner {
   background: linear-gradient(132deg,
       #f5cca2 0%,
       #f1bab6 26%,
@@ -440,40 +469,40 @@
   border-color: rgba(255, 255, 255, 0.58);
 }
 
-.holo-card__sheen {
+.foil-card__sheen {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 3;
-  opacity: calc(0.28 + var(--hc-active) * 0.42);
+  opacity: calc(0.24 + var(--hc-active) * 0.36);
   mix-blend-mode: color-dodge;
   background:
     radial-gradient(circle at var(--hc-px) var(--hc-py),
-      rgba(255, 255, 255, 0.58) 0%,
-      rgba(243, 166, 100, 0.28) 24%,
-      rgba(147, 211, 244, 0.24) 48%,
+      rgba(255, 255, 255, 0.54) 0%,
+      rgba(243, 166, 100, 0.24) 24%,
+      rgba(147, 211, 244, 0.2) 48%,
       transparent 72%),
     repeating-linear-gradient(118deg,
-      rgba(255, 255, 255, 0.06) 0px,
-      rgba(255, 255, 255, 0.06) 2px,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 2px,
       transparent 2px,
       transparent 7px);
   transition: opacity 220ms var(--ease-expo);
 }
 
-.holo-card__body {
+.foil-card__body {
   position: relative;
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.holo-card__content {
+.foil-card__content {
   padding: 20px 22px;
   min-width: 0;
 }
 
-.holo-card__spine {
+.foil-card__spine {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -490,68 +519,17 @@
   user-select: none;
 }
 
-.holo-card--foil .holo-card__spine {
+.foil-card--foil .foil-card__spine {
   border-left-color: rgba(20, 19, 24, 0.16);
   background: rgba(255, 255, 255, 0.26);
 }
 
-/* === 5. Wake Slider (Volume) === */
-.wake-slider {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 118px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  background: rgba(244, 241, 234, 0.07);
-  border: 1px solid var(--hairline);
-}
-
-.wake-slider:focus-within {
-  border-color: var(--scene-accent);
-  box-shadow: 0 0 0 2px var(--scene-accent-soft);
-}
-
-.wake-slider__bars {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2.5px;
-  width: 96px;
-  height: 20px;
-  pointer-events: none;
-}
-
-.wake-slider__bar {
-  width: 2.5px;
-  border-radius: 2px;
-  background: rgba(244, 241, 234, 0.24);
-  transition:
-    height 110ms var(--ease-expo),
-    background-color 140ms ease;
-}
-
-.wake-slider__bar.is-filled {
-  background: var(--scene-accent);
-}
-
-.wake-slider__bar.is-wake {
-  background: var(--ink-primary);
-}
-
-.wake-slider__input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  opacity: 0;
-  cursor: pointer;
-  z-index: 2;
+/* === 5. Wake Slider (Volume) ===
+   Outer pill chrome belongs solely to .deck-audio-dock__slider; styling
+   .wake-slider here too produced a double nested border. */
+.wrapped-wake-slider .wake-slider__track {
+  height: 28px;
+  min-height: 28px;
 }
 
 /* === 6. Specular Button === */
@@ -886,14 +864,14 @@
 @keyframes fx-blur-word-in {
   0% {
     opacity: 0;
-    filter: blur(11px);
-    transform: translateY(14px) scale(0.96);
+    filter: blur(10px);
+    transform: translateY(12px) scale(0.97);
   }
 
   100% {
     opacity: 1;
-    filter: blur(0);
-    transform: translateY(0) scale(1);
+    filter: none;
+    transform: none;
   }
 }
 
@@ -970,14 +948,14 @@
 @keyframes fx-beat-enter {
   0% {
     opacity: 0;
-    filter: blur(8px);
-    transform: translateY(18px) scale(0.975);
+    filter: blur(6px);
+    transform: translateY(16px) scale(0.98);
   }
 
   100% {
     opacity: 1;
-    filter: blur(0);
-    transform: translateY(0) scale(1);
+    filter: none;
+    transform: none;
   }
 }
 
@@ -1021,6 +999,7 @@
 @media (prefers-reduced-motion: reduce) {
   .grain-gradient__thermal--top,
   .grain-gradient__thermal--bottom,
+  .grain-gradient__thermal-layer--prev,
   .story-act.is-active,
   .star-border__beam,
   .shiny-text,
@@ -1028,6 +1007,10 @@
   .fx-blur-text__word,
   .fx-beat {
     animation: none !important;
+  }
+
+  .grain-gradient__thermal-layer--prev {
+    display: none;
   }
 
   .fx-blur-text__word,
@@ -1042,7 +1025,7 @@
     color: var(--scene-accent);
   }
 
-  .holo-card__inner,
+  .foil-card__inner,
   .tilted-card {
     transform: none !important;
   }

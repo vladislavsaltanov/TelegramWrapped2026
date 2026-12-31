@@ -30,3 +30,4 @@ flags.json
 *.log
 web/public/tesseract
 web/public/tessdata
+www

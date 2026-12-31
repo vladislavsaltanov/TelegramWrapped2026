@@ -193,6 +193,10 @@
   position: relative;
   width: 100%;
   display: grid;
+  /* Keep the visible act on the optical middle of the slide: the stage is
+     floor-sized to the viewport rather than to the tallest (hidden) act. */
+  min-height: clamp(220px, 52vh, 460px);
+  align-content: center;
 }
 
 .story-act {
@@ -203,11 +207,12 @@
   align-items: center;
 }
 
+/* Hidden acts must not size the stage: only the active beat takes space, so
+   the header+act group centers on the slide instead of hanging off the top
+   above an invisible column reserved for acts nobody is looking at. */
 .story-act.is-upcoming,
 .story-act.is-past {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  display: none;
 }
 
 .story-act.is-active {

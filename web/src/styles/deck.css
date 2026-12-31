@@ -339,13 +339,14 @@
 
 /* Auto-margin centering: with spare space the slide is vertically centered;
    when the content is taller than the slide the margins collapse to zero and
-   the content scrolls from its top instead of being cropped above the fold
-   (the "card cut off at the top" bug). */
-.deck-shell .deck-slide > .slide-header {
+   the content scrolls from its top instead of being cropped above the fold.
+   :first/:last-child — the header sits inside a Beat wrapper, so class
+   selectors alone missed it and every slide hung off the top. */
+.deck-shell .deck-slide > :first-child {
   margin-top: auto;
 }
 
-.deck-shell .deck-slide > .slide-content {
+.deck-shell .deck-slide > :last-child {
   margin-bottom: auto;
 }
 
@@ -361,11 +362,11 @@
 
 /* Real story transition: the incoming slide rises out of a soft blur while
    the chrome stays still. Inner beats stagger on top of this base. */
-.deck-shell .deck-slide > .slide-header {
+.deck-shell .deck-slide > :first-child {
   animation: deck-header-enter 560ms var(--ease-expo) both;
 }
 
-.deck-shell .deck-slide > .slide-content {
+.deck-shell .deck-slide > :last-child {
   animation: deck-content-enter 620ms var(--ease-expo) 120ms both;
 }
 
@@ -1428,6 +1429,109 @@
   .editorial-two-col {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
+  }
+}
+
+/* Landscape / short-wide windows: height is scarce, width is free — trim the
+   vertical chrome and let the display type go bigger, Wrapped-style. */
+@media (orientation: landscape) and (max-height: 700px) {
+  .deck-shell .deck-slide {
+    padding-top: calc(max(56px, env(safe-area-inset-top, 16px) + 38px));
+    padding-bottom: calc(max(30px, env(safe-area-inset-bottom, 16px) + 18px));
+    gap: clamp(14px, 2.4vh, 22px);
+  }
+
+  .deck-shell .slide-kicker {
+    font-size: 1.08rem;
+  }
+
+  .deck-shell .slide-title {
+    font-size: clamp(1.9rem, 4.8vw, 3.4rem);
+  }
+
+  .wrapped-hero-number {
+    font-size: clamp(4rem, 13vw, 9rem);
+  }
+
+  .wrapped-hero-unit {
+    font-size: clamp(1.3rem, 3.2vw, 2.1rem);
+  }
+
+  .editorial-stat dd {
+    font-size: clamp(1.6rem, 4.2vw, 2.7rem);
+  }
+
+  .editorial-list__v {
+    font-size: 1.24rem;
+  }
+
+  .editorial-rank-row__word {
+    font-size: clamp(1.15rem, 2.9vw, 1.55rem);
+  }
+
+  .record-fact__value {
+    font-size: clamp(2.6rem, 7.2vw, 5rem);
+  }
+
+  .record-fact__label {
+    font-size: 1.05rem;
+    max-width: 54ch;
+  }
+
+  .award-title {
+    font-size: clamp(3rem, 9vw, 6.5rem);
+  }
+
+  .award-metric {
+    font-size: clamp(2.6rem, 7.6vw, 5rem);
+  }
+
+  .mirror-holo__name {
+    font-size: clamp(2.6rem, 6.4vw, 4.4rem);
+  }
+
+  .thermal-vbar__col {
+    height: clamp(130px, 30vh, 200px);
+  }
+}
+
+/* Very short landscape (rotated phones): compact stat rows so a 3-record
+   slide fits without scrolling. */
+@media (orientation: landscape) and (max-height: 460px) {
+  .deck-shell .slide-title {
+    font-size: clamp(1.7rem, 4vw, 2.6rem);
+  }
+
+  .wrapped-hero-number {
+    font-size: clamp(3.2rem, 10vw, 6rem);
+  }
+
+  .records-list {
+    gap: 12px;
+  }
+
+  .record-fact--editorial {
+    gap: 3px;
+  }
+
+  .record-fact__value {
+    font-size: clamp(1.9rem, 4.6vw, 2.9rem);
+  }
+
+  .record-fact__label {
+    font-size: 0.92rem;
+  }
+
+  .editorial-list__row {
+    padding: 6px 0;
+  }
+
+  .award-title {
+    font-size: clamp(2.4rem, 7vw, 4.4rem);
+  }
+
+  .award-metric {
+    font-size: clamp(2rem, 5.6vw, 3.4rem);
   }
 }
 @media (prefers-reduced-motion: reduce) {

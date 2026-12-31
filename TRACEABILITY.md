@@ -10,6 +10,12 @@
 - `pnpm run test:e2e` → **30/30 passed** в Chromium (6 workers, включая 2 теста `e2e/ocr.spec.ts` с реальным WASM `tesseract.js` под продовой CSP: однострочный и нумерованный двухстрочный списки с перекрытием). `pnpm audit` → **0 известных уязвимостей**.
 - `node scripts/check-csp.mjs` → **3/3 PASS** (demo deck, upload+preview+PNG, share link+viewer) с настоящей CSP из `Caddyfile`; прогон с `pipefail`, exit code 0.
 
+Сверка 31.12.2026 (ветка `feature/wrapped-ui-redesign`, до коммита; локальная машина Windows, Chromium headless Playwright):
+- `npx tsc --noEmit -p web/tsconfig.json` → 0 ошибок; `npx biome check web/src e2e` → 0 ошибок (27 warnings `noNonNullAssertion` в портах React Bits / Knowns); `npx vitest run` → **483/483 passed** (53 файла); `vite build` + `scripts/check-size.mjs` → **118.5 KB gzip** (лимит 150 KB).
+- `npx playwright test --workers=1` → **30/30 passed**. Параллельный прогон (6 воркеров) даёт флаки по таймаутам разбора файла — гонять e2e последовательно.
+- Визуальный прогон (собственный CSP-сервер с заголовками из `Caddyfile`, моки `/api/config`, desktop 1440×900 + mobile 390×844): нарушений CSP **0** (было 3 на старте из-за `<style>` в `TextPressure`), скретч раскрывается указателем, PNG скачивается, финал и панель рекордов проверены на обоих размерах.
+- `cd server && uv run pytest` в эту сессию **не запускался**; `pnpm run check` целиком не запускался (отдельные шаги — да); `node scripts/check-csp.mjs` не запускался.
+
 ## L0 — готовность основы
 
 | Проверка | Как проверяется | Статус |

@@ -17,15 +17,27 @@
 }
 
 .deck-shell .deck-seg-bar {
+  position: relative;
   height: 2.5px;
   min-height: 2.5px;
   padding: 0;
   border: none;
   border-radius: var(--radius-pill);
   background: rgba(244, 241, 234, 0.2);
+  overflow: hidden;
   transition:
     background-color 220ms ease,
     transform 180ms var(--ease-expo);
+}
+
+.deck-seg-bar__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ink-primary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 240ms var(--ease-expo);
 }
 
 .deck-shell .deck-seg-bar:hover {
@@ -39,8 +51,8 @@
 
 .deck-shell .deck-seg-bar.is-current,
 .deck-shell .deck-seg-bar[aria-current="step"] {
-  background: var(--ink-primary);
-  box-shadow: 0 0 10px rgba(244, 241, 234, 0.45);
+  background: rgba(244, 241, 234, 0.26);
+  box-shadow: 0 0 10px rgba(244, 241, 234, 0.3);
 }
 
 /* Shared translucent circular floating icon button (mute top-right, PNG bottom-right) */
@@ -76,7 +88,7 @@
   transform: scale(0.95);
 }
 
-/* Top-right audio dock: ONLY circular mute visible at rest; WakeSlider glides open on hover (desktop) */
+/* Top-right audio dock: pause left of mute (same circle style); WakeSlider glides open left of pause on hover */
 .deck-audio-dock {
   position: fixed;
   top: calc(max(18px, env(safe-area-inset-top, 18px)) + 4px);
@@ -84,7 +96,7 @@
   z-index: 15;
   display: inline-flex;
   align-items: center;
-  gap: 0;
+  gap: 8px;
   padding: 0;
   border-radius: var(--radius-pill);
 }
@@ -96,7 +108,7 @@
   max-width: 0;
   opacity: 0;
   padding: 0;
-  margin-right: 0;
+  margin-right: -8px;
   pointer-events: none;
   border-radius: var(--radius-pill);
   background: rgba(20, 19, 24, 0.62);
@@ -118,13 +130,18 @@
 
   .deck-audio-dock:hover .deck-audio-dock__slider,
   .deck-audio-dock:focus-within .deck-audio-dock__slider {
-    max-width: 164px;
+    max-width: 168px;
     opacity: 1;
-    padding: 4px 12px;
-    margin-right: 8px;
+    padding: 5px 14px;
+    margin-right: 0;
     pointer-events: auto;
     border-color: rgba(244, 241, 234, 0.16);
   }
+}
+
+.deck-pause-btn.is-paused {
+  border-color: var(--scene-accent);
+  color: var(--scene-accent);
 }
 
 .deck-mute-btn.is-muted {
@@ -355,16 +372,139 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: clamp(18px, 3vh, 28px);
+  gap: clamp(12px, 2.2vh, 22px);
   height: 100%;
   width: 100%;
-  max-width: 680px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: calc(max(68px, env(safe-area-inset-top, 16px) + 52px)) clamp(22px, 5vw, 40px) calc(max(44px, env(safe-area-inset-bottom, 16px) + 28px));
+  padding: calc(max(58px, env(safe-area-inset-top, 14px) + 44px))
+    clamp(20px, 4.5vw, 36px)
+    calc(max(36px, env(safe-area-inset-bottom, 14px) + 22px));
   overflow-y: auto;
   overflow-x: hidden;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   scrollbar-width: none;
+  /* Opacity only: a transform or filter here would become the containing
+     block for the fixed full-screen backdrop layers and clip them. */
+  animation: deck-slide-enter 480ms var(--ease-expo) both;
+}
+
+/* Auto-margin centering: with spare space the slide is vertically centered;
+   when the content is taller than the slide the margins collapse to zero and
+   the content scrolls from its top instead of being cropped above the fold.
+   :first/:last-child — the header sits inside a Beat wrapper, so class
+   selectors alone missed it and every slide hung off the top. */
+.deck-shell .deck-slide > :first-child {
+  margin-top: auto;
+}
+
+.deck-shell .deck-slide > :last-child {
+  margin-bottom: auto;
+}
+
+@keyframes deck-slide-enter {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Story transition: incoming header rises out of a blur, the content fades up
+   on top of it; the outgoing slide plays a 150 ms exit beat before the swap.
+   Content keeps no transform/filter so fixed backdrops stay viewport-bound. */
+
+.deck-shell .deck-slide > :last-child {
+  animation: deck-content-enter 520ms var(--ease-expo) 80ms both;
+}
+
+/* Real story transition: the incoming header rises out of a blur while the
+   content fades up on top of it; the previous slide cross-fades out through
+   .deck-slide--leaving. Content keeps no transform/filter so fixed backdrops
+   stay anchored to the viewport. */
+.deck-shell .deck-slide > :first-child {
+  animation: deck-header-enter 560ms var(--ease-expo) both;
+}
+
+/* Exclude .fx-beat: overriding its animation with deck-beat-rise dropped
+   the filter keyframe, leaving .fx-beat's base blur(8px) stuck permanently. */
+.deck-shell .deck-slide > :last-child .editorial-stack > :not(.fx-beat),
+.deck-shell .deck-slide > :last-child .riddle-stage > :not(.fx-beat) {
+  animation: deck-beat-rise 560ms var(--ease-expo) both;
+}
+
+.deck-shell .deck-slide > :last-child .editorial-stack > :not(.fx-beat):nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.deck-shell .deck-slide > :last-child .editorial-stack > :not(.fx-beat):nth-child(3) {
+  animation-delay: 170ms;
+}
+
+@keyframes deck-beat-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.deck-shell .deck-slide-host {
+  position: relative;
+}
+
+.deck-shell .deck-slide--leaving {
+  animation: deck-slide-exit 150ms var(--ease-expo) both !important;
+  pointer-events: none;
+}
+
+.deck-shell .deck-slide--leaving * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes deck-slide-exit {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.97) translateY(-18px);
+  }
+}
+
+@keyframes deck-header-enter {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(16px);
+  }
+
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes deck-content-enter {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
 }
 
 .deck-shell .deck-slide::-webkit-scrollbar {
@@ -419,6 +559,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  isolation: isolate;
 }
 
 /* === Hero Numerals & Centered Stage (Ref #4) === */
@@ -595,6 +736,40 @@
   padding: 10px 2px;
   border-bottom: 1px dotted rgba(246, 242, 235, 0.22);
   text-align: left;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: editorial-row-in 460ms var(--ease-expo) both;
+}
+
+.editorial-rank-row:nth-child(1) {
+  animation-delay: 120ms;
+}
+
+.editorial-rank-row:nth-child(2) {
+  animation-delay: 190ms;
+}
+
+.editorial-rank-row:nth-child(3) {
+  animation-delay: 260ms;
+}
+
+.editorial-rank-row:nth-child(4) {
+  animation-delay: 330ms;
+}
+
+.editorial-rank-row:nth-child(5) {
+  animation-delay: 400ms;
+}
+
+.editorial-rank-row:nth-child(6) {
+  animation-delay: 470ms;
+}
+
+@keyframes editorial-row-in {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .editorial-rank-row:last-child {
@@ -707,38 +882,45 @@
   color: var(--ink-primary);
 }
 
-/* Balance Split Bar (DM) */
-.balance-split-bar {
-  display: flex;
-  width: 100%;
-  max-width: 420px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  gap: 4px;
-  margin: 6px 0 10px;
-}
-
-.balance-split-bar__a {
-  background: linear-gradient(90deg, var(--xmas-green-deep), var(--xmas-green));
-  border-radius: var(--radius-pill);
-}
-
-.balance-split-bar__b {
-  background: linear-gradient(90deg, var(--xmas-orange), var(--xmas-red));
-  border-radius: var(--radius-pill);
-}
-
 /* Borderless Glowing Thermal Bars (directly on canvas, zero dark box!) */
 .thermal-bars-list {
   list-style: none;
   width: 100%;
-  max-width: 460px;
+  max-width: 520px;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: clamp(8px, 1.3vh, 12px);
   text-align: left;
+}
+
+.thermal-bars-list--axes {
+  max-width: 660px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.4vh, 14px) 28px;
+}
+
+.thermal-bars-list--axes > .thermal-bar-row:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  max-width: 320px;
+  width: 100%;
+  justify-self: center;
+}
+
+@media (max-width: 600px) {
+  .thermal-bars-list--axes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .thermal-bars-list--axes > .thermal-bar-row:last-child:nth-child(odd) {
+    max-width: none;
+  }
+
+  .thermal-bars-list--axes .thermal-bar-row__note {
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
 }
 
 .thermal-bar-row__head {
@@ -783,15 +965,16 @@
 .thermal-vbars {
   list-style: none;
   width: 100%;
+  max-width: 640px;
   margin: 8px 0;
   padding: 8px 4px;
   display: grid;
   grid-auto-flow: column;
-  /* Every column gets an equal share of the available width (no overflow or bar collision). */
+  /* 24 hour columns must always fit: minmax(0, 1fr) squeezes columns instead
+     of spilling a horizontal scrollbar across the slide. */
   grid-auto-columns: minmax(0, 1fr);
   gap: clamp(3px, 0.9vw, 8px);
   align-items: end;
-  overflow-x: auto;
 }
 
 .thermal-vbars--dense {
@@ -803,10 +986,11 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .thermal-vbar__col {
-  height: 168px;
+  height: clamp(120px, 21vh, 168px);
   width: 100%;
   max-width: 24px;
   min-width: 0;
@@ -851,6 +1035,8 @@
   }
 }
 
+/* Hour/column values collide on narrow columns ("1…", "4…"): print only the
+   peak value, where the story point is. */
 .thermal-vbar__val {
   visibility: hidden;
   font-size: 0.76rem;
@@ -858,6 +1044,10 @@
   color: var(--scene-accent);
   white-space: nowrap;
   line-height: 1.1;
+}
+
+.thermal-vbar.is-peak .thermal-vbar__val {
+  visibility: visible;
 }
 
 .thermal-vbar:nth-child(-n + 2) .thermal-vbar__val {
@@ -966,7 +1156,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 16px;
+  padding: 13px 18px;
   border-radius: var(--radius-pill);
   background: rgba(19, 19, 24, 0.62);
   border: 1px solid rgba(246, 242, 235, 0.16);
@@ -974,9 +1164,12 @@
   -webkit-backdrop-filter: blur(12px);
   text-align: left;
   font-weight: 600;
+  cursor: pointer;
+  outline: none;
   transition:
     background-color 180ms ease,
-    border-color 180ms ease;
+    border-color 180ms ease,
+    transform 180ms var(--ease-expo);
 }
 
 .riddle-option:hover {
@@ -984,30 +1177,25 @@
   border-color: rgba(246, 242, 235, 0.34);
 }
 
-.riddle-option__letter {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  background: rgba(246, 242, 235, 0.1);
-  font-family: var(--font-condensed);
-  font-weight: 800;
-  font-size: 1rem;
-  color: var(--scene-accent);
+.riddle-option:active {
+  transform: scale(0.985);
+}
+
+.riddle-option:focus-visible {
+  border-color: var(--scene-accent);
+  box-shadow: 0 0 0 2px var(--scene-accent-soft);
+}
+
+.riddle-option__text {
+  min-width: 0;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .riddle-option.is-correct {
   background: rgba(121, 201, 143, 0.18);
   border-color: var(--xmas-green);
   color: var(--xmas-green);
-}
-
-.riddle-option.is-correct .riddle-option__letter {
-  background: var(--xmas-green);
-  color: #131316;
 }
 
 .riddle-option.is-wrong {
@@ -1040,11 +1228,60 @@
   color: var(--ink-primary);
 }
 
-/* === Scratch Reveal Foil Pack (Pure Ref #5 — ZERO outer dark box!) === */
+/* === Scratch Reveal Foil Pack (flat, non-tilting, high-contrast reveal) === */
+.scratch-revealed {
+  position: relative;
+}
+
+.scratch-confetti {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.scratch-confetti__piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: scratch-confetti-burst 980ms cubic-bezier(0.16, 0.84, 0.3, 1)
+    var(--delay, 0ms) forwards;
+}
+
+.scratch-confetti__piece--circle {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+@keyframes scratch-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)))
+      scale(1) rotate(var(--rot, 180deg));
+  }
+}
+
 .scratch-wrap,
 .scratch-revealed {
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -1052,8 +1289,8 @@
   gap: 14px;
 }
 
-.scratch-wrap .holo-card,
-.scratch-revealed .holo-card {
+.scratch-wrap .foil-card,
+.scratch-revealed .foil-card {
   width: 100%;
 }
 
@@ -1075,22 +1312,71 @@
   width: 100%;
 }
 
+.scratch-card-frame {
+  position: relative;
+  width: 100%;
+  border-radius: 26px 18px 18px 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: #17161d;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .scratch-stage {
   position: relative;
-  min-height: 144px;
-  border-radius: var(--radius-sm);
+  min-height: 164px;
+  background: #17161d;
   overflow: hidden;
 }
 
 .scratch-under {
-  min-height: 144px;
+  position: relative;
+  z-index: 1;
+  min-height: 164px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 16px;
-  color: #141318;
+  padding: 20px;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(121, 201, 143, 0.14),
+    rgba(23, 22, 29, 0.98) 72%
+  );
+  color: var(--ink-primary);
+  user-select: none;
+}
+
+.scratch-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.scratch-card-spine {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-secondary);
+  font-family: var(--font-condensed);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  font-size: 0.88rem;
+  user-select: none;
 }
 
 .scratch-hero-answer {
@@ -1101,7 +1387,7 @@
 }
 
 .scratch-wrap .scratch-hero-answer {
-  color: #141318;
+  color: var(--xmas-green);
 }
 
 .scratch-label {
@@ -1264,9 +1550,21 @@
   text-align: center;
 }
 
+/* Number and its owner sit on one line: "50% · Аня" reads as one statement. */
+.record-fact__line {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .record-fact__label {
   font-size: 0.96rem;
   color: var(--ink-secondary);
+  max-width: 46ch;
 }
 
 .record-fact__value {
@@ -1281,39 +1579,263 @@
   color: var(--ink-primary);
 }
 
-/* === Finale (ONE WebGL2 HoloCollectible + Raw Borderless Numbers — ZERO Boxes!) === */
+/* === Award Ceremony (s17 — суперсила пары, одна персона за раз) === */
+.award-body {
+  justify-content: center;
+}
+
+.award-stage {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.award-kicker {
+  margin: 0;
+  font-family: var(--font-condensed);
+  font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--scene-accent);
+}
+
+.award-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 7.6vw, 5.2rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+  text-wrap: balance;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.award-metric {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 6.4vw, 4rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.award-note {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--ink-secondary);
+}
+
+/* === Finale Collectible Card (clean smooth foil, no mosaic, no broken 3D shadow) === */
 .finale-body {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: clamp(12px, 2vh, 18px);
 }
 
-.finale-hero-grid {
+.finale-showcase {
   width: 100%;
-  max-width: 620px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: clamp(24px, 4vw, 40px);
-  align-items: center;
-}
-
-.finale-trophy-col {
-  display: flex;
-  justify-content: center;
-}
-
-.finale-editorial-col {
+  max-width: 560px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
+  gap: clamp(14px, 2vh, 18px);
+}
+
+.finale-card {
+  position: relative;
+  width: min(100%, 460px);
+  padding: clamp(22px, 3vh, 28px) clamp(22px, 4vw, 30px);
+  border-radius: 26px;
+  border: 1px solid rgba(255, 250, 242, 0.24);
+  background:
+    radial-gradient(
+      110% 80% at 10% 0%,
+      rgba(121, 201, 143, 0.22) 0%,
+      transparent 55%
+    ),
+    radial-gradient(
+      95% 75% at 95% 100%,
+      rgba(243, 166, 100, 0.2) 0%,
+      transparent 55%
+    ),
+    linear-gradient(155deg, rgba(31, 33, 42, 0.94) 0%, rgba(19, 18, 24, 0.97) 100%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.8vh, 16px);
+  text-align: left;
+}
+
+.finale-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.finale-card__kicker {
+  font-family: var(--font-condensed);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--xmas-green);
+}
+
+.finale-card__year {
+  font-family: var(--font-condensed);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--xmas-orange);
+}
+
+.finale-card__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.finale-card__nick {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 4.4vw, 2.35rem);
+  font-weight: 900;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.finale-card__sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.finale-card__rule {
+  height: 1px;
+  background: rgba(246, 242, 235, 0.14);
+}
+
+.finale-card__achievements {
+  display: grid;
+  gap: 8px;
+}
+
+.finale-card__label {
+  font-family: var(--font-condensed);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.finale-card__ach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+
+.finale-card__ach {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: rgba(246, 242, 235, 0.05);
+  border: 1px solid rgba(246, 242, 235, 0.09);
+}
+
+.finale-card__ach-title {
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+
+.finale-card__ach-val {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--xmas-orange);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.finale-card__stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.finale-card__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.finale-card__stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+  font-weight: 800;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.finale-card__stat dt {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.finale-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-condensed);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.finale-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 
 .finale-share {
   display: flex;
   justify-content: center;
-  margin-top: 4px;
+}
+
+.finale-tracks-compact {
+  display: grid;
+  width: 100%;
+  max-width: 460px;
+  gap: 2px;
 }
 
 .track-replay-btn {
@@ -1321,7 +1843,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 4px;
+  padding: 7px 4px;
   border: none;
   border-bottom: 1px dotted rgba(246, 242, 235, 0.22);
   border-radius: 0;
@@ -1342,26 +1864,185 @@
 }
 
 .records-finale-actions {
-  position: relative;
-  z-index: 6;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 0 16px calc(max(20px, env(safe-area-inset-bottom, 16px) + 12px));
+  padding: 0;
   background: transparent;
   border-top: none;
 }
 
-@media (max-width: 720px) {
-  .finale-hero-grid {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 20px;
-  }
+/* === New Year Wishes Closing Beat === */
+.wishes-stage {
+  width: 100%;
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: clamp(14px, 2.2vh, 20px);
+}
 
+.wishes-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3.6vw, 2.2rem);
+  font-weight: 800;
+  color: var(--xmas-orange);
+}
+
+.wishes-copy {
+  display: grid;
+  gap: clamp(10px, 1.6vh, 14px);
+}
+
+.wishes-copy p {
+  margin: 0;
+  font-size: clamp(0.98rem, 2vw, 1.1rem);
+  line-height: 1.55;
+  color: var(--ink-primary);
+}
+
+.wishes-sign {
+  margin: 4px 0 0;
+  font-family: var(--font-condensed);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--xmas-green);
+}
+
+.wishes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+@media (max-width: 720px) {
   .editorial-two-col {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 12px;
+  }
+
+  .finale-card__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Landscape / short-wide windows: height is scarce, width is free — trim the
+   vertical chrome and let the display type go bigger, Wrapped-style. */
+@media (orientation: landscape) and (max-height: 700px) {
+  .deck-shell .deck-slide {
+    padding-top: calc(max(56px, env(safe-area-inset-top, 16px) + 38px));
+    padding-bottom: calc(max(30px, env(safe-area-inset-bottom, 16px) + 18px));
+    gap: clamp(14px, 2.4vh, 22px);
+  }
+
+  .deck-shell .slide-kicker {
+    font-size: 1.08rem;
+  }
+
+  .deck-shell .slide-title {
+    font-size: clamp(1.9rem, 4.8vw, 3.4rem);
+  }
+
+  .wrapped-hero-number {
+    font-size: clamp(4rem, 13vw, 9rem);
+  }
+
+  .wrapped-hero-unit {
+    font-size: clamp(1.3rem, 3.2vw, 2.1rem);
+  }
+
+  .editorial-stat dd {
+    font-size: clamp(1.6rem, 4.2vw, 2.7rem);
+  }
+
+  .editorial-list__v {
+    font-size: 1.24rem;
+  }
+
+  .editorial-rank-row__word {
+    font-size: clamp(1.15rem, 2.9vw, 1.55rem);
+  }
+
+  .record-fact__value {
+    font-size: clamp(2.6rem, 7.2vw, 5rem);
+  }
+
+  .record-fact__label {
+    font-size: 1.05rem;
+    max-width: 54ch;
+  }
+
+  .award-name {
+    font-size: clamp(3.2rem, 8.8vw, 6rem);
+  }
+
+  .award-metric {
+    font-size: clamp(2.6rem, 7.6vw, 5rem);
+  }
+
+  .mirror-holo__name {
+    font-size: clamp(2.6rem, 6.4vw, 4.4rem);
+  }
+
+  .thermal-vbar__col {
+    height: clamp(130px, 30vh, 200px);
+  }
+}
+
+/* Very short landscape (rotated phones): compact stat rows so a 3-record
+   slide fits without scrolling. */
+@media (orientation: landscape) and (max-height: 460px) {
+  .deck-shell .slide-title {
+    font-size: clamp(1.7rem, 4vw, 2.6rem);
+  }
+
+  .wrapped-hero-number {
+    font-size: clamp(3.2rem, 10vw, 6rem);
+  }
+
+  .records-list {
+    gap: 12px;
+  }
+
+  .record-fact--editorial {
+    gap: 3px;
+  }
+
+  .record-fact__value {
+    font-size: clamp(1.9rem, 4.6vw, 2.9rem);
+  }
+
+  .record-fact__label {
+    font-size: 0.92rem;
+  }
+
+  .editorial-list__row {
+    padding: 6px 0;
+  }
+
+  .award-name {
+    font-size: clamp(2.4rem, 7vw, 4.4rem);
+  }
+
+  .award-metric {
+    font-size: clamp(2rem, 5.6vw, 3.4rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck-shell .deck-slide,
+  .deck-shell .deck-slide > .slide-header,
+  .deck-shell .deck-slide > .slide-content,
+  .deck-shell .story-act.is-active {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
   }
 }

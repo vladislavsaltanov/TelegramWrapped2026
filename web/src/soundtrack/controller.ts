@@ -295,7 +295,6 @@ export function createSoundtrackController(
   let segmentOverrideTrack: SelectedTrack | null = null;
   let segmentPlayed = new Set<string>();
   let defaultOverrideUrl: string | null = null;
-  const advancedFromDeck: Deck | null = null;
   const results = new Map<string, TrackLoadResult>();
   const inFlight = new Map<string, AbortController>();
   let tickTimer: ReturnType<typeof setInterval> | null = null;

@@ -390,7 +390,6 @@ export default function HoloCard({
   const rotorRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const settingsRef = useRef<Settings | null>(null);
   const pointerRef = useRef({ x: 0.5, y: 0.5, inside: false });
   const wakeRef = useRef<(() => void) | null>(null);
   const loadRef = useRef<((src?: string) => void) | null>(null);
@@ -400,7 +399,7 @@ export default function HoloCard({
   const [flipped, setFlipped] = useState(false);
   const flippable = Boolean(backImage);
 
-  settingsRef.current = {
+  const settings: Settings = {
     preset: Math.max(0, PRESETS.indexOf(preset)),
     intensity: clamp(intensity, 0, 1),
     scale: clamp(scale, 0.25, 4),
@@ -413,6 +412,8 @@ export default function HoloCard({
     hoverScale: clamp(hoverScale, 0.8, 1.3),
     idle,
   };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   flipRef.current = flippable && flipped;
 
   useEffect(() => {
@@ -534,7 +535,7 @@ export default function HoloCard({
 
     const draw = () => {
       if (!gl || !program) return;
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       const w = canvas.width;
       const h = canvas.height;
       if (!w || !h) return;
@@ -590,7 +591,7 @@ export default function HoloCard({
       if (!alive) return;
       const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
       last = now;
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       const pointer = pointerRef.current;
       let targetX = 0;
       let targetY = 0;

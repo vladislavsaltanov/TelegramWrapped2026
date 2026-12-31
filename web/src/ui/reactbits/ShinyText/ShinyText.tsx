@@ -136,11 +136,10 @@ const ShinyText = ({
 }: ShinyTextProps) => {
   const rootRef = useRef<HTMLSpanElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
-  const settingsRef = useRef<Settings | null>(null);
   const syncRef = useRef<(() => void) | null>(null);
   const content = children ?? text;
 
-  settingsRef.current = {
+  const settings: Settings = {
     color,
     shineColor,
     speed: Math.max(0.1, speed),
@@ -160,6 +159,8 @@ const ShinyText = ({
     pauseOnHover,
     disabled,
   };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   useEffect(() => {
     syncRef.current?.();
@@ -189,24 +190,23 @@ const ShinyText = ({
     };
     let base: number[] | null = null;
     let shine: number[] | null = null;
-    let clear: number[] | null = null;
     let raf = 0;
     let timer = 0;
     let last = 0;
     let alive = true;
 
     const extent = () => {
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       return s.shineWidth / 2 + (s.bands - 1) * s.shineWidth * 1.3 + 2;
     };
     const entry = () =>
-      settingsRef.current!.sign > 0 ? -extent() : 100 + extent();
+      settingsRef.current.sign > 0 ? -extent() : 100 + extent();
     const exit = () =>
-      settingsRef.current!.sign > 0 ? 100 + extent() : -extent();
+      settingsRef.current.sign > 0 ? 100 + extent() : -extent();
     const nearest = () => (state.target < 50 ? -extent() : 100 + extent());
 
-    const gradient = (pos: number, fill: number[]) => {
-      const s = settingsRef.current!;
+    const gradient = (pos: number, fill: number[], shineColor: number[]) => {
+      const s = settingsRef.current;
       const half = s.shineWidth / 2;
       const core = half * (1 - s.softness);
       const fade = half - core;
@@ -224,21 +224,23 @@ const ShinyText = ({
       }
       stops.sort((a, b) => a[0] - b[0]);
       const list = stops.map(
-        ([at, amount]) => `${blend(fill, shine!, amount)} ${at.toFixed(2)}%`,
+        ([at, amount]) =>
+          `${blend(fill, shineColor, amount)} ${at.toFixed(2)}%`,
       );
-      return `linear-gradient(${s.angle}deg, ${blend(fill, shine!, 0)} 0%, ${list.join(", ")}, ${blend(fill, shine!, 0)} 100%)`;
+      return `linear-gradient(${s.angle}deg, ${blend(fill, shineColor, 0)} 0%, ${list.join(", ")}, ${blend(fill, shineColor, 0)} 100%)`;
     };
 
     const draw = () => {
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       const key = `${s.color}|${s.shineColor}`;
       if (key !== state.colors) {
         state.colors = key;
         base = parseColor(s.color);
         shine = parseColor(s.shineColor);
-        clear = shine ? [shine[0], shine[1], shine[2], 0] : null;
       }
-      if (!base || !shine) {
+      const b = base;
+      const sh = shine;
+      if (!b || !sh) {
         root.style.backgroundImage = `linear-gradient(${s.color}, ${s.color})`;
         return;
       }
@@ -247,15 +249,19 @@ const ShinyText = ({
         if (glowRef.current) glowRef.current.style.backgroundImage = "none";
         return;
       }
-      root.style.backgroundImage = gradient(state.pos, base!);
+      root.style.backgroundImage = gradient(state.pos, b, sh);
       if (glowRef.current) {
-        glowRef.current.style.backgroundImage = gradient(state.pos, clear!);
+        glowRef.current.style.backgroundImage = gradient(
+          state.pos,
+          [sh[0], sh[1], sh[2], 0],
+          sh,
+        );
         glowRef.current.style.opacity = String(s.glow);
       }
     };
 
     const sweep = (from: number, to: number, now: number) => {
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       const span = Math.abs(exit() - entry()) || 1;
       state.phase = "sweep";
       state.from = from;
@@ -276,7 +282,7 @@ const ShinyText = ({
     const tick = (now: number) => {
       raf = 0;
       if (!alive) return;
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       if (s.disabled) {
@@ -358,7 +364,7 @@ const ShinyText = ({
     };
 
     const locate = (event: PointerEvent) => {
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       const rect = root.getBoundingClientRect();
       const radians = (s.angle * Math.PI) / 180;
       const dx = Math.sin(radians);
@@ -372,7 +378,7 @@ const ShinyText = ({
     };
 
     const onEnter = (event: PointerEvent) => {
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       state.inside = true;
       state.target = locate(event);
       if (s.disabled) return;
@@ -385,7 +391,7 @@ const ShinyText = ({
     };
     const onMove = (event: PointerEvent) => {
       state.target = locate(event);
-      if (settingsRef.current!.followPointer) wake();
+      if (settingsRef.current.followPointer) wake();
     };
     const onLeave = () => {
       state.inside = false;
@@ -395,7 +401,7 @@ const ShinyText = ({
     const observer = new IntersectionObserver((entries) => {
       const visible = entries.some((item) => item.isIntersecting);
       state.visible = visible;
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       if (!visible) return;
       if (s.trigger === "view" && !state.seen && !reduce && !s.disabled) {
         state.seen = true;
@@ -410,7 +416,7 @@ const ShinyText = ({
     root.addEventListener("pointerleave", onLeave);
 
     syncRef.current = () => {
-      const s = settingsRef.current!;
+      const s = settingsRef.current;
       if (s.disabled) {
         state.pos = null;
         state.phase = "idle";

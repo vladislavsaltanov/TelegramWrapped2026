@@ -111,9 +111,9 @@ export function hexToRgbNormalized(
   if (typeof hex !== "string") return [fallback[0], fallback[1], fallback[2]];
   const cleaned = hex.trim().replace(/^#/, "");
   if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
-    const r = parseInt(cleaned[0]! + cleaned[0]!, 16) / 255;
-    const g = parseInt(cleaned[1]! + cleaned[1]!, 16) / 255;
-    const b = parseInt(cleaned[2]! + cleaned[2]!, 16) / 255;
+    const r = parseInt(cleaned.charAt(0) + cleaned.charAt(0), 16) / 255;
+    const g = parseInt(cleaned.charAt(1) + cleaned.charAt(1), 16) / 255;
+    const b = parseInt(cleaned.charAt(2) + cleaned.charAt(2), 16) / 255;
     return [r, g, b];
   }
   if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {

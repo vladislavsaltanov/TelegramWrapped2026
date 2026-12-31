@@ -30,6 +30,7 @@ export function NlpAnalysisScreen({
 }: NlpAnalysisScreenProps) {
   const t = texts.nlp;
   const [finished, setFinished] = useState(false);
+  const [wipeSignal, setWipeSignal] = useState(0);
 
   return (
     <div class="analysis-page" data-palette="winter-twilight">
@@ -51,6 +52,8 @@ export function NlpAnalysisScreen({
               deck={deck}
               sample={sample}
               sessionKey={sessionKey}
+              wipeSignal={wipeSignal}
+              onWipe={() => setFinished(false)}
               onApplyDeck={(next) => {
                 onApplyDeck(next);
                 setFinished(true);
@@ -59,9 +62,24 @@ export function NlpAnalysisScreen({
           </div>
 
           <footer class="analysis-actions">
-            <SpecularButton variant="primary" onClick={onContinue}>
-              {finished ? t.readyTitle : t.skipButton}
-            </SpecularButton>
+            {finished ? (
+              <>
+                <SpecularButton variant="primary" onClick={onContinue}>
+                  {t.continueButton}
+                </SpecularButton>
+                <button
+                  type="button"
+                  class="nlp-btn nlp-btn--wipe"
+                  onClick={() => setWipeSignal((value) => value + 1)}
+                >
+                  {t.wipeButton}
+                </button>
+              </>
+            ) : (
+              <SpecularButton variant="primary" onClick={onContinue}>
+                {t.skipButton}
+              </SpecularButton>
+            )}
           </footer>
         </section>
       </main>

@@ -149,6 +149,8 @@ test("topAuthor record slide s20 reveals via button on uploaded group chat", asy
 test("mobile 360px and 390px widths have no horizontal overflow on start and deck", async ({
   page,
 }) => {
+  // Two viewports x ~25 flattened beats: this walk legitimately needs >30 s.
+  test.setTimeout(90_000);
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });

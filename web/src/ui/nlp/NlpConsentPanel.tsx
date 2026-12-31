@@ -16,6 +16,10 @@ export interface NlpConsentPanelProps {
   /** Store key `${chatId}|${year}`. */
   sessionKey: string;
   onApplyDeck: (deck: Deck) => void;
+  /** Called after the saved analysis data has been wiped. */
+  onWipe?: () => void;
+  /** Increment to request a wipe from the screen footer. */
+  wipeSignal?: number;
   store?: NlpStore;
   transport?: AiTransport;
 }
@@ -52,6 +56,8 @@ export function NlpConsentPanel({
   sample,
   sessionKey,
   onApplyDeck,
+  onWipe,
+  wipeSignal = 0,
   store: storeProp,
   transport: transportProp,
 }: NlpConsentPanelProps) {
@@ -76,6 +82,8 @@ export function NlpConsentPanel({
   const hasStartedRef = useRef(false);
   const onApplyRef = useRef(onApplyDeck);
   onApplyRef.current = onApplyDeck;
+  const onWipeRef = useRef(onWipe);
+  onWipeRef.current = onWipe;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -181,7 +189,7 @@ export function NlpConsentPanel({
     abortRef.current?.abort();
   };
 
-  const handleWipe = async () => {
+  const handleWipe = useCallback(async () => {
     abortRef.current?.abort();
     await storeRef.current?.delete(sessionKey).catch(() => {});
     writeStoredConsent(null);
@@ -189,7 +197,13 @@ export function NlpConsentPanel({
       setPendingCount(0);
       setState({ kind: "idle" });
     }
-  };
+    onWipeRef.current?.();
+  }, [sessionKey]);
+
+  // Footer "Удалить данные разбора" on the finished screen requests a wipe.
+  useEffect(() => {
+    if (wipeSignal > 0) void handleWipe();
+  }, [wipeSignal, handleWipe]);
 
   const t = texts.nlp;
 
@@ -224,18 +238,15 @@ export function NlpConsentPanel({
               <button
                 type="button"
                 class="nlp-btn nlp-btn--primary"
-                onClick={() =>
-                  onApplyDeck(applyNlpToDeck(deckRef.current, state.aggregate))
-                }
+                onClick={() => {
+                  onApplyDeck(applyNlpToDeck(deckRef.current, state.aggregate));
+                  setState({
+                    kind: "done",
+                    sampleSize: state.aggregate.sampleSize,
+                  });
+                }}
               >
                 {t.applyCachedButton}
-              </button>
-              <button
-                type="button"
-                class="nlp-btn"
-                onClick={() => void handleWipe()}
-              >
-                {t.wipeButton}
               </button>
             </div>
           </>

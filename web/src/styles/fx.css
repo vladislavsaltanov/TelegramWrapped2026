@@ -384,6 +384,28 @@
   font-weight: 700 !important;
 }
 
+/* Keep the WebGL/CSS specular button opaque on hover (global button:hover
+   otherwise replaces the accent fill with a translucent grey). */
+.specular-button:hover:not(:disabled),
+.rb-spec-btn:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--sb-tint, #79c98f) calc(var(--sb-tint-opacity, 0.92) * 100%),
+    transparent
+  );
+  border-color: transparent;
+}
+
+.spec-btn:hover:not(:disabled) {
+  background: rgba(244, 241, 234, 0.12);
+  border-color: rgba(244, 241, 234, 0.42);
+}
+
+.spec-btn--primary:hover:not(:disabled) {
+  background: var(--scene-accent);
+  border-color: transparent;
+}
+
 /* === 2. Text Pressure (Unbounded variable wght) === */
 .text-pressure {
   display: inline-flex;

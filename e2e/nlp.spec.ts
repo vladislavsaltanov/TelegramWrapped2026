@@ -52,7 +52,10 @@ async function uploadAndOpenAnalysis(page: Page) {
 }
 
 async function continueToDeck(page: Page) {
-  await page.locator(".analysis-actions button").click();
+  const footer = page.locator(".analysis-actions");
+  const proceed = footer.getByRole("button", { name: "Продолжить" });
+  if ((await proceed.count()) > 0) await proceed.click();
+  else await footer.locator("button").first().click();
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
@@ -78,6 +81,7 @@ function mockScores() {
 test("server NLP requires explicit consent, encrypts author, streams queue results and applies tilt/mood", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const posts: PostedJob[] = [];
   let aiRequests = 0;
 
@@ -199,6 +203,16 @@ test("server NLP requires explicit consent, encrypts author, streams queue resul
   }
   await expect(page.locator(".deck-slide")).toContainText("Уклон чата");
   await expect(page.locator(".deck-slide")).toContainText("Дружеское общение");
+  // Tone and mood are separate beats so tall bar stacks fit one screen.
+  for (let i = 0; i < 3; i++) {
+    if (
+      (await page.locator(".deck-slide").textContent())?.includes(
+        "Настроение чата",
+      )
+    )
+      break;
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-slide")).toContainText("Настроение чата");
 
   // IndexedDB checkpoint holds aggregated results only (pending texts wiped).

@@ -29,10 +29,15 @@ async function gotoFinale(page: Page) {
     .locator(".deck-segment-nav button")
     .nth(segmentCount - 1)
     .click();
-  for (let i = 0; i < 12; i++) {
+  // The player swaps slides after a 150 ms exit beat; wait for the finale to
+  // actually mount before stepping so the trophy act is not skipped.
+  await expect(
+    page.locator('.deck-slide[data-kind="finale"]').first(),
+  ).toBeVisible();
+  for (let i = 0; i < 4; i++) {
     if (await page.locator(".records-finale-actions").count()) return;
     await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(350);
   }
   throw new Error("finale slide not reached");
 }

@@ -72,7 +72,12 @@ button {
     transform var(--dur-fast) var(--ease-expo);
 }
 
-button:hover:not(:disabled) {
+/* Hover must never repaint accent buttons: .specular-button / .spec-btn carry
+   their own background and the global button:hover rule used to win on
+   specificity, turning "Собрать свой Wrapped" translucent on hover. */
+button:not(.specular-button):not(.spec-btn):not(.verify-confirm):hover:not(
+    :disabled
+) {
   background: rgba(244, 241, 234, 0.14);
   border-color: rgba(244, 241, 234, 0.38);
 }
@@ -536,7 +541,22 @@ body::after {
 
 .analysis-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.analysis-actions .nlp-btn--wipe {
+  margin-left: auto;
+  background: transparent;
+  border-color: rgba(229, 123, 118, 0.5);
+  color: var(--xmas-red, #e57b76);
+}
+
+.analysis-actions .nlp-btn--wipe:hover:not(:disabled) {
+  background: rgba(229, 123, 118, 0.14);
+  border-color: var(--xmas-red, #e57b76);
 }
 
 .nlp-panel {

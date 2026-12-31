@@ -181,15 +181,14 @@ export function DeckPlayer({
       ? soundtrack.currentTrack
       : null;
 
-  // Reveal bottom-right download circle (and custom track pill) toward the end of the slide,
-  // or when paused / revealed / on finale so the user never has to wait when exploring.
+  // Reveal bottom-right download circle (and custom track pill) 5 seconds into
+  // the slide, or immediately when paused / revealed / on finale so the user
+  // never has to wait when exploring.
   const slideDuration = Math.max(1, nav.state.durationMs);
-  const slideProgress = Math.min(
-    1,
-    Math.max(0, nav.state.elapsedMs / slideDuration),
-  );
+  const slidePageMs =
+    slideDuration / Math.max(1, segmentSlideCounts[index] ?? 1);
   const nearSlideEnd =
-    slideProgress >= 0.65 ||
+    nav.state.elapsedMs >= 5_000 ||
     nav.state.paused ||
     nav.state.finished ||
     slide?.kind === "finale" ||
@@ -444,6 +443,7 @@ export function DeckPlayer({
                   index={index}
                   subIndex={subIndex}
                   paused={nav.frozen}
+                  slidePageMs={slidePageMs}
                   riddleRevealed={nav.state.riddlePhase === "revealed"}
                   riddleRemainingMs={nav.state.riddleRemainingMs}
                   onRevealRiddle={nav.revealRiddle}

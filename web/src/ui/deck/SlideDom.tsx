@@ -38,7 +38,6 @@ import {
   type StoryActItem,
   StoryActs,
   ThoughtLine,
-  TiltedCard,
 } from "../fx/index.ts";
 import { texts } from "../texts.ts";
 import {
@@ -60,6 +59,8 @@ export interface SlideDomProps {
   index?: number;
   subIndex?: number;
   paused?: boolean;
+  /** Autoplay time this one slide owns; acts split it into beats. */
+  slidePageMs?: number;
   riddleRevealed?: boolean;
   riddleRemainingMs?: number | null;
   onRevealRiddle?: () => void;
@@ -141,6 +142,17 @@ export function superpowerFact(card: MirrorCard): {
 
 function formatDay(value: PrivacyDate): string {
   return humanDay(value);
+}
+
+/**
+ * One idea per beat: the acts inside a slide share the slide's autoplay page.
+ * Without this sync the slide moved on after ~2 acts and the rest of the
+ * story (AI analysis beats included) never reached the viewer.
+ */
+function actStepMs(pageMs: number | undefined, actCount: number): number {
+  const page = pageMs && Number.isFinite(pageMs) && pageMs > 0 ? pageMs : 6500;
+  const per = page / Math.max(1, actCount);
+  return Math.round(Math.min(8000, Math.max(2400, per)));
 }
 
 function formatRecordValue(record: RecordFact): string {
@@ -448,6 +460,56 @@ function MirrorPersonaCard({ card, deck }: { card: MirrorCard; deck: Deck }) {
   );
 }
 
+/** Award ceremony scene (s17): one person, one superpower, one number. */
+function AwardBody({
+  slide,
+  deck,
+  props,
+}: {
+  slide: DeckSlide & { kind: "mirror" };
+  deck: Deck;
+  props: SlideDomProps;
+}) {
+  const data: MirrorData = slide.data;
+  const acts: StoryActItem[] = data.cards.slice(0, 2).map((card) => {
+    const fact = superpowerFact(card);
+    return {
+      id: `award-${card.participantId}`,
+      label: participantLabel(deck, card.participantId),
+      content: (
+        <div class="award-stage">
+          <p class="award-name">{participantLabel(deck, card.participantId)}</p>
+          <p class="award-title">{card.superpower?.label ?? card.type.label}</p>
+          {fact.value ? (
+            <p class="award-metric tabular-nums">
+              <NeonText>{fact.value}</NeonText>
+            </p>
+          ) : null}
+          <p class="award-note">{fact.label}</p>
+        </div>
+      ),
+    };
+  });
+
+  if (acts.length === 0) {
+    return (
+      <div class="mirror-body">
+        <p class="hint">{texts.slides.noData}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div class="mirror-body award-body">
+      <StoryActs
+        acts={acts}
+        paused={props.paused === true}
+        stepMs={actStepMs(props.slidePageMs, acts.length)}
+      />
+    </div>
+  );
+}
+
 function MirrorBody({
   slide,
   deck,
@@ -457,6 +519,11 @@ function MirrorBody({
   deck: Deck;
   props: SlideDomProps;
 }) {
+  // The award scene (s17) is its own ceremony, not a persona card copy.
+  if (slide.id === "s17") {
+    return <AwardBody slide={slide} deck={deck} props={props} />;
+  }
+
   const data: MirrorData = slide.data;
   const participantsWithCards = new Set(data.cards.map((c) => c.participantId));
   const selectableList = data.selectable
@@ -490,27 +557,61 @@ function MirrorBody({
         </div>
       ),
     });
-  }
 
-  // Act 1: Borderless dotted-hairline Highlights + Favorite Words + Pair Roles (Ref #6)
-  if (activeCard) {
-    const hasHighlights = (activeCard.highlights?.length ?? 0) > 0;
-    const hasFavWords = (activeCard.favoriteWords?.length ?? 0) > 0;
-    const hasPairRoles = (data.pairRoles?.length ?? 0) > 0;
-    const hasOthers = otherCards.length > 0;
-    if (hasHighlights || hasFavWords || hasPairRoles || hasOthers) {
+    // Act 1: top highlights, one screen, four lines max — a wall of seven
+    // read like a table, four read like a story.
+    const highlights = (activeCard.highlights ?? []).slice(
+      0,
+      MIRROR_HIGHLIGHT_COUNT,
+    );
+    if (highlights.length > 0) {
       acts.push({
-        id: "mirror-facets",
+        id: "mirror-highlights",
         label: texts.slides.acts.mirrorFacets,
         content: (
-          <div class="editorial-stack">
-            {hasHighlights ? (
-              <section class="editorial-section mirror-highlights">
-                <h4 class="editorial-kicker">{texts.slides.highlightsTitle}</h4>
-                <ul class="editorial-list">
-                  {(activeCard.highlights ?? [])
-                    .slice(0, MIRROR_HIGHLIGHT_COUNT)
-                    .map((h) => (
+          <section class="editorial-section mirror-highlights">
+            <h4 class="editorial-kicker">{texts.slides.highlightsTitle}</h4>
+            <ul class="editorial-list">
+              {highlights.slice(0, 4).map((h) => (
+                <li
+                  key={h.code}
+                  class="editorial-list__row"
+                  data-highlight-code={h.code}
+                >
+                  <span class="editorial-list__k">{h.label}</span>
+                  <strong class="editorial-list__v">{h.value}</strong>
+                  {h.detail ? (
+                    <span class="editorial-list__sub">{h.detail}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ),
+      });
+
+      // Act 2: the rest of the highlights + favorite words + pair roles.
+      const hasFavWords = (activeCard.favoriteWords?.length ?? 0) > 0;
+      const hasPairRoles = (data.pairRoles?.length ?? 0) > 0;
+      const restHighlights = highlights.slice(4);
+      if (
+        restHighlights.length > 0 ||
+        hasFavWords ||
+        hasPairRoles ||
+        otherCards.length > 0
+      ) {
+        acts.push({
+          id: "mirror-facets",
+          label: texts.slides.acts.mirrorFacets,
+          content: (
+            <div class="editorial-stack">
+              {restHighlights.length > 0 ? (
+                <section class="editorial-section mirror-highlights">
+                  <h4 class="editorial-kicker">
+                    {texts.slides.highlightsTitle}
+                  </h4>
+                  <ul class="editorial-list">
+                    {restHighlights.map((h) => (
                       <li
                         key={h.code}
                         class="editorial-list__row"
@@ -523,66 +624,73 @@ function MirrorBody({
                         ) : null}
                       </li>
                     ))}
-                </ul>
-              </section>
-            ) : null}
+                  </ul>
+                </section>
+              ) : null}
 
-            {hasFavWords ? (
-              <section class="editorial-section">
-                <h4 class="editorial-kicker">{texts.slides.favoriteWords}</h4>
-                <InlineWords words={activeCard.favoriteWords ?? []} limit={5} />
-              </section>
-            ) : null}
+              {hasFavWords ? (
+                <section class="editorial-section">
+                  <h4 class="editorial-kicker">{texts.slides.favoriteWords}</h4>
+                  <InlineWords
+                    words={activeCard.favoriteWords ?? []}
+                    limit={5}
+                  />
+                </section>
+              ) : null}
 
-            {hasPairRoles ? (
-              <section class="editorial-section mirror-pair-roles">
-                <h4 class="editorial-kicker">{texts.slides.pairRoles}</h4>
-                <ul class="editorial-list">
-                  {(data.pairRoles ?? []).map((role) => (
-                    <li key={role.participantId} class="editorial-list__row">
-                      <span class="editorial-list__k">
-                        {participantLabel(deck, role.participantId)}
-                      </span>
-                      <strong class="editorial-list__v">{role.role}</strong>
-                      <span class="editorial-list__sub">{role.evidence}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {hasOthers ? (
-              <section class="editorial-section mirror-others">
-                <h4 class="editorial-kicker">{texts.deck.mirrorMore}</h4>
-                <ul class="editorial-list">
-                  {otherCards.slice(0, 4).map((card) => {
-                    const fact = superpowerFact(card);
-                    return (
-                      <li key={card.participantId} class="editorial-list__row">
+              {hasPairRoles ? (
+                <section class="editorial-section mirror-pair-roles">
+                  <h4 class="editorial-kicker">{texts.slides.pairRoles}</h4>
+                  <ul class="editorial-list">
+                    {(data.pairRoles ?? []).map((role) => (
+                      <li key={role.participantId} class="editorial-list__row">
                         <span class="editorial-list__k">
-                          {participantLabel(deck, card.participantId)}
+                          {participantLabel(deck, role.participantId)}
                         </span>
-                        <strong class="editorial-list__v">
-                          {card.type.label}
-                        </strong>
-                        {card.superpower ? (
-                          <span class="editorial-list__sub">
-                            {card.superpower.label}
-                            {fact.value ? ` · ${fact.value}` : ""}
-                          </span>
-                        ) : null}
+                        <strong class="editorial-list__v">{role.role}</strong>
+                        <span class="editorial-list__sub">{role.evidence}</span>
                       </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ) : null}
-          </div>
-        ),
-      });
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {otherCards.length > 0 ? (
+                <section class="editorial-section mirror-others">
+                  <h4 class="editorial-kicker">{texts.deck.mirrorMore}</h4>
+                  <ul class="editorial-list">
+                    {otherCards.slice(0, 4).map((card) => {
+                      const fact = superpowerFact(card);
+                      return (
+                        <li
+                          key={card.participantId}
+                          class="editorial-list__row"
+                        >
+                          <span class="editorial-list__k">
+                            {participantLabel(deck, card.participantId)}
+                          </span>
+                          <strong class="editorial-list__v">
+                            {card.type.label}
+                          </strong>
+                          {card.superpower ? (
+                            <span class="editorial-list__sub">
+                              {card.superpower.label}
+                              {fact.value ? ` · ${fact.value}` : ""}
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+            </div>
+          ),
+        });
+      }
     }
 
-    // Act 2: Borderless glowing Thermal Axes + Fingerprint + Emotions (Ref #8)
+    // Act 3: glowing thermal axes + style fingerprint receipt (Ref #8)
     acts.push({
       id: "mirror-axes",
       label: texts.slides.acts.mirrorAxes,
@@ -606,37 +714,50 @@ function MirrorBody({
           </section>
 
           <FingerprintBlock fp={activeCard.fingerprint} />
-
-          {activeCard.became ? (
-            <section class="editorial-section mirror-became">
-              <h4 class="editorial-kicker">{texts.slides.became}</h4>
-              <div class="editorial-two-col">
-                <WindowSnapshotBlock
-                  title={texts.slides.thenLabel}
-                  snap={activeCard.became.before}
-                />
-                <WindowSnapshotBlock
-                  title={texts.slides.now}
-                  snap={activeCard.became.after}
-                />
-              </div>
-            </section>
-          ) : null}
-
-          {activeCard.emotions ? (
-            <EmotionsBlock
-              emotions={activeCard.emotions}
-              heading={texts.slides.moodTitle}
-            />
-          ) : data.emotions ? (
-            <EmotionsBlock
-              emotions={data.emotions}
-              heading={texts.slides.moodTitle}
-            />
-          ) : null}
         </div>
       ),
     });
+
+    // Act 4: then/now + mood around the person (AI tone beats).
+    const hasBecame = Boolean(activeCard.became);
+    const hasEmotions = Boolean(activeCard.emotions ?? data.emotions);
+    if (hasBecame || hasEmotions) {
+      acts.push({
+        id: "mirror-became",
+        label: texts.slides.acts.mirrorFacets,
+        content: (
+          <div class="editorial-stack">
+            {activeCard.became ? (
+              <section class="editorial-section mirror-became">
+                <h4 class="editorial-kicker">{texts.slides.became}</h4>
+                <div class="editorial-two-col">
+                  <WindowSnapshotBlock
+                    title={texts.slides.thenLabel}
+                    snap={activeCard.became.before}
+                  />
+                  <WindowSnapshotBlock
+                    title={texts.slides.now}
+                    snap={activeCard.became.after}
+                  />
+                </div>
+              </section>
+            ) : null}
+
+            {activeCard.emotions ? (
+              <EmotionsBlock
+                emotions={activeCard.emotions}
+                heading={texts.slides.moodTitle}
+              />
+            ) : data.emotions ? (
+              <EmotionsBlock
+                emotions={data.emotions}
+                heading={texts.slides.moodTitle}
+              />
+            ) : null}
+          </div>
+        ),
+      });
+    }
   }
 
   return (
@@ -659,7 +780,11 @@ function MirrorBody({
         </fieldset>
       ) : null}
 
-      <StoryActs acts={acts} paused={props.paused === true} stepMs={6500} />
+      <StoryActs
+        acts={acts}
+        paused={props.paused === true}
+        stepMs={actStepMs(props.slidePageMs, acts.length)}
+      />
     </div>
   );
 }
@@ -719,12 +844,14 @@ function RecordFactLine({
       data-record-code={record.code}
     >
       <span class="record-fact__label">{record.label}</span>
-      <strong class="record-fact__value tabular-nums">
-        <NeonText>{value}</NeonText>
-      </strong>
-      {personSuffix ? (
-        <span class="record-fact__who">{personSuffix}</span>
-      ) : null}
+      <span class="record-fact__line">
+        <strong class="record-fact__value tabular-nums">
+          <NeonText>{value}</NeonText>
+        </strong>
+        {personSuffix ? (
+          <span class="record-fact__who">{personSuffix}</span>
+        ) : null}
+      </span>
     </li>
   );
 }
@@ -778,7 +905,7 @@ function WordsBody({
     });
   }
 
-  // Act 1: Pure borderless ranked word list + monthly highlights (Ref #6)
+  // Act 1: ranked word list + monthly highlights
   acts.push({
     id: "words-top",
     label: texts.slides.acts.wordsTop,
@@ -813,35 +940,18 @@ function WordsBody({
     ),
   });
 
-  // Act 2: Borderless Born/Died, Then/Now, Tilt, Mood, Pair Words, YoY
-  const hasAct2 =
-    data.born.length > 0 ||
-    data.died.length > 0 ||
-    Boolean(data.thenNow) ||
-    Boolean(data.tilt) ||
-    Boolean(data.mood) ||
-    Boolean(data.pairWords) ||
-    Boolean(data.yoy);
+  // DM decks show born/died on their dedicated "Слова приходили и уходили"
+  // slide (s16); repeating the same lists here read as a duplicate slide.
+  const showBornDied = props.deck.mode !== "dm";
 
-  if (hasAct2) {
+  // Act 2: tone of the year — tilt and mood (AI tone analysis beats).
+  const hasToneAct = Boolean(data.tilt) || Boolean(data.mood);
+  if (hasToneAct) {
     acts.push({
-      id: "words-dynamics",
-      label: texts.slides.acts.wordsFlow,
+      id: "words-tone",
+      label: texts.slides.acts.wordsTone,
       content: (
         <div class="editorial-stack">
-          {data.born.length > 0 || data.died.length > 0 ? (
-            <div class="editorial-two-col words-lifecycle">
-              <section class="editorial-col">
-                <h3 class="editorial-kicker">{texts.slides.born}</h3>
-                <InlineWords words={data.born} limit={6} />
-              </section>
-              <section class="editorial-col">
-                <h3 class="editorial-kicker">{texts.slides.died}</h3>
-                <InlineWords words={data.died} limit={6} />
-              </section>
-            </div>
-          ) : null}
-
           {data.tilt ? (
             <section class="editorial-section tilt-block">
               <h3 class="editorial-kicker">
@@ -872,6 +982,36 @@ function WordsBody({
               emotions={data.mood}
               heading={texts.slides.moodTitle}
             />
+          ) : null}
+        </div>
+      ),
+    });
+  }
+
+  // Act 3: how the language drifted — lifecycle, then/now, pair words, YoY.
+  const hasFlowAct =
+    (showBornDied && (data.born.length > 0 || data.died.length > 0)) ||
+    Boolean(data.thenNow) ||
+    Boolean(data.pairWords) ||
+    Boolean(data.yoy);
+
+  if (hasFlowAct) {
+    acts.push({
+      id: "words-dynamics",
+      label: texts.slides.acts.wordsFlow,
+      content: (
+        <div class="editorial-stack">
+          {showBornDied && (data.born.length > 0 || data.died.length > 0) ? (
+            <div class="editorial-two-col words-lifecycle">
+              <section class="editorial-col">
+                <h3 class="editorial-kicker">{texts.slides.born}</h3>
+                <InlineWords words={data.born} limit={6} />
+              </section>
+              <section class="editorial-col">
+                <h3 class="editorial-kicker">{texts.slides.died}</h3>
+                <InlineWords words={data.died} limit={6} />
+              </section>
+            </div>
           ) : null}
 
           {data.thenNow ? (
@@ -911,7 +1051,11 @@ function WordsBody({
   return (
     <div class="words-body">
       <GlyphField seedText={seedGlyphs || "2026·СЛОВА"} />
-      <StoryActs acts={acts} paused={props.paused === true} stepMs={6500} />
+      <StoryActs
+        acts={acts}
+        paused={props.paused === true}
+        stepMs={actStepMs(props.slidePageMs, acts.length)}
+      />
     </div>
   );
 }
@@ -1067,7 +1211,11 @@ function ChapterBody({
 
   return (
     <div class="chapter-body">
-      <StoryActs acts={acts} paused={props.paused === true} stepMs={5500} />
+      <StoryActs
+        acts={acts}
+        paused={props.paused === true}
+        stepMs={actStepMs(props.slidePageMs, acts.length)}
+      />
     </div>
   );
 }
@@ -1109,11 +1257,9 @@ function RiddleBody({
         </Beat>
         <Beat order={2}>
           <ul class="riddle-options">
-            {data.options.map((option, index) => {
+            {data.options.map((option) => {
               const isCorrect = option.id === data.correctOptionId;
               const isChosen = chosenId === option.id;
-              const letter =
-                texts.slides.optionLetters[index] ?? String(index + 1);
               const btn = (
                 <button
                   type="button"
@@ -1127,7 +1273,6 @@ function RiddleBody({
                     : {})}
                   onClick={() => choose(option.id)}
                 >
-                  <span class="riddle-option__letter">{letter}</span>
                   <span class="riddle-option__text">{option.label}</span>
                 </button>
               );
@@ -1138,7 +1283,7 @@ function RiddleBody({
                       {btn}
                     </StarBorder>
                   ) : (
-                    <TiltedCard maxTilt={2.5}>{btn}</TiltedCard>
+                    btn
                   )}
                 </li>
               );
@@ -1210,7 +1355,8 @@ function renderBody(props: SlideDomProps): ComponentChildren {
             </div>
           ),
         },
-        // Act 1: Pure Ref #6 raw borderless numbers + optional DM hairline bar
+        // Act 1: raw borderless numbers. Pair balance lives on its own
+        // "Кто сколько написал" slide — repeating it here read as a duplicate.
         {
           id: "prologue-details",
           label: texts.slides.acts.details,
@@ -1239,50 +1385,19 @@ function renderBody(props: SlideDomProps): ComponentChildren {
                   </div>
                 ) : null}
               </dl>
-
-              {data.balance && data.balance.length === 2 ? (
-                <section class="editorial-section prologue-balance">
-                  <h3 class="editorial-kicker">{texts.slides.balance}</h3>
-                  <div class="balance-split-bar" aria-hidden="true">
-                    <span
-                      class="balance-split-bar__a"
-                      style={{
-                        width: `${Math.round((data.balance[0]?.msgShare ?? 0.5) * 100)}%`,
-                      }}
-                    />
-                    <span
-                      class="balance-split-bar__b"
-                      style={{
-                        width: `${Math.round((data.balance[1]?.msgShare ?? 0.5) * 100)}%`,
-                      }}
-                    />
-                  </div>
-                  <ul class="editorial-list">
-                    {data.balance.map((entry) => (
-                      <li key={entry.participantId} class="editorial-list__row">
-                        <span class="editorial-list__k">
-                          {participantLabel(deck, entry.participantId)}
-                        </span>
-                        <strong class="editorial-list__v tabular-nums">
-                          {formatPercent(entry.msgShare)}
-                        </strong>
-                        <span class="editorial-list__sub tabular-nums">
-                          {texts.scenes.shareWords}{" "}
-                          {formatPercent(entry.wordShare)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
             </div>
           ),
         },
       ];
 
+      const prologueActCount = acts.length;
       return (
         <div class="prologue-body wrapped-center-stage">
-          <StoryActs acts={acts} paused={props.paused === true} stepMs={4500} />
+          <StoryActs
+            acts={acts}
+            paused={props.paused === true}
+            stepMs={actStepMs(props.slidePageMs, prologueActCount)}
+          />
         </div>
       );
     }
@@ -1347,7 +1462,11 @@ function renderBody(props: SlideDomProps): ComponentChildren {
       return (
         <div class="spike-body wrapped-center-stage">
           <Heatwave />
-          <StoryActs acts={acts} paused={props.paused === true} stepMs={5500} />
+          <StoryActs
+            acts={acts}
+            paused={props.paused === true}
+            stepMs={actStepMs(props.slidePageMs, acts.length)}
+          />
         </div>
       );
     }
@@ -1464,7 +1583,11 @@ function renderBody(props: SlideDomProps): ComponentChildren {
 
       return (
         <div class="finale-body">
-          <StoryActs acts={acts} paused={props.paused === true} stepMs={7000} />
+          <StoryActs
+            acts={acts}
+            paused={props.paused === true}
+            stepMs={actStepMs(props.slidePageMs, acts.length)}
+          />
         </div>
       );
     }
@@ -1501,11 +1624,19 @@ function renderBody(props: SlideDomProps): ComponentChildren {
  */
 export function SlideDom(props: SlideDomProps) {
   const { slide } = props;
+  const chapterKicker =
+    slide.kind === "chapter"
+      ? `${texts.slides.chapterKicker} ${texts.slides.roman[slide.data.chapterIndex] ?? slide.data.chapterIndex + 1}`
+      : null;
   const kickerText =
     slide.kind === "riddle" && slide.data.riddle
       ? texts.slides.riddleKinds[slide.data.riddle]
       : slide.kind === "chapter"
-        ? `${texts.slides.chapterKicker} ${texts.slides.roman[slide.data.chapterIndex] ?? slide.data.chapterIndex + 1}`
+        ? // Neutral chapter titles ("Глава I") would repeat the kicker
+          // verbatim — show the kicker only for real chapter names.
+          slide.title === chapterKicker
+          ? null
+          : chapterKicker
         : null;
 
   return (

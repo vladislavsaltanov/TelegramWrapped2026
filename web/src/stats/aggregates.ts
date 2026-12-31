@@ -8,6 +8,7 @@ import {
 } from "@tgwrapped/contracts";
 import { WordCache } from "../text/cache.ts";
 import { forEachWord } from "../text/tokenize.ts";
+import { compareWeightedWords } from "../text/wordWeight.ts";
 import {
   isRecord,
   parseMessageId,
@@ -217,7 +218,7 @@ export class MessageAggregator {
       const words: WordCount[] = [...acc.topWords.entries()]
         .map(([w, c]) => ({ w, c }))
         .filter(({ c }) => c >= thresholds.yoy.minWordCount)
-        .sort((a, b) => compareCountsDesc(a, b, (item) => item.w))
+        .sort(compareWeightedWords)
         .slice(0, thresholds.yoy.topWordsLimit);
       const emoji: EmojiCount[] = [...acc.topEmoji.entries()]
         .map(([e, c]) => ({ e, c }))

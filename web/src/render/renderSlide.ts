@@ -2329,15 +2329,17 @@ function renderMirror(
             );
       const bottomLine =
         card.fastestReplyToId === null && card.twinId === null
-          ? texts.slides.conditionalTypeNote
+          ? ""
           : `${texts.slides.fastestReply}: ${fastest}`;
-      drawFitted(ctx, bottomLine, MARGIN + 28, cursor + 192, innerWidth, {
-        size: 26,
-        minSize: 16,
-        weight: 500,
-        maxLines: 1,
-        color: MUTED,
-      });
+      if (bottomLine !== "") {
+        drawFitted(ctx, bottomLine, MARGIN + 28, cursor + 192, innerWidth, {
+          size: 26,
+          minSize: 16,
+          weight: 500,
+          maxLines: 1,
+          color: MUTED,
+        });
+      }
       cursor += profileHeight + 14;
     }
 
@@ -2849,10 +2851,7 @@ function mirrorCardToText(
       ? texts.slides.noSuperpower
       : `${texts.slides.superpower}: ${card.superpower.label} (${formatNumber(card.superpower.evidence, 2)})`,
   );
-  appendSentence(
-    parts,
-    `${texts.slides.conditionalType}: ${card.type.label} (${texts.slides.conditionalTypeNote})`,
-  );
+  appendSentence(parts, `${texts.slides.conditionalType}: ${card.type.label}`);
   if (card.type.evidence.length > 0) {
     appendSentence(
       parts,

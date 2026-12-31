@@ -74,7 +74,7 @@ describe("chat tilt scoring", () => {
     const result = analyzeChatTilt(makeInput(messages));
     expect(result.summary.code).toBe("work");
     expect(result.summary.share).toBe(1);
-    expect(result.summary.confidenceNote).toBe("на глаз алгоритма");
+    expect(result.summary.confidenceNote).toBe("примерно, по поведению в чате");
     expect(result.summary.signs).toContain("будни днём");
     expect(result.summary.signs).toContain("слово «созвон»");
     expect(result.conversations[0]?.scores.work).toBe(6);

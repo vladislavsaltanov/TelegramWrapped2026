@@ -26,12 +26,222 @@ const ASSETS: RenderAssets = {
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+/** Elements that carry interactive chrome and must never appear on a PNG. */
+const EXPORT_HIDE_SELECTOR = ".finale-actions-row, [data-export-hide]";
+
+/**
+ * Elements that must stay on one line on the export. If the 4:5 stage is too
+ * narrow for the desktop-sized type (vw-based clamps), the font shrinks until
+ * the text fits instead of wrapping into orphan letters or overlapping bars.
+ */
+const SINGLE_LINE_SELECTORS = [
+  ".slide-kicker",
+  ".slide-subtitle",
+  ".editorial-kicker",
+  ".riddle-option",
+  ".riddle-option__text",
+  ".riddle-waiting .hint",
+  ".riddle-reveal-btn",
+  ".riddle-verdict",
+  ".riddle-answer",
+  ".wrapped-hero-unit",
+  ".wrapped-hero-number",
+  ".award-name",
+  ".award-metric",
+  ".award-kicker",
+  ".award-note",
+  ".finale-card__nick",
+  ".finale-card__kicker",
+  ".finale-card__year",
+  ".finale-card__label",
+  ".finale-card__sub",
+  ".finale-card__ach-title",
+  ".finale-card__ach-val",
+  ".finale-card__stat dd",
+  ".finale-card__stat dt",
+  ".finale-card__foot span",
+  ".editorial-stat dd",
+  ".editorial-stat dt",
+  ".editorial-rank-row__word",
+  ".editorial-rank-row__count",
+  ".editorial-list__k",
+  ".editorial-inline-names",
+  ".thermal-bar-row__label",
+  ".thermal-bar-row__val",
+  ".thermal-vbar__lbl",
+  ".thermal-vbar__val",
+  ".tilt-block > .hint",
+  ".chapter-voice-line",
+  ".record-fact__label",
+  ".record-fact__value",
+  ".record-fact__who",
+  ".track-replay-btn span",
+  ".scratch-hero-answer strong",
+  ".scratch-hero-answer span",
+  ".wishes-heading",
+  ".wishes-sign",
+  ".editorial-kv dt",
+  ".editorial-kv dd",
+  ".mirror-holo__badge",
+  ".mirror-holo__name",
+  ".mirror-holo__metric",
+  ".mirror-holo__label",
+];
+
+const TEXT_TAGS = new Set([
+  "P",
+  "SPAN",
+  "STRONG",
+  "EM",
+  "B",
+  "SMALL",
+  "DT",
+  "DD",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "LI",
+  "LABEL",
+]);
+
+function textLineCount(el: HTMLElement): number {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0.5 && rect.height > 0.5,
+  );
+  if (rects.length === 0) return 1;
+  const centers: number[] = [];
+  for (const rect of rects) {
+    const mid = rect.top + rect.height / 2;
+    const tolerance = Math.max(2, rect.height * 0.4);
+    if (!centers.some((center) => Math.abs(center - mid) < tolerance)) {
+      centers.push(mid);
+    }
+  }
+  return Math.max(1, centers.length);
+}
+
+function textOverflowsHorizontally(el: HTMLElement): boolean {
+  const style = getComputedStyle(el);
+  if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) return true;
+  const own = el.getBoundingClientRect();
+  const contentWidth =
+    own.width -
+    parseFloat(style.paddingLeft || "0") -
+    parseFloat(style.paddingRight || "0") -
+    parseFloat(style.borderLeftWidth || "0") -
+    parseFloat(style.borderRightWidth || "0");
+  if (contentWidth <= 0) return false;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0.5 && rect.height > 0.5,
+  );
+  if (rects.length === 0) return false;
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const right = Math.max(...rects.map((rect) => rect.right));
+  return right - left > contentWidth + 1;
+}
+
+function shrinkFontOnce(el: HTMLElement): boolean {
+  const style = getComputedStyle(el);
+  const size = parseFloat(style.fontSize);
+  if (!Number.isFinite(size) || size <= 7) return false;
+  const next = Math.max(7, size - Math.max(0.5, size * 0.05));
+  el.style.setProperty("font-size", `${next}px`);
+  const lineHeight = style.lineHeight;
+  if (lineHeight.endsWith("px")) {
+    const px = parseFloat(lineHeight);
+    if (Number.isFinite(px) && px > 0) {
+      el.style.setProperty(
+        "line-height",
+        `${Math.max(next, px * (next / size))}px`,
+      );
+    }
+  }
+  return true;
+}
+
+/**
+ * Shrinks typography of the staged 4:5 slide until text fits: single-line
+ * labels/buttons never wrap, headings stay within their line budget, and no
+ * block overflows its width.
+ */
+function autoFitStaged(staged: HTMLElement): void {
+  const seen = new Set<HTMLElement>();
+  const fitSingleLine = (el: HTMLElement) => {
+    if (seen.has(el)) return;
+    seen.add(el);
+    for (let guard = 0; guard < 80; guard += 1) {
+      if (textLineCount(el) <= 1 && !textOverflowsHorizontally(el)) break;
+      if (!shrinkFontOnce(el)) break;
+    }
+    el.style.setProperty("white-space", "nowrap");
+  };
+  for (const selector of SINGLE_LINE_SELECTORS) {
+    for (const node of Array.from(staged.querySelectorAll(selector))) {
+      if (node instanceof HTMLElement) fitSingleLine(node);
+    }
+  }
+  const fitLineBudget = (selector: string, maxLines: number) => {
+    for (const node of Array.from(staged.querySelectorAll(selector))) {
+      if (!(node instanceof HTMLElement) || seen.has(node)) continue;
+      seen.add(node);
+      for (let guard = 0; guard < 80; guard += 1) {
+        if (
+          textLineCount(node) <= maxLines &&
+          !textOverflowsHorizontally(node)
+        ) {
+          break;
+        }
+        if (!shrinkFontOnce(node)) break;
+      }
+    }
+  };
+  fitLineBudget(".slide-title", 2);
+  fitLineBudget(".riddle-question", 3);
+  fitLineBudget(".finale-card__ach-title", 2);
+  fitLineBudget(".editorial-list__v", 4);
+  fitLineBudget(".wishes-copy p", 6);
+  // Catch any remaining block that still spills past its own box.
+  for (const node of Array.from(
+    staged.querySelectorAll("p, strong, span, dd, dt, li, h3, h4, button"),
+  )) {
+    if (!(node instanceof HTMLElement) || seen.has(node)) continue;
+    seen.add(node);
+    for (let guard = 0; guard < 40; guard += 1) {
+      if (!textOverflowsHorizontally(node)) break;
+      if (!shrinkFontOnce(node)) break;
+    }
+  }
+}
+
 const FALLBACK_ACCENTS: Readonly<Record<string, string>> = {
   "pine-champagne": "#79c98f",
   "hearth-coral": "#e57b76",
   "winter-twilight": "#93d3f4",
   "holo-foil": "#f3a664",
 };
+
+const SIZE_PROPS = new Set([
+  "width",
+  "height",
+  "min-width",
+  "max-width",
+  "min-height",
+  "max-height",
+  "inline-size",
+  "block-size",
+  "min-inline-size",
+  "max-inline-size",
+  "min-block-size",
+  "max-block-size",
+  "flex-basis",
+]);
 
 /**
  * Copy resolved styles from live laid-out DOM into SVG clone.
@@ -51,6 +261,19 @@ function inlineStyles(
     const to = clones[i] as HTMLElement | undefined;
     if (!from || !to || !from.style) continue;
     const cs = getComputedStyle(from);
+    const inlineWidth = from.style.width;
+    const inlineHeight = from.style.height;
+    // Text-level elements get their used width/height from the 540px stage;
+    // freezing those pixel sizes inside the SVG made text wrap one glyph
+    // further and overlap neighbours. Let them size naturally instead.
+    const textual = TEXT_TAGS.has(from.tagName);
+    // SVG foreignObject drops or blanks background-clip:text gradients.
+    const bgClip =
+      cs.getPropertyValue("-webkit-background-clip") ||
+      cs.getPropertyValue("background-clip");
+    const clipsText = bgClip.includes("text");
+    const transparentText =
+      cs.color === "rgba(0, 0, 0, 0)" || cs.color === "transparent";
     to.removeAttribute("style");
     for (const prop of cs) {
       if (
@@ -63,7 +286,21 @@ function inlineStyles(
       ) {
         continue;
       }
+      if (textual && SIZE_PROPS.has(prop)) continue;
+      // Children of a gradient-clipped heading inherit a transparent color;
+      // keep them inheriting from the ancestor we recolour below.
+      if (
+        transparentText &&
+        !clipsText &&
+        (prop === "color" || prop === "-webkit-text-fill-color")
+      ) {
+        continue;
+      }
       to.style.setProperty(prop, cs.getPropertyValue(prop));
+    }
+    if (textual) {
+      if (inlineWidth !== "") to.style.setProperty("width", inlineWidth);
+      if (inlineHeight !== "") to.style.setProperty("height", inlineHeight);
     }
     // Newly cloned DOM nodes restart entrance keyframes at t=0 (opacity: 0);
     // force every animated slide element to its settled visible end-state.
@@ -82,12 +319,9 @@ function inlineStyles(
       to.style.setProperty("transform", "none");
       to.style.setProperty("filter", "none");
     }
-    // SVG foreignObject drops or blanks background-clip:text gradients.
-    const bgClip =
-      cs.getPropertyValue("-webkit-background-clip") ||
-      cs.getPropertyValue("background-clip");
-    if (bgClip.includes("text") && cs.color === "rgba(0, 0, 0, 0)") {
+    if (clipsText && transparentText) {
       to.style.setProperty("color", accent);
+      to.style.setProperty("-webkit-text-fill-color", accent);
       to.style.setProperty("background", "none");
       to.style.setProperty("background-image", "none");
       to.style.setProperty("-webkit-background-clip", "border-box");
@@ -294,9 +528,10 @@ async function captureLiveSlidePng(): Promise<Blob | null> {
   stageHost.style.flexDirection = "column";
 
   const staged = live.cloneNode(true) as HTMLElement;
-  // Remove decorative full-screen canvases/layers before layout measurement.
+  // Remove decorative full-screen canvases/layers and interactive chrome
+  // (finale share/records buttons) before layout measurement.
   for (const node of staged.querySelectorAll(
-    ".slide-fx-canvas, .slide-fx-layer, canvas, .sr-only, .deck-exit-ghost",
+    `${EXPORT_HIDE_SELECTOR}, .slide-fx-canvas, .slide-fx-layer, canvas, .sr-only, .deck-exit-ghost`,
   )) {
     node.remove();
   }
@@ -328,6 +563,9 @@ async function captureLiveSlidePng(): Promise<Blob | null> {
   shell.appendChild(stageHost);
 
   try {
+    // Shrink oversized single-line type and overflowing blocks so every word
+    // fits the 4:5 stage without awkward wraps or overlaps, then measure.
+    autoFitStaged(staged);
     // Force layout flush inside the 4:5 box before sampling computed styles.
     const measuredH = staged.scrollHeight;
     const targetH = STAGE_H - FOOTER_RESERVE_PX;

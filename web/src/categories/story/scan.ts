@@ -4,6 +4,7 @@ import { WordCache } from "../../text/cache.ts";
 import { canonWord } from "../../text/canon.ts";
 import { smartMergeCanons } from "../../text/smartMerge.ts";
 import { forEachWord } from "../../text/tokenize.ts";
+import { compareWeightedWords } from "../../text/wordWeight.ts";
 import { becameWindows } from "../people/helpers.ts";
 import {
   addMonthsClamped,
@@ -519,7 +520,7 @@ export function scanStory(
       }
       list.push({ w: bestSurf, c: total });
     }
-    list.sort((a, b) => b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0));
+    list.sort((a, b) => compareWeightedWords(a, b));
     if (list.length > 0) favoriteWords.set(authorId, list.slice(0, 5));
   }
   favoriteCounts.length = 0;

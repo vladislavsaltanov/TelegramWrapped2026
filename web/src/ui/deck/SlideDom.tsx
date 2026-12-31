@@ -16,6 +16,7 @@ import type {
 } from "@tgwrapped/contracts";
 import type { ComponentChildren } from "preact";
 import { MIRROR_HIGHLIGHT_COUNT } from "../../deck/mirrorHighlights.ts";
+import { groupMonthlyTopByQuarter } from "../../deck/wordQuarters.ts";
 import {
   Beat,
   BlurText,
@@ -48,7 +49,6 @@ import {
   formatPercent,
   formatScalar,
   humanDay,
-  humanMonthDay,
   participantLabel,
 } from "./format.ts";
 import { ScratchReveal } from "./ScratchReveal.tsx";
@@ -577,10 +577,6 @@ function MirrorPersonaCard({ card, deck }: { card: MirrorCard; deck: Deck }) {
           </ShinyText>
         </span>
         <h3 class="mirror-holo__name">{name}</h3>
-        <p class="hint mirror-holo__note">
-          {texts.slides.conditionalType}: {card.type.label} (
-          {texts.slides.conditionalTypeNote})
-        </p>
       </div>
 
       <div class="mirror-holo__rule" />
@@ -1087,6 +1083,9 @@ function WordsBody({
     });
 
     if (data.monthlyTop && data.monthlyTop.length > 0) {
+      const quarters = groupMonthlyTopByQuarter(data.monthlyTop, 10).filter(
+        (entry) => entry.words.length > 0,
+      );
       acts.push({
         id: "words-monthly",
         label: texts.slides.monthlyTopTitle,
@@ -1094,10 +1093,10 @@ function WordsBody({
           <section class="editorial-section monthly-top">
             <h3 class="editorial-kicker">{texts.slides.monthlyTopTitle}</h3>
             <ul class="editorial-list">
-              {data.monthlyTop.slice(0, 4).map((entry) => (
-                <li key={entry.month} class="editorial-list__row">
+              {quarters.map((entry) => (
+                <li key={entry.quarter} class="editorial-list__row">
                   <span class="editorial-list__k">
-                    {humanMonthDay(entry.month)}
+                    {texts.slides.monthlyQuarters[entry.quarter]}
                   </span>
                   <strong class="editorial-list__v">
                     {entry.words.map((w) => w.w).join(", ")}
@@ -1869,7 +1868,7 @@ function renderBody(props: SlideDomProps): ComponentChildren {
                 </div>
               </div>
 
-              <div class="finale-actions-row">
+              <div class="finale-actions-row" data-export-hide="true">
                 {props.canShare && props.onShare ? (
                   <div class="finale-share">
                     <StarBorder active pill>

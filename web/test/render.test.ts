@@ -1005,7 +1005,7 @@ describe("slideToText", () => {
     expect(text).toContain("Человек 2 (300 сообщений)");
     expect(text).toContain("Аня.");
     expect(text).toContain("Суперсила: Зажигалка (0.68)");
-    expect(text).toContain("Условный тип: Заводила");
+    expect(text).toContain("Тип в чате: Заводила");
     expect(text).toContain("Инициатива 0.8");
     expect(text).toContain("Быстрее всех отвечает: Человек 2");
     expect(text).toContain("Тогда и сейчас");
@@ -1028,7 +1028,7 @@ describe("slideToText", () => {
     expect(text).toContain("Выбор участника недоступен");
     expect(text).toContain("Человек 1");
     expect(text).toContain("Без яркого перевеса");
-    expect(text).toContain("Условный тип: Собеседник");
+    expect(text).toContain("Тип в чате: Собеседник");
     expect(text).toContain("Пока пусто");
     expect(text).not.toContain("Аня");
     const empty = slideToText(mirrorEmpty);

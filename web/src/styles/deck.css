@@ -1164,6 +1164,55 @@
 }
 
 /* === Scratch Reveal Foil Pack (flat, non-tilting, high-contrast reveal) === */
+.scratch-revealed {
+  position: relative;
+}
+
+.scratch-confetti {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.scratch-confetti__piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: scratch-confetti-burst 980ms cubic-bezier(0.16, 0.84, 0.3, 1)
+    var(--delay, 0ms) forwards;
+}
+
+.scratch-confetti__piece--circle {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+@keyframes scratch-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)))
+      scale(1) rotate(var(--rot, 180deg));
+  }
+}
+
 .scratch-wrap,
 .scratch-revealed {
   width: 100%;

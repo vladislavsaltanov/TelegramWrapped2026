@@ -40,9 +40,7 @@ export const psychotypeLabels: Record<PsychotypeCode, string> = {
   silenceKeeper: "Хранитель тишины",
 };
 
-export const CONDITIONAL_TYPE_SUFFIX = " · условный тип";
-
-export const TILT_CONFIDENCE_NOTE = "на глаз алгоритма";
+export const TILT_CONFIDENCE_NOTE = "примерно, по поведению в чате";
 
 export const safeRecordLabels: Record<string, string> = {
   crownWord: "Нулевой пациент",

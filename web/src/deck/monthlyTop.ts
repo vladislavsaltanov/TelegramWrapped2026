@@ -4,6 +4,7 @@ import type { MessageRecord } from "../shared/pipeline.ts";
 import { WordCache } from "../text/cache.ts";
 import { canonWord } from "../text/canon.ts";
 import { forEachWord } from "../text/tokenize.ts";
+import { compareWeightedWords } from "../text/wordWeight.ts";
 
 export interface MonthlyTopEntry {
   month: string;
@@ -152,9 +153,11 @@ export function buildMonthlyTopWords(
       }
       entries.push({ group, count, word });
     }
-    entries.sort(
-      (a, b) =>
-        b.count - a.count || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0),
+    entries.sort((a, b) =>
+      compareWeightedWords(
+        { w: a.word, c: a.count },
+        { w: b.word, c: b.count },
+      ),
     );
     const words: WordCount[] = entries
       .slice(0, limit)

@@ -1,5 +1,4 @@
 export {
-  CONDITIONAL_TYPE_SUFFIX,
   peopleTexts,
   psychotypeLabels,
   safeRecordLabels,

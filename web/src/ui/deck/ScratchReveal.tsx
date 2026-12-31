@@ -9,6 +9,8 @@ export interface ScratchRevealViewProps {
   revealKey: string;
   label?: string;
   revealed: boolean;
+  /** Small confetti salute right after the cover is scratched away. */
+  confetti?: boolean;
   onReveal: (revealKey: string) => void;
   children: ComponentChildren;
   canvasRef?: Ref<HTMLCanvasElement>;
@@ -16,6 +18,47 @@ export interface ScratchRevealViewProps {
   onCanvasPointerMove?: (event: PointerEvent) => void;
   onCanvasPointerUp?: (event: PointerEvent) => void;
   onCanvasPointerCancel?: (event: PointerEvent) => void;
+}
+
+const CONFETTI_COLORS = [
+  "#79c98f",
+  "#f3a664",
+  "#93d3f4",
+  "#e57b76",
+  "#f6f2eb",
+  "#ffd166",
+] as const;
+
+/** Deterministic lightweight confetti burst (no canvas, no timers). */
+function ScratchConfetti() {
+  const pieces = Array.from({ length: 26 }, (_, index) => {
+    const angle = (index / 26) * Math.PI * 2 + (index % 3) * 0.37;
+    const distance = 92 + ((index * 41) % 86);
+    const dx = Math.round(Math.cos(angle) * distance);
+    const dy = Math.round(Math.sin(angle) * distance * 0.72 - 30);
+    const rot = ((index * 53) % 360) - 180;
+    const delay = (index % 4) * 28;
+    const color = CONFETTI_COLORS[index % CONFETTI_COLORS.length];
+    const shape = index % 3 === 0 ? "circle" : "rect";
+    return (
+      <span
+        key={index}
+        class={`scratch-confetti__piece scratch-confetti__piece--${shape}`}
+        style={{
+          "--dx": `${dx}px`,
+          "--dy": `${dy}px`,
+          "--rot": `${rot}deg`,
+          "--delay": `${delay}ms`,
+          backgroundColor: color,
+        }}
+      />
+    );
+  });
+  return (
+    <span class="scratch-confetti" aria-hidden="true" data-export-hide="true">
+      {pieces}
+    </span>
+  );
 }
 
 /**
@@ -44,6 +87,7 @@ export function ScratchRevealView(props: ScratchRevealViewProps) {
         data-scratch-key={revealKey}
         data-revealed="true"
       >
+        {props.confetti ? <ScratchConfetti /> : null}
         <FoilCard variant="dark" spine="2026 WRAPPED" serial="#01">
           {label ? <span class="scratch-label">{label}: </span> : null}
           <div class="scratch-revealed__value">{children}</div>
@@ -201,6 +245,18 @@ export function ScratchReveal(props: ScratchRevealProps) {
   const onRevealRef = useRef(onReveal);
   onRevealRef.current = onReveal;
   const [reduced] = useState(prefersReducedMotion);
+  const [confetti, setConfetti] = useState(false);
+  const wasRevealedRef = useRef(revealed);
+
+  // Salute only on the actual reveal transition of this mounted card.
+  useEffect(() => {
+    const was = wasRevealedRef.current;
+    wasRevealedRef.current = revealed;
+    if (!revealed || was || reduced) return undefined;
+    setConfetti(true);
+    const timer = window.setTimeout(() => setConfetti(false), 1150);
+    return () => window.clearTimeout(timer);
+  }, [revealed, reduced]);
 
   useEffect(() => {
     if (reduced && !revealed) onRevealRef.current(revealKey);
@@ -307,6 +363,7 @@ export function ScratchReveal(props: ScratchRevealProps) {
       revealKey={revealKey}
       {...(props.label !== undefined ? { label: props.label } : {})}
       revealed={revealed || reduced}
+      confetti={confetti}
       onReveal={onReveal}
       canvasRef={canvasRef}
       onCanvasPointerDown={(event) => {

@@ -5,6 +5,7 @@ import { fixLayoutOrTranslit } from "./layout.ts";
 import { normalizeWord } from "./normalize.ts";
 import { tokenizeWords } from "./tokenize.ts";
 import { buildTypoGluer } from "./typo.ts";
+import { compareWeightedWords } from "./wordWeight.ts";
 
 export interface WordSource {
   text: string;
@@ -270,9 +271,8 @@ export function collectWordStats(
       lastDay: stat.lastDay,
     });
   }
-  stats.sort(
-    (a, b) =>
-      b.count - a.count || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0),
+  stats.sort((a, b) =>
+    compareWeightedWords({ w: a.word, c: a.count }, { w: b.word, c: b.count }),
   );
 
   return {

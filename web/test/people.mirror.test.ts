@@ -108,7 +108,8 @@ describe("mirror cards", () => {
       expect(axis.value).toBeGreaterThanOrEqual(0);
       expect(axis.value).toBeLessThanOrEqual(1);
     }
-    expect(card?.type.label).toContain("условный тип");
+    expect(card?.type.label).not.toContain("условный");
+    expect(card?.type.label.length).toBeGreaterThan(0);
     expect(card?.type.evidence.length).toBeGreaterThan(0);
     expect(
       card?.type.evidence.every((axis) => typeof axis.value === "number"),

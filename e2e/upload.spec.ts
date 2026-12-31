@@ -56,6 +56,8 @@ test("uploads result.json, passes verification, renders a prologue slide and exp
   await expect(canvas).toContainText("сообщений");
   await expect(canvas).toContainText("активных дней");
 
+  // The minimal chrome reveals the download circle when the deck is paused.
+  await page.keyboard.press(" ");
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Скачать PNG" }).click();
   const download = await downloadPromise;
@@ -119,7 +121,8 @@ test("timezone change reparses the export and changes deck stats", async ({
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  await expect(page.locator(".stage > p.sr-only")).toContainText("358");
+  // Year-scoped active days: Kiritimati shifts the day boundary (357 vs 346 in Moscow).
+  await expect(page.locator(".stage > p.sr-only")).toContainText("357");
 });
 
 test("hideNames keeps names and message text out of DOM, ARIA and restore checkpoint after reload", async ({
@@ -142,6 +145,8 @@ test("hideNames keeps names and message text out of DOM, ARIA and restore checkp
   const html = await page.evaluate(() => document.documentElement.outerHTML);
   for (const value of forbidden) expect(html).not.toContain(value);
 
+  // The minimal chrome reveals the download circle when the deck is paused.
+  await page.keyboard.press(" ");
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Скачать PNG" }).click();
   const download = await downloadPromise;
@@ -212,7 +217,7 @@ test("opens a 10-segment deck skeleton in the browser", async ({ page }) => {
   await expect(page.locator(".deck-counter")).toHaveText("9 / 10");
 });
 
-test("navigation works via keyboard, tap zones, swipe and pause button", async ({
+test("navigation works via keyboard, tap zones, swipe and pause key", async ({
   page,
 }) => {
   await page.goto("/");
@@ -238,12 +243,12 @@ test("navigation works via keyboard, tap zones, swipe and pause button", async (
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".deck-counter")).toHaveText("2 / 10");
 
-  const pause = page.locator(".deck-pause");
-  const labelBefore = await pause.getAttribute("aria-label");
-  await pause.click();
-  await expect(pause).not.toHaveAttribute("aria-label", labelBefore ?? "");
-  await pause.click();
-  await expect(pause).toHaveAttribute("aria-label", labelBefore ?? "");
+  const shell = page.locator(".deck-shell");
+  await expect(shell).toHaveAttribute("data-paused", "false");
+  await page.keyboard.press(" ");
+  await expect(shell).toHaveAttribute("data-paused", "true");
+  await page.keyboard.press(" ");
+  await expect(shell).toHaveAttribute("data-paused", "false");
 
   const surface = page.locator(".deck-surface");
   const box = await surface.boundingBox();
@@ -276,9 +281,7 @@ test("uploaded file opens a deck with visible slide content after verification",
   await expect(slide).not.toHaveText("");
 });
 
-test("soundtrack chip uses default music and pauses with the deck", async ({
-  page,
-}) => {
+test("default music plays and pauses with the deck", async ({ page }) => {
   await page.addInitScript(() => {
     const OriginalAudio = window.Audio;
     const stats = { count: 0, audio: null as HTMLAudioElement | null };
@@ -293,46 +296,69 @@ test("soundtrack chip uses default music and pauses with the deck", async ({
       },
     });
   });
+  await page.route("**/api/config", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        soundtrack: true,
+        serverNlp: false,
+        links: false,
+      }),
+    }),
+  );
   await page.goto("/");
   await page
     .locator('input[type="file"]')
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
   await confirmVerify(page, { selectMe: true });
-  const chip = page.locator(".soundtrack-chip");
-  await expect(chip).toBeVisible({ timeout: 15_000 });
-  await expect(chip).toContainText("Фоновая музыка");
-  const chipPause = chip.locator(".soundtrack-chip-button").first();
-  await expect(chipPause).toHaveAttribute("aria-label", "Пауза");
-  await chipPause.click();
-  await expect(chipPause).toHaveAttribute("aria-label", "Продолжить");
-  await expect(page.locator(".deck-pause")).toHaveAttribute(
-    "aria-label",
-    "Продолжить",
-  );
-  await chipPause.click();
-  await expect(chipPause).toHaveAttribute("aria-label", "Пауза");
-  await page.keyboard.press("ArrowRight");
+
+  const shell = page.locator(".deck-shell");
+  await expect(shell).toBeVisible({ timeout: 15_000 });
+
+  const audioState = () =>
+    page.evaluate(() => {
+      const stats = (
+        window as unknown as {
+          __tgAudioStats?: { count: number; audio: HTMLAudioElement | null };
+        }
+      ).__tgAudioStats;
+      return {
+        count: stats?.count ?? 0,
+        blob: stats?.audio?.src.startsWith("blob:") ?? false,
+        paused: stats?.audio?.paused ?? null,
+      };
+    });
+
+  // One seeded default track, generated locally as a blob.
   await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const stats = (
-          window as unknown as {
-            __tgAudioStats?: { count: number; audio: HTMLAudioElement | null };
-          }
-        ).__tgAudioStats;
-        return {
-          count: stats?.count ?? 0,
-          blob: stats?.audio?.src.startsWith("blob:") ?? false,
-        };
-      }),
+    .poll(
+      async () => {
+        const state = await audioState();
+        return { count: state.count, blob: state.blob };
+      },
+      { timeout: 15_000 },
     )
     .toEqual({ count: 1, blob: true });
+
+  // The minimal chrome has no music chip: pausing the deck pauses the music.
+  await page.keyboard.press(" ");
+  await expect(shell).toHaveAttribute("data-paused", "true");
+  await expect
+    .poll(async () => (await audioState()).paused, { timeout: 10_000 })
+    .toBe(true);
+
+  await page.keyboard.press(" ");
+  await expect(shell).toHaveAttribute("data-paused", "false");
+  await expect
+    .poll(async () => (await audioState()).paused, { timeout: 10_000 })
+    .toBe(false);
 });
 
 test("soundtrack search, track prefetch and playback work through the API", async ({
   page,
 }) => {
   const wav = await readFile(path.resolve("web/public/audio/default-loop.wav"));
+  let trackFetches = 0;
   await page.route("**/api/config", (route) =>
     route.fulfill({
       contentType: "application/json",
@@ -358,8 +384,9 @@ test("soundtrack search, track prefetch and playback work through the API", asyn
       }),
     }),
   );
-  await page.route("**/api/track/1", (route) =>
-    route.fulfill({
+  await page.route("**/api/track/1", (route) => {
+    trackFetches += 1;
+    return route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
         id: "1",
@@ -367,8 +394,8 @@ test("soundtrack search, track prefetch and playback work through the API", asyn
         artist: "Тестовый артист",
         preview: "https://cdn.example/preview.wav",
       }),
-    }),
-  );
+    });
+  });
   await page.route("https://cdn.example/preview.wav", (route) =>
     route.fulfill({ contentType: "audio/wav", body: wav }),
   );
@@ -389,14 +416,13 @@ test("soundtrack search, track prefetch and playback work through the API", asyn
     "Готово",
   );
   await confirmVerify(page, { selectMe: true });
-  const chip = page.locator(".soundtrack-chip");
-  await expect(chip).toBeVisible({ timeout: 15_000 });
-  await expect(chip).toContainText("Тестовый артист — Синтетический трек");
-  await chip.locator(".soundtrack-chip-button").first().click();
-  await expect(chip.locator(".soundtrack-chip-button").first()).toHaveAttribute(
-    "aria-label",
-    "Продолжить",
-  );
+
+  // A custom track surfaces in the deck island; the preview was prefetched.
+  const island = page.locator(".deck-dynamic-island");
+  await expect(island).toBeAttached({ timeout: 15_000 });
+  await expect(island).toContainText("Синтетический трек");
+  await expect(island).toContainText("Тестовый артист");
+  expect(trackFetches).toBeGreaterThan(0);
 });
 
 test("demo landing shows instructions and opens the synthetic demo deck", async ({
@@ -457,11 +483,20 @@ test("share link creates a link and deletes it by token", async ({ page }) => {
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
+  // Sharing lives on the finale slide.
+  await page.locator(".deck-segment-nav button").last().click();
+  for (let i = 0; i < 12; i++) {
+    if (await page.locator(".records-finale-actions").count()) break;
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(250);
+  }
   await page.getByRole("button", { name: "Поделиться ссылкой" }).click();
   await expect(page.locator(".share-url")).toContainText(`/w/${id}#`);
   expect(posted).toBe(1);
   await page.getByRole("button", { name: "Удалить сейчас" }).click();
-  await expect(page.locator(".share-panel")).toContainText("Ссылка удалена");
+  await expect(page.locator(".deck-share-toast")).toContainText(
+    "Ссылка удалена",
+  );
   expect(deleted).toBe(true);
 });
 

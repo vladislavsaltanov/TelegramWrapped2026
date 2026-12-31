@@ -70,7 +70,11 @@ test("scratch reveal on top word supports real pointer scratching and open butto
     timeout: 15_000,
   });
   await page.locator(".deck-segment-nav button").nth(7).click();
-  await page.locator(".deck-pause").click(); // manual pause -> no auto-reveal timer
+  await page.keyboard.press(" "); // manual pause -> no auto-reveal timer
+  await expect(page.locator(".deck-shell")).toHaveAttribute(
+    "data-paused",
+    "true",
+  );
 
   const wrap = page.locator('[data-scratch-key="s08:topWord"]');
   await expect(wrap).toHaveAttribute("data-revealed", "false");
@@ -85,8 +89,8 @@ test("scratch reveal on top word supports real pointer scratching and open butto
   const rows = 6;
   for (let r = 0; r < rows; r += 1) {
     const y = box.y + (box.height * (r + 0.5)) / rows;
-    await page.mouse.move(box.x + box.width - 4, y, { steps: 16 });
-    await page.mouse.move(box.x + 4, y, { steps: 16 });
+    await page.mouse.move(box.x + box.width - 4, y, { steps: 6 });
+    await page.mouse.move(box.x + 4, y, { steps: 6 });
   }
   await page.mouse.up();
 

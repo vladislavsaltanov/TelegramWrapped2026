@@ -57,7 +57,8 @@ interface RenderPalette {
 
 const PALETTE: RenderPalette = { accent: ACCENT, secondary: SECONDARY };
 
-type Canvas2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export type Canvas2D =
+  CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /* ---------- number / label formatting ---------- */
 
@@ -478,7 +479,11 @@ function grainRandom(seed: number): () => number {
  * a calm centre for the type, and a film-grain pass. Only linear gradients are
  * used so the renderer keeps working on minimal canvas implementations.
  */
-function drawBackground(ctx: Canvas2D, width: number, height: number): void {
+export function drawBackground(
+  ctx: Canvas2D,
+  width: number,
+  height: number,
+): void {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
 
@@ -518,7 +523,7 @@ function drawBackground(ctx: Canvas2D, width: number, height: number): void {
   }
 }
 
-function drawFooter(ctx: Canvas2D, width: number, height: number): void {
+export function drawFooter(ctx: Canvas2D, width: number, height: number): void {
   ctx.fillStyle = "rgba(246,242,235,0.5)";
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";

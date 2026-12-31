@@ -538,6 +538,64 @@ export function buildDeck(
     return batch;
   };
 
+  // Sanitize once, up front: the same clean items feed both the records panel
+  // and the record-hero slides built below.
+  const recordsLibrary = analysis?.recordsLibrary
+    ? sanitizeRecordsLibrary(analysis.recordsLibrary, {
+        hideNames: privacy.hideNames,
+        hideDates: privacy.hideDates,
+        names: hiddenNames,
+      })
+    : undefined;
+  // Honest big-number slides straight from the 46-record library: featured
+  // items first, then the rest. One record per slide, never reused.
+  const heroOrder: number[] = recordsLibrary
+    ? [
+        ...recordsLibrary.featuredNums,
+        ...recordsLibrary.items.map((item) => item.num),
+      ]
+    : [];
+  const seenHeroNums = new Set<number>();
+  let heroCursor = 0;
+  const takeLibraryHero = (): { data: RecordData; title: string } | null => {
+    if (!recordsLibrary) return null;
+    while (heroCursor < heroOrder.length) {
+      const num = heroOrder[heroCursor];
+      heroCursor += 1;
+      if (num === undefined || seenHeroNums.has(num)) continue;
+      seenHeroNums.add(num);
+      const item = recordsLibrary.items.find((entry) => entry.num === num);
+      if (item?.available !== true) continue;
+      const label = (item.context ?? "").trim() || item.title;
+      return {
+        title: item.title,
+        data: {
+          records: [
+            {
+              code: `library:${item.num}`,
+              label: label.length > 140 ? `${label.slice(0, 139)}…` : label,
+              value: item.value,
+              participantId: item.participantId ?? null,
+            },
+          ],
+        },
+      };
+    }
+    return null;
+  };
+  const libraryHeroSlide = (id: string): DeckSlide | null => {
+    const hero = takeLibraryHero();
+    if (!hero) return null;
+    return { id, kind: "record", title: hero.title, data: hero.data };
+  };
+  // Riddle slots without a riddle stay honest: show a real record instead of
+  // re-releasing the six-item pool the chapter records already rotate through.
+  const riddleFallbackSlide = (id: string): DeckSlide => {
+    const hero = takeLibraryHero();
+    if (hero) return makeRecordSlide(id, hero.title, hero.data.records);
+    return recordFallback(id);
+  };
+
   const tracks: DeckTrack[] = (options.tracks ?? [])
     .slice(0, 10)
     .map((track) => ({
@@ -640,7 +698,7 @@ export function buildDeck(
       const real =
         chosen !== undefined ? (analysis?.riddles[chosen] ?? null) : null;
       if (real && chosen) return makeRiddleSlide(id, chosen, real);
-      return recordFallback(id);
+      return riddleFallbackSlide(id);
     }
     if (slot === "spikeDay") {
       const realSpike = analysis?.spikeDay ?? null;
@@ -790,6 +848,10 @@ export function buildDeck(
       makeRiddleSlide(SEEDED_RIDDLE_EXTRA_IDS.s06, s06ExtraKind, s06Extra),
     );
   }
+  // Record-hero slides: two more rubrics from the 46-record library, inside
+  // the riddle segments so every chapter of the story carries a payoff.
+  addExtra(2, libraryHeroSlide("s22"));
+  addExtra(5, libraryHeroSlide("s23"));
 
   const mergedSegments: DeckSegment[] = withExtras.segments.map(
     (segment, segmentIndex) => {
@@ -815,14 +877,6 @@ export function buildDeck(
   const finalSlides: DeckSlide[] = segments
     .map((segment) => segment.slides[0])
     .filter((slide): slide is DeckSlide => slide !== undefined);
-
-  const recordsLibrary = analysis?.recordsLibrary
-    ? sanitizeRecordsLibrary(analysis.recordsLibrary, {
-        hideNames: privacy.hideNames,
-        hideDates: privacy.hideDates,
-        names: hiddenNames,
-      })
-    : undefined;
 
   const deck: Deck = {
     ...withExtras,

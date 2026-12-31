@@ -894,7 +894,7 @@ export function GrainGradient({
 
     const sizeCanvas = () => {
       const rect = container.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const nextW = Math.max(1, Math.round(rect.width * dpr));
       const nextH = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== nextW || canvas.height !== nextH) {

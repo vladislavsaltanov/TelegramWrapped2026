@@ -116,8 +116,12 @@ export function GlyphField({
             gradientOpacity: 0.16,
             grain: 0.24,
             speed: 0.52,
+            // The field is pointer-driven: it only wakes while the pointer
+            // moves, so this must stay on or the slide loses its backdrop.
             mouseInteraction: true,
-            dpr: 1.25,
+            // Lower internal resolution: this layer sits under the scratch
+            // card and competed with the scratch strokes for the main thread.
+            dpr: 1,
           }}
         />
       )}

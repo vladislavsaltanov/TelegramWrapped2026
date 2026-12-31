@@ -34,7 +34,9 @@ export function buildNlpSample(
   messages: readonly MessageRecord[],
   options: NlpSampleOptions,
 ): NlpSampleItem[] {
-  const maxItems = Math.min(1000, Math.max(8, options.maxItems ?? 900));
+  // 900 windows was too thin for a 90k-message chat; 5000 windows (~10-15k
+  // messages) give the tone/mood model a representative sample.
+  const maxItems = Math.min(5000, Math.max(8, options.maxItems ?? 5000));
   const mapAuthor = options.mapAuthorId ?? ((id: string) => id);
   const allowed = new Set(options.participantIds);
   const rng = mulberry32(
@@ -169,7 +171,7 @@ export function buildNlpSample(
 
   // Emoji-context windows get at most ~10% of budget (cap 60) so conversational
   // context dominates mood/tilt/style/topic/manner/focus aggregation.
-  const emojiBudget = Math.min(60, Math.floor(maxItems * 0.1));
+  const emojiBudget = Math.min(400, Math.floor(maxItems * 0.1));
   const pickedEmojiWindows: RawWindow[] = [];
   for (
     let round = 0;

@@ -205,6 +205,7 @@ def test_csrf_cross_site_blocked_without_consuming_limits(
 
 
 def test_ai_jobs_requires_json_content_type(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_JOB_MAX_BODY_BYTES", str(64 * 1024))
     client, manager = make_client(tmp_path, monkeypatch)
     try:
         body = json.dumps({"items": [{"i": 0, "text": "привет"}]})

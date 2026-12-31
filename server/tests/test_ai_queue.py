@@ -472,7 +472,7 @@ def test_feature_flag_off_blocks_every_ai_route(tmp_path, monkeypatch):
     "body",
     [
         {"items": []},
-        {"items": [{"i": i, "text": "x"} for i in range(1001)]},
+        {"items": [{"i": i, "text": "x"} for i in range(5001)]},
         {"items": [{"i": 1, "text": "x"}, {"i": 1, "text": "y"}]},
         {"items": [{"i": 0, "text": ""}]},
         {"items": [{"i": 0, "text": "я" * 4097}]},
@@ -497,6 +497,7 @@ def test_validation_rejects_bad_payloads(tmp_path, monkeypatch, body):
 
 
 def test_payload_too_large_413(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_JOB_MAX_BODY_BYTES", str(64 * 1024))
     manager = AiQueueManager(score_batch=FakeRunner(), load_monitor=FakeLoadMonitor())
     client, _ = make_env(tmp_path, monkeypatch, manager)
     try:
@@ -504,7 +505,7 @@ def test_payload_too_large_413(tmp_path, monkeypatch):
             {"items": [{"i": i, "text": "я" * 1000} for i in range(300)]},
             ensure_ascii=False,
         ).encode("utf-8")
-        assert len(big) > 512 * 1024
+        assert len(big) > 64 * 1024
         r = client.post(
             "/api/ai/jobs",
             content=big,

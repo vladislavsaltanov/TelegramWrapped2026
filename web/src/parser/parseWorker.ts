@@ -81,7 +81,7 @@ async function parseFile(request: ParseRequest): Promise<void> {
       participantIds: analysis.mirror.participants.map((p) => p.id),
       topEmoji,
       scrubber: makeNlpNameScrubber(names),
-      maxItems: 900,
+      maxItems: 5000,
     });
     scope.postMessage({
       type: "result",

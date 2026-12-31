@@ -210,13 +210,13 @@ describe("story chapters", () => {
     expect(first?.topParticipantId).not.toBeNull();
 
     for (const word of (first?.name ?? "").split(" ")) {
-      expect(WORK_WORDS.has(word)).toBe(true);
+      expect(WORK_WORDS.has(word.toLowerCase())).toBe(true);
     }
     for (const word of (second?.name ?? "").split(" ")) {
-      expect(GAME_WORDS.has(word)).toBe(true);
+      expect(GAME_WORDS.has(word.toLowerCase())).toBe(true);
     }
     for (const word of (third?.name ?? "").split(" ")) {
-      expect(STUDY_WORDS.has(word)).toBe(true);
+      expect(STUDY_WORDS.has(word.toLowerCase())).toBe(true);
     }
   });
 
@@ -286,9 +286,38 @@ describe("story chapters", () => {
       expect(chapter.name.toLowerCase()).not.toContain("аня");
       expect(chapter.name.toLowerCase()).not.toContain("борис");
     }
-    expect(result.chapters[0]?.name).toContain("работа");
-    expect(result.chapters[1]?.name).toContain("игра");
-    expect(result.chapters[2]?.name).toContain("учеба");
+    // Chapter titles are one capitalized word, so compare case-insensitively.
+    expect(result.chapters[0]?.name.toLowerCase()).toContain("работа");
+    expect(result.chapters[1]?.name.toLowerCase()).toContain("игра");
+    expect(result.chapters[2]?.name.toLowerCase()).toContain("учеба");
+  });
+
+  it("chapter titles are a single word, not a joined stem salad", () => {
+    const records: MessageRecord[] = [];
+    let id = 1;
+    for (let week = 0; week < 52; week += 1) {
+      const day = addDays("2026-01-01", week * 7);
+      const firstTopic = week < 17 ? "работа" : week < 34 ? "игра" : "учеба";
+      for (let i = 0; i < 4; i += 1) {
+        const author = i % 2 === 0 ? "user1" : "user2";
+        const authorName = i % 2 === 0 ? "Аня" : "Борис";
+        records.push(
+          makeRecord(
+            id,
+            day,
+            `аня ${firstTopic} ${firstTopic}`,
+            author,
+            authorName,
+          ),
+        );
+        id += 1;
+      }
+    }
+    const result = findChapters(makePass1("Чат с именем", records), records);
+    expect(result.isFallback).toBe(false);
+    for (const chapter of result.chapters) {
+      expect(chapter.name.split(/\s+/)).toHaveLength(1);
+    }
   });
 
   it("handles empty input without throwing", () => {

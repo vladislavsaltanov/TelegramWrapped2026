@@ -34,7 +34,7 @@
     "minEdgeDistanceWeeks": 6,
     "minWordCount": 20,
     "minWordAuthors": 2,
-    "maxTitleStems": 2
+    "maxTitleStems": 1
   },
   "spikeDay": {
     "windowDays": 28,

@@ -255,7 +255,7 @@ export function findChapters(
   const cache = options.cache ?? new WordCache();
   const minWordCount = thresholds.chapters.minWordCount;
   const minWordAuthors = thresholds.chapters.minWordAuthors;
-  const maxTitleStems = thresholds.chapters.maxTitleStems;
+  const maxTitleStems = Math.max(1, thresholds.chapters.maxTitleStems);
   const minEdge = thresholds.chapters.minEdgeDistanceWeeks;
   const minDistance = thresholds.chapters.minBoundaryDistanceWeeks;
   const windowWeeks = thresholds.chapters.boundaryWindowWeeks;
@@ -506,15 +506,15 @@ export function findChapters(
         (a, b) =>
           b.score - a.score || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0),
       );
-      const chosen: string[] = [];
-      const usedStems = new Set<string>();
-      for (const item of scored) {
-        if (chosen.length >= maxTitleStems) break;
-        if (usedStems.has(item.word)) continue;
-        usedStems.add(item.word);
-        chosen.push(item.word);
+      // One word, not a word salad: joining the top stems produced nonsense
+      // chapter names ("дисCORD бокс", "пальчик Украины"). The single
+      // strongest distinctive word reads like a title; the runner-ups stay on
+      // the words slide where they belong.
+      const top = maxTitleStems >= 1 ? scored[0] : undefined;
+      if (top) {
+        const chars = Array.from(top.word);
+        name = [(chars[0] ?? "").toUpperCase(), ...chars.slice(1)].join("");
       }
-      if (chosen.length > 0) name = chosen.join(" ");
     }
 
     return {

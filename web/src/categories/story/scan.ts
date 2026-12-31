@@ -2,8 +2,10 @@ import { thresholds, type WordCount } from "@tgwrapped/contracts";
 import type { MessageRecord, Pass1Result } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
 import { canonWord } from "../../text/canon.ts";
+import { isLaughterWord } from "../../text/noise.ts";
 import { smartMergeCanons } from "../../text/smartMerge.ts";
 import { forEachWord } from "../../text/tokenize.ts";
+import { compareWeightedWords } from "../../text/wordWeight.ts";
 import { becameWindows } from "../people/helpers.ts";
 import {
   addMonthsClamped,
@@ -206,6 +208,7 @@ export function scanStory(
       const info = cache.get(raw);
       if (info.numeric && excludeNumeric) return;
       if (info.length < minLength || info.stop) return;
+      if (isLaughterWord(info.norm)) return;
       freqByNorm.set(info.norm, (freqByNorm.get(info.norm) ?? 0) + 1);
     });
   }
@@ -325,6 +328,7 @@ export function scanStory(
       if (info.numeric && excludeNumeric) return;
       if (info.length < minLength) return;
       if (info.stop) return;
+      if (isLaughterWord(norm)) return;
       const stem = groupOfNorm(norm);
       let wordId = wordIds.get(norm);
       if (wordId === undefined) {
@@ -519,7 +523,7 @@ export function scanStory(
       }
       list.push({ w: bestSurf, c: total });
     }
-    list.sort((a, b) => b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0));
+    list.sort((a, b) => compareWeightedWords(a, b));
     if (list.length > 0) favoriteWords.set(authorId, list.slice(0, 5));
   }
   favoriteCounts.length = 0;

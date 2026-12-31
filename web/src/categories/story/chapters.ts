@@ -128,6 +128,119 @@ function neutralName(index: number): string {
   return NEUTRAL_NAMES[index] ?? `Глава ${index + 1}`;
 }
 
+const CYRILLIC_RE = /\p{Script=Cyrillic}/u;
+const LATIN_RE = /\p{Script=Latin}/u;
+const LETTER_RE = /^\p{L}+$/u;
+
+/**
+ * Words that must never title a chapter: Telegram service phrases, media nouns
+ * and other filler that repeats in every chat regardless of what it is about.
+ */
+const TITLE_STOPWORDS = new Set([
+  "добавлено",
+  "удалено",
+  "удален",
+  "удалена",
+  "изменено",
+  "создан",
+  "создана",
+  "присоединился",
+  "присоединилась",
+  "присоединились",
+  "вышел",
+  "вышла",
+  "вышли",
+  "переименовал",
+  "переименовала",
+  "назначил",
+  "назначила",
+  "закрепил",
+  "закрепила",
+  "открепил",
+  "пригласил",
+  "пригласила",
+  "исключил",
+  "исключила",
+  "заблокировал",
+  "разблокировал",
+  "сообщение",
+  "сообщения",
+  "голосовое",
+  "голосовые",
+  "пересланное",
+  "ответ",
+  "ответы",
+  "редактирование",
+  "приложение",
+  "вложение",
+  "файл",
+  "файлы",
+  "фото",
+  "фотография",
+  "видео",
+  "видеофайл",
+  "стикер",
+  "стикеры",
+  "гифка",
+  "ссылка",
+  "ссылки",
+  "контакт",
+  "локация",
+  "опрос",
+  "звонок",
+  "пропущенный",
+  "недоступно",
+  "неизвестный",
+  "участник",
+  "участники",
+  "группа",
+  "чат",
+  "телеграм",
+  "telegram",
+  "всем",
+  "привет",
+  "пока",
+  "спасибо",
+  "пожалуйста",
+  "хорошо",
+  "ладно",
+  "отлично",
+  "супер",
+  "класс",
+  "круто",
+  "норм",
+  "окей",
+  "просто",
+  "очень",
+  "также",
+  "сейчас",
+  "потом",
+  "здесь",
+  "тоже",
+  "вот",
+  "это",
+  "как",
+  "что",
+  "для",
+  "или",
+  "уже",
+  "еще",
+  "ещё",
+]);
+
+/**
+ * A chapter title is only proposed from words that can stand on their own:
+ * single-script letters, long enough to mean something, and not service noise.
+ * Anything else falls back to the neutral "Глава I/II/III".
+ */
+function isTitleWord(word: string): boolean {
+  const trimmed = word.trim();
+  if (trimmed.length < 4) return false;
+  if (!LETTER_RE.test(trimmed)) return false;
+  if (CYRILLIC_RE.test(trimmed) && LATIN_RE.test(trimmed)) return false;
+  return !TITLE_STOPWORDS.has(trimmed.toLowerCase().replace(/ё/g, "е"));
+}
+
 function compareWordCounts(a: WordCount, b: WordCount): number {
   return b.c - a.c || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0);
 }
@@ -142,7 +255,7 @@ export function findChapters(
   const cache = options.cache ?? new WordCache();
   const minWordCount = thresholds.chapters.minWordCount;
   const minWordAuthors = thresholds.chapters.minWordAuthors;
-  const maxTitleStems = thresholds.chapters.maxTitleStems;
+  const maxTitleStems = Math.max(1, thresholds.chapters.maxTitleStems);
   const minEdge = thresholds.chapters.minEdgeDistanceWeeks;
   const minDistance = thresholds.chapters.minBoundaryDistanceWeeks;
   const windowWeeks = thresholds.chapters.boundaryWindowWeeks;
@@ -376,6 +489,7 @@ export function findChapters(
         const stem = stems[stemId] ?? "";
         const display = dominantSurface(surfaces[stemId]) || stem;
         if (isExcludedName(display, stem, nameNorms, nameStems)) continue;
+        if (!isTitleWord(display)) continue;
         const restCount = (totalStemCounts[stemId] ?? 0) - count;
         const pChapter =
           (count + TITLE_PRIOR_ALPHA) /
@@ -392,15 +506,15 @@ export function findChapters(
         (a, b) =>
           b.score - a.score || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0),
       );
-      const chosen: string[] = [];
-      const usedStems = new Set<string>();
-      for (const item of scored) {
-        if (chosen.length >= maxTitleStems) break;
-        if (usedStems.has(item.word)) continue;
-        usedStems.add(item.word);
-        chosen.push(item.word);
+      // One word, not a word salad: joining the top stems produced nonsense
+      // chapter names ("дисCORD бокс", "пальчик Украины"). The single
+      // strongest distinctive word reads like a title; the runner-ups stay on
+      // the words slide where they belong.
+      const top = maxTitleStems >= 1 ? scored[0] : undefined;
+      if (top) {
+        const chars = Array.from(top.word);
+        name = [(chars[0] ?? "").toUpperCase(), ...chars.slice(1)].join("");
       }
-      if (chosen.length > 0) name = chosen.join(" ");
     }
 
     return {

@@ -3,6 +3,8 @@
 ## Fonts
 
 - Onest — SIL Open Font License 1.1 (`web/public/fonts/OFL-Onest.txt`)
+- Unbounded — SIL Open Font License 1.1 (Studio Koto / NaN, self-hosted Cyrillic + Latin variable woff2)
+- Sofia Sans Extra Condensed — SIL Open Font License 1.1 (Lettersoup, self-hosted Cyrillic + Latin variable woff2)
 
 ## Default music
 

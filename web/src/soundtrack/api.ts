@@ -8,6 +8,7 @@ import type {
 export const MAX_SEARCH_QUERY_LENGTH = 100;
 export const MAX_SEARCH_ITEMS = 25;
 export const MAX_TEXT_LENGTH = 256;
+export const MAX_VERSION_LENGTH = 128;
 export const MAX_PREVIEW_URL_LENGTH = 2048;
 export const MAX_TRACK_ID_LENGTH = 64;
 
@@ -127,14 +128,25 @@ export function parseConfigFlags(value: unknown): ConfigFlags | null {
   return { soundtrack, serverNlp, links };
 }
 
+function isVersionField(value: unknown): value is string {
+  return typeof value === "string" && value.length <= MAX_VERSION_LENGTH;
+}
+
 export function parseSearchItem(value: unknown): SearchItem | null {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["id", "title", "artist", "preview"])
+    !Object.keys(value).every(
+      (key) =>
+        key === "id" ||
+        key === "title" ||
+        key === "artist" ||
+        key === "preview" ||
+        key === "version",
+    )
   ) {
     return null;
   }
-  const { id, title, artist, preview } = value;
+  const { id, title, artist, preview, version } = value;
   if (
     !isTrackId(id) ||
     !isBoundedString(title, MAX_TEXT_LENGTH) ||
@@ -143,7 +155,14 @@ export function parseSearchItem(value: unknown): SearchItem | null {
   ) {
     return null;
   }
-  return { id, title, artist, preview };
+  if (version !== undefined && !isVersionField(version)) return null;
+  return {
+    id,
+    title,
+    artist,
+    preview,
+    ...(version !== undefined && version !== "" ? { version } : {}),
+  };
 }
 
 export function parseSearchResponse(value: unknown): SearchResponse | null {
@@ -162,11 +181,18 @@ export function parseSearchResponse(value: unknown): SearchResponse | null {
 export function parseTrackResponse(value: unknown): TrackResponse | null {
   if (
     !isRecord(value) ||
-    !hasOnlyKeys(value, ["id", "title", "artist", "preview"])
+    !Object.keys(value).every(
+      (key) =>
+        key === "id" ||
+        key === "title" ||
+        key === "artist" ||
+        key === "preview" ||
+        key === "version",
+    )
   ) {
     return null;
   }
-  const { id, title, artist, preview } = value;
+  const { id, title, artist, preview, version } = value;
   if (
     !isTrackId(id) ||
     !isBoundedString(title, MAX_TEXT_LENGTH) ||
@@ -177,7 +203,16 @@ export function parseTrackResponse(value: unknown): TrackResponse | null {
   if (preview !== null && !isBoundedString(preview, MAX_PREVIEW_URL_LENGTH)) {
     return null;
   }
-  return { id, title, artist, preview };
+  if (version !== undefined && version !== null && !isVersionField(version)) {
+    return null;
+  }
+  return {
+    id,
+    title,
+    artist,
+    preview,
+    ...(typeof version === "string" && version !== "" ? { version } : {}),
+  };
 }
 
 export function normalizeSearchQuery(query: string): string | null {

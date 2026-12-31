@@ -1,3 +1,5 @@
+import { stripWordNoise } from "./noise.ts";
+
 const WORD_CHAR_RE = /^[\p{L}\p{N}]$/u;
 const NUMERIC_RE = /^\p{N}+$/u;
 const FNV_OFFSET = 2166136261;
@@ -78,10 +80,12 @@ export function forEachWord(
   text: string,
   visit: (token: string) => void,
 ): void {
-  const length = text.length;
+  // Links, bare domains, e-mails and @mentions are never words.
+  const cleaned = stripWordNoise(text);
+  const length = cleaned.length;
   let index = 0;
   while (index < length) {
-    const firstLength = isWordCodePointAt(text, index);
+    const firstLength = isWordCodePointAt(cleaned, index);
     if (firstLength === 0) {
       index += 1;
       continue;
@@ -90,16 +94,16 @@ export function forEachWord(
     let codePoints = 0;
     let hash = FNV_OFFSET;
     while (index < length) {
-      const step = isWordCodePointAt(text, index);
+      const step = isWordCodePointAt(cleaned, index);
       if (step === 0) break;
-      hash = Math.imul(hash ^ text.charCodeAt(index), FNV_PRIME);
+      hash = Math.imul(hash ^ cleaned.charCodeAt(index), FNV_PRIME);
       if (step === 2) {
-        hash = Math.imul(hash ^ text.charCodeAt(index + 1), FNV_PRIME);
+        hash = Math.imul(hash ^ cleaned.charCodeAt(index + 1), FNV_PRIME);
       }
       index += step;
       codePoints += 1;
     }
-    if (codePoints >= 2) visit(internToken(text, start, index, hash >>> 0));
+    if (codePoints >= 2) visit(internToken(cleaned, start, index, hash >>> 0));
   }
 }
 

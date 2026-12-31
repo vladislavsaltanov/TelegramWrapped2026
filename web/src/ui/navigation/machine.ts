@@ -1,6 +1,8 @@
 export const DEFAULT_COUNT = 10;
 export const DEFAULT_SEGMENT_MS = 30_000;
 export const DEFAULT_RIDDLE_REVEAL_MS = 15_000;
+/** Flattened acts per segment: words/mirror can unfold up to 8-12 beats. */
+export const MAX_SUB_SLIDES = 12;
 
 export type NavMode = "autoplay" | "explore";
 export type RiddlePhase = "none" | "hidden" | "revealed";
@@ -25,6 +27,8 @@ export interface NavState {
   riddleIndices: readonly number[];
   /** Optional exact sub-slide riddle positions per segment index (per (index, subIndex)). */
   riddleSubIndices?: readonly (readonly number[])[];
+  /** Optional per-(segment, subIndex) duration in ms for content-weighted pacing. */
+  subSlideDurationsMs?: readonly (readonly number[])[];
 }
 
 export type NavAction =
@@ -48,6 +52,7 @@ export interface NavConfig {
   riddleRevealMs?: number;
   riddleIndices?: readonly number[];
   riddleSubIndices?: readonly (readonly number[])[];
+  subSlideDurationsMs?: readonly (readonly number[])[];
   index?: number;
   mode?: NavMode;
   paused?: boolean;
@@ -71,7 +76,7 @@ function normalizeSegmentSlideCounts(
   return Array.from({ length: count }, (_, index) => {
     const raw = counts?.[index];
     if (raw === undefined || !Number.isFinite(raw)) return 1;
-    return Math.max(1, Math.min(5, Math.trunc(raw)));
+    return Math.max(1, Math.min(MAX_SUB_SLIDES, Math.trunc(raw)));
   });
 }
 
@@ -144,6 +149,28 @@ export function slideCountInSegment(
   return state.segmentSlideCounts[index] ?? 1;
 }
 
+function normalizeSubSlideDurationsMs(
+  input: readonly (readonly number[])[] | undefined,
+  segmentSlideCounts: readonly number[],
+): readonly (readonly number[])[] | undefined {
+  if (!input) return undefined;
+  return segmentSlideCounts.map((subCount, i) => {
+    const row = input[i];
+    return Array.from({ length: subCount }, (_, sub) => {
+      const val = row?.[sub];
+      return val !== undefined && Number.isFinite(val) && val > 0 ? val : 0;
+    });
+  });
+}
+
+function pageDurationMs(state: NavState): number {
+  const override = state.subSlideDurationsMs?.[state.index]?.[state.subIndex];
+  if (override !== undefined && Number.isFinite(override) && override > 0) {
+    return override;
+  }
+  return state.durationMs / slideCountInSegment(state, state.index);
+}
+
 export function createNavState(config: NavConfig = {}): NavState {
   const count = normalizeCount(config.count);
   const riddleIndices = normalizeRiddleIndices(config.riddleIndices, count);
@@ -163,6 +190,10 @@ export function createNavState(config: NavConfig = {}): NavState {
   const riddleSubIndices = normalizeRiddleSubIndices(
     config.riddleSubIndices,
     count,
+  );
+  const subSlideDurationsMs = normalizeSubSlideDurationsMs(
+    config.subSlideDurationsMs,
+    segmentSlideCounts,
   );
   const isRiddle = isRiddleSlideAt(
     {
@@ -188,6 +219,7 @@ export function createNavState(config: NavConfig = {}): NavState {
     riddleRevealMs,
     riddleIndices,
     ...(riddleSubIndices !== undefined ? { riddleSubIndices } : {}),
+    ...(subSlideDurationsMs !== undefined ? { subSlideDurationsMs } : {}),
   };
 }
 
@@ -249,7 +281,7 @@ function tick(state: NavState, deltaMs: number): NavState {
     return { ...state, riddleRemainingMs: remaining };
   }
   const subCount = slideCountInSegment(state, state.index);
-  const pageMs = state.durationMs / subCount;
+  const pageMs = pageDurationMs(state);
   const elapsed = state.elapsedMs + deltaMs;
   if (elapsed < pageMs) {
     return { ...state, elapsedMs: elapsed };

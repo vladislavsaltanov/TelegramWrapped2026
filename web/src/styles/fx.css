@@ -1,0 +1,1054 @@
+/* Styles for Grain Gradient, Film Grain, and React Bits FX primitives */
+
+/* === 1. Spotify Wrapped 2026 Thermal Contour Backdrop + Knowns UI 35mm Grain === */
+.grain-gradient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: #131316;
+}
+
+.grain-gradient__shader {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.42;
+}
+
+/* Signature Spotify Wrapped 2026 concentric thermal contour waves framing TOP & BOTTOM edges */
+.grain-gradient__thermal {
+  position: absolute;
+  left: 50%;
+  width: 150vw;
+  height: 76vh;
+  transform: translateX(-50%);
+  z-index: 1;
+  pointer-events: none;
+  filter: blur(22px) saturate(1.12);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+  transition: opacity 720ms ease-out;
+  mask-image: radial-gradient(
+    ellipse 46% 56% at 50% 50%,
+    #000 0%,
+    rgba(0, 0, 0, 0.78) 46%,
+    transparent 84%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 46% 56% at 50% 50%,
+    #000 0%,
+    rgba(0, 0, 0, 0.78) 46%,
+    transparent 84%
+  );
+}
+
+.grain-gradient__thermal-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 720ms ease-out;
+}
+
+.grain-gradient__thermal-layer--prev {
+  z-index: 1;
+  opacity: 0;
+  animation: grain-layer-fade-out 760ms ease-out forwards;
+}
+
+.grain-gradient__thermal-layer--curr {
+  z-index: 1;
+  opacity: 1;
+}
+
+@keyframes grain-layer-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.grain-gradient__thermal--top {
+  top: -34vh;
+  animation: wrapped-thermal-drift-top 13s ease-in-out infinite alternate;
+}
+
+.grain-gradient__thermal--bottom {
+  bottom: -36vh;
+  animation: wrapped-thermal-drift-bottom 15s ease-in-out infinite alternate;
+}
+
+/* Pine Green + Soft Mandarin + Cranberry + Frost Blue (Prologue, Start, Finale) */
+.grain-gradient--pine-champagne .grain-gradient__thermal--top {
+  background:
+    repeating-radial-gradient(
+      ellipse 56% 52% at 50% 42%,
+      rgba(147, 211, 244, 0.52) 0px,
+      rgba(121, 201, 143, 0.72) 22px,
+      rgba(37, 87, 60, 0.65) 48px,
+      rgba(243, 166, 100, 0.58) 76px,
+      rgba(229, 123, 118, 0.42) 104px,
+      rgba(19, 19, 22, 0) 142px
+    );
+}
+
+.grain-gradient--pine-champagne .grain-gradient__thermal--bottom {
+  background:
+    repeating-radial-gradient(
+      ellipse 58% 54% at 50% 58%,
+      rgba(243, 166, 100, 0.64) 0px,
+      rgba(229, 123, 118, 0.52) 26px,
+      rgba(121, 201, 143, 0.68) 54px,
+      rgba(37, 87, 60, 0.62) 86px,
+      rgba(19, 19, 22, 0) 136px
+    );
+}
+
+/* Soft Cranberry Red + Warm Orange + Frost Highlight (Words, Spike Day) */
+.grain-gradient--hearth-coral .grain-gradient__thermal--top {
+  background:
+    repeating-radial-gradient(
+      ellipse 54% 50% at 44% 40%,
+      rgba(243, 166, 100, 0.72) 0px,
+      rgba(229, 123, 118, 0.78) 26px,
+      rgba(138, 48, 52, 0.68) 56px,
+      rgba(147, 211, 244, 0.44) 84px,
+      rgba(19, 19, 22, 0) 132px
+    );
+}
+
+.grain-gradient--hearth-coral .grain-gradient__thermal--bottom {
+  background:
+    repeating-radial-gradient(
+      ellipse 56% 52% at 56% 60%,
+      rgba(229, 123, 118, 0.7) 0px,
+      rgba(243, 166, 100, 0.74) 28px,
+      rgba(121, 201, 143, 0.46) 62px,
+      rgba(19, 19, 22, 0) 130px
+    );
+}
+
+/* Winter Frost Blue + Pine Green + Warm Gold Rim (Chapters, Riddles, Mirror) */
+.grain-gradient--winter-twilight .grain-gradient__thermal--top {
+  background:
+    repeating-radial-gradient(
+      ellipse 56% 52% at 50% 42%,
+      rgba(210, 240, 255, 0.56) 0px,
+      rgba(147, 211, 244, 0.74) 24px,
+      rgba(42, 92, 122, 0.66) 52px,
+      rgba(121, 201, 143, 0.58) 82px,
+      rgba(243, 166, 100, 0.42) 108px,
+      rgba(19, 19, 22, 0) 144px
+    );
+}
+
+.grain-gradient--winter-twilight .grain-gradient__thermal--bottom {
+  background:
+    repeating-radial-gradient(
+      ellipse 56% 52% at 50% 58%,
+      rgba(121, 201, 143, 0.62) 0px,
+      rgba(147, 211, 244, 0.72) 28px,
+      rgba(229, 123, 118, 0.44) 62px,
+      rgba(19, 19, 22, 0) 132px
+    );
+}
+
+/* Holiday Foil Accent (Records) */
+.grain-gradient--holo-foil .grain-gradient__thermal--top,
+.grain-gradient--holo-foil .grain-gradient__thermal--bottom {
+  background:
+    repeating-radial-gradient(
+      ellipse 56% 52% at 50% 50%,
+      rgba(243, 166, 100, 0.68) 0px,
+      rgba(147, 211, 244, 0.66) 28px,
+      rgba(229, 123, 118, 0.58) 58px,
+      rgba(121, 201, 143, 0.54) 88px,
+      rgba(19, 19, 22, 0) 136px
+    );
+}
+
+@keyframes wrapped-thermal-drift-top {
+  0% {
+    transform: translateX(-52%) scale(0.96, 1);
+  }
+  100% {
+    transform: translateX(-48%) scale(1.06, 1.08);
+  }
+}
+
+@keyframes wrapped-thermal-drift-bottom {
+  0% {
+    transform: translateX(-48%) scale(1.04, 0.96);
+  }
+  100% {
+    transform: translateX(-52%) scale(0.96, 1.08);
+  }
+}
+
+/* Deep matte charcoal center stage so giant borderless typography owns the middle like Refs #1/#3/#4 */
+.grain-gradient__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 74% 48% at 50% 50%,
+    rgba(19, 19, 22, 0.92) 0%,
+    rgba(19, 19, 22, 0.66) 58%,
+    rgba(19, 19, 22, 0.04) 100%
+  );
+}
+
+/* Fine tactile 35mm analog film grain. Rendered once, globally, so every
+   screen (start, processing, verify, deck) carries the same texture. */
+.grain-gradient__grain {
+  display: none;
+}
+
+/* === StoryActs linear choreography: one idea per screen, forward only === */
+.story-acts {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 2.6vh, 26px);
+}
+
+.story-acts__stage {
+  position: relative;
+  width: 100%;
+  display: grid;
+  /* Keep the visible act on the optical middle of the slide: the stage is
+     floor-sized to the viewport rather than to the tallest (hidden) act. */
+  min-height: clamp(220px, 52vh, 460px);
+  align-content: center;
+}
+
+.story-act {
+  grid-area: 1 / 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Hidden acts must not size the stage: only the active beat takes space, so
+   the header+act group centers on the slide instead of hanging off the top
+   above an invisible column reserved for acts nobody is looking at. */
+.story-act.is-upcoming,
+.story-act.is-past {
+  display: none;
+}
+
+.story-act.is-active {
+  animation: story-act-enter 620ms var(--ease-expo) both;
+}
+
+@keyframes story-act-enter {
+  0% {
+    opacity: 0;
+    filter: blur(14px);
+    transform: translateY(22px) scale(0.975);
+  }
+
+  60% {
+    filter: blur(0);
+  }
+
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.story-acts__dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.story-act-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(246, 242, 235, 0.22);
+  transition:
+    width 320ms var(--ease-expo),
+    background-color 240ms ease;
+}
+
+.story-act-dot.is-past {
+  background: rgba(246, 242, 235, 0.46);
+}
+
+.story-act-dot.is-active {
+  width: 18px;
+  background: var(--scene-accent);
+}
+
+.rb-text-pressure-wrap {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 0.96;
+}
+
+.rb-text-pressure-line {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+.rb-text-pressure-line .text-pressure-title {
+  font-size: clamp(2.1rem, 4.9vw, 3.85rem) !important;
+  line-height: 0.98 !important;
+  text-align: left !important;
+}
+
+.rb-text-pressure-fallback {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(2.1rem, 4.9vw, 3.85rem);
+  line-height: 0.98;
+}
+
+/* TextPressure stroke overlay. Kept here instead of an inline <style> element:
+   the app CSP has no style-src, so an inline stylesheet is blocked outright. */
+.text-pressure-title.is-stroke span {
+  position: relative;
+}
+
+.text-pressure-title.is-stroke span::after {
+  content: attr(data-char);
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: transparent;
+  z-index: -1;
+  -webkit-text-stroke-width: var(--text-pressure-stroke-width);
+  -webkit-text-stroke-color: var(--text-pressure-stroke-color);
+}
+
+.light-tunnel-host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Backdrop effect canvases live behind the slide copy. A positive z-index here
+   paints them over non-positioned content, which washed the text out. */
+.slide-fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.slide-fx-layer--subtle {
+  opacity: 0.75;
+}
+
+.curved-loop-host {
+  width: 100%;
+  /* Height comes from the SVG's own 100/12 aspect ratio. A fixed height here
+     cropped the lower half of the ribbon on wide screens. */
+  overflow: hidden;
+}
+
+.curved-loop-host .curved-loop-jacket {
+  min-height: 0 !important;
+  height: auto;
+}
+
+.wrapped-wake-slider {
+  width: 132px;
+}
+
+.wrapped-wake-slider .wake-slider__track {
+  min-height: 34px;
+}
+
+.rb-spec-btn {
+  font-family: var(--font-body) !important;
+  font-weight: 700 !important;
+}
+
+/* Keep the WebGL/CSS specular button opaque on hover (global button:hover
+   otherwise replaces the accent fill with a translucent grey). */
+.specular-button:hover:not(:disabled),
+.rb-spec-btn:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--sb-tint, #79c98f) calc(var(--sb-tint-opacity, 0.92) * 100%),
+    transparent
+  );
+  border-color: transparent;
+}
+
+.spec-btn:hover:not(:disabled) {
+  background: rgba(244, 241, 234, 0.12);
+  border-color: rgba(244, 241, 234, 0.42);
+}
+
+.spec-btn--primary:hover:not(:disabled) {
+  background: var(--scene-accent);
+  border-color: transparent;
+}
+
+/* === 2. Text Pressure (Unbounded variable wght) === */
+.text-pressure {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: baseline;
+  font-family: var(--font-display);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  user-select: none;
+  cursor: default;
+}
+
+.text-pressure__word {
+  display: inline-flex;
+  white-space: nowrap;
+  margin-right: 0.28em;
+}
+
+.text-pressure__word:last-child {
+  margin-right: 0;
+}
+
+.text-pressure__char {
+  display: inline-block;
+  font-variation-settings: "wght" var(--tp-wght, 760);
+  font-weight: var(--tp-wght, 760);
+  transform: scaleY(var(--tp-sy, 1));
+  transform-origin: bottom center;
+  transition:
+    font-variation-settings 90ms linear,
+    transform 120ms var(--ease-expo);
+  will-change: font-variation-settings, transform;
+}
+
+/* === 3. Light Tunnel === */
+.light-tunnel {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* === 4. Foil Card (CSS Collectible Card & Scratch Frame — separate from WebGL .holo-card) === */
+.foil-card {
+  --hc-rx: 0deg;
+  --hc-ry: 0deg;
+  --hc-px: 50%;
+  --hc-py: 50%;
+  --hc-active: 0;
+  position: relative;
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+
+.foil-card__inner {
+  position: relative;
+  border-radius: 36px 20px 20px 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(145deg,
+      rgba(35, 33, 44, 0.94) 0%,
+      rgba(22, 21, 28, 0.97) 100%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: rotateX(var(--hc-rx)) rotateY(var(--hc-ry));
+  transition: transform 240ms var(--ease-expo);
+  will-change: transform;
+}
+
+.foil-card--foil .foil-card__inner {
+  background: linear-gradient(132deg,
+      #f5cca2 0%,
+      #f1bab6 26%,
+      #c8eafc 54%,
+      #bce6cb 78%,
+      #f6d6aa 100%);
+  color: #141318;
+  border-color: rgba(255, 255, 255, 0.58);
+}
+
+.foil-card__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: calc(0.24 + var(--hc-active) * 0.36);
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--hc-px) var(--hc-py),
+      rgba(255, 255, 255, 0.54) 0%,
+      rgba(243, 166, 100, 0.24) 24%,
+      rgba(147, 211, 244, 0.2) 48%,
+      transparent 72%),
+    repeating-linear-gradient(118deg,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 2px,
+      transparent 2px,
+      transparent 7px);
+  transition: opacity 220ms var(--ease-expo);
+}
+
+.foil-card__body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.foil-card__content {
+  padding: 20px 22px;
+  min-width: 0;
+}
+
+.foil-card__spine {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  font-family: var(--font-condensed);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  font-size: 0.92rem;
+  user-select: none;
+}
+
+.foil-card--foil .foil-card__spine {
+  border-left-color: rgba(20, 19, 24, 0.16);
+  background: rgba(255, 255, 255, 0.26);
+}
+
+/* === 5. Wake Slider (Volume) ===
+   Outer pill chrome belongs solely to .deck-audio-dock__slider; styling
+   .wake-slider here too produced a double nested border. */
+.wrapped-wake-slider .wake-slider__track {
+  height: 28px;
+  min-height: 28px;
+}
+
+/* === 6. Specular Button === */
+.spec-btn {
+  --sb-x: 50%;
+  --sb-y: 50%;
+  --sb-hover: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-strong);
+  background: rgba(34, 32, 41, 0.86);
+  color: var(--ink-primary);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.94rem;
+  line-height: 1.2;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform var(--dur-fast) var(--ease-expo),
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+
+.spec-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--sb-hover);
+  background: radial-gradient(110px circle at var(--sb-x) var(--sb-y),
+      rgba(255, 255, 255, 0.24),
+      transparent 70%);
+  transition: opacity 200ms ease;
+}
+
+.spec-btn:hover:not(:disabled) {
+  border-color: rgba(244, 241, 234, 0.42);
+  transform: translateY(-1px);
+}
+
+.spec-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.spec-btn--primary {
+  background: var(--scene-accent);
+  color: #141318;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.spec-btn--primary::before {
+  background: radial-gradient(120px circle at var(--sb-x) var(--sb-y),
+      rgba(255, 255, 255, 0.45),
+      transparent 68%);
+}
+
+.spec-btn--primary:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.4);
+  filter: brightness(1.04);
+}
+
+.spec-btn--ghost {
+  background: rgba(244, 241, 234, 0.06);
+  border-color: var(--hairline);
+}
+
+.spec-btn--icon {
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+}
+
+/* === 7. Reflective Card & Tilted Card & Star Border === */
+.reflective-card {
+  --rc-x: 50%;
+  --rc-y: 50%;
+  --rc-hover: 0;
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  background: var(--bg-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+.reflective-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--rc-hover);
+  background: radial-gradient(260px circle at var(--rc-x) var(--rc-y),
+      rgba(244, 241, 234, 0.09),
+      transparent 70%);
+  transition: opacity 240ms ease;
+}
+
+.tilted-card {
+  --tc-rx: 0deg;
+  --tc-ry: 0deg;
+  transform: perspective(900px) rotateX(var(--tc-rx)) rotateY(var(--tc-ry));
+  transition: transform 220ms var(--ease-expo);
+  will-change: transform;
+}
+
+.star-border {
+  position: relative;
+  padding: 1.5px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.star-border--pill {
+  border-radius: var(--radius-pill);
+}
+
+.star-border__beam {
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  background: conic-gradient(from 0deg,
+      transparent 0deg,
+      transparent 230deg,
+      var(--scene-accent) 295deg,
+      var(--accent-amber) 330deg,
+      transparent 360deg);
+  animation: star-orbit 4.8s linear infinite;
+}
+
+.star-border__inner {
+  position: relative;
+  z-index: 1;
+  border-radius: calc(var(--radius-lg) - 1.5px);
+  background: var(--bg-surface-solid);
+}
+
+.star-border--pill .star-border__inner {
+  border-radius: var(--radius-pill);
+}
+
+@keyframes star-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* === 8. Text FX (Shiny, Neon Halation, Curved Loop, Text Loop, Thought Line) === */
+.shiny-text {
+  display: inline-block;
+  background: linear-gradient(110deg,
+      var(--ink-secondary) 28%,
+      var(--ink-primary) 46%,
+      var(--scene-accent) 52%,
+      var(--ink-primary) 58%,
+      var(--ink-secondary) 72%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shiny-sweep 4.2s var(--ease-expo) infinite;
+}
+
+@keyframes shiny-sweep {
+  0% {
+    background-position: 115% 0;
+  }
+
+  100% {
+    background-position: -115% 0;
+  }
+}
+
+/* Analog thermal print halation (subtle, readable, same-hue bloom like ref #13/#14) */
+.neon-halation {
+  color: var(--scene-accent);
+  text-shadow:
+    0 0 22px var(--scene-halo),
+    0 0 48px rgba(0, 0, 0, 0.35);
+}
+
+.curved-loop {
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.42;
+}
+
+.curved-loop__svg {
+  width: 100%;
+  height: 54px;
+  display: block;
+}
+
+.curved-loop__text {
+  fill: var(--ink-secondary);
+  font-family: var(--font-condensed);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.text-loop {
+  display: inline-block;
+  position: relative;
+  min-height: 1.4em;
+  vertical-align: bottom;
+}
+
+.text-loop__item {
+  display: inline-block;
+  animation: text-loop-in 380ms var(--ease-expo) both;
+}
+
+@keyframes text-loop-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.thought-line {
+  width: 100%;
+  height: 28px;
+  display: block;
+  overflow: visible;
+}
+
+/* === 9. Card Stack === */
+.fx-stack {
+  position: relative;
+  display: grid;
+  gap: 12px;
+}
+
+.fx-stack__deck {
+  position: relative;
+  min-height: 180px;
+}
+
+.fx-stack__layer {
+  transition:
+    transform 340ms var(--ease-expo),
+    opacity 260ms ease;
+}
+
+.fx-stack__ghost {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  background: rgba(29, 27, 34, 0.55);
+  pointer-events: none;
+}
+
+.fx-stack__ghost--1 {
+  transform: translateY(9px) scale(0.965);
+  opacity: 0.65;
+  z-index: 0;
+}
+
+.fx-stack__ghost--2 {
+  transform: translateY(18px) scale(0.93);
+  opacity: 0.35;
+  z-index: 0;
+}
+
+.fx-stack__front {
+  position: relative;
+  z-index: 2;
+}
+
+/* === 10. Slide Backdrop Canvases (Heatwave, LineSpiral, GlyphField) === */
+/* Backdrop artwork covers the whole viewport, never just the content box
+   (a content-sized canvas drew a hard-edged rectangle behind the story). */
+.slide-fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  display: block;
+}
+
+/* === 11. Vucko / Spotify Wrapped 2026 Dynamic Text & Staged Beat Reveals === */
+.fx-blur-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+}
+
+.fx-blur-text__word {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(11px);
+  transform: translateY(14px) scale(0.96);
+  animation: fx-blur-word-in 680ms var(--ease-expo) forwards;
+  will-change: opacity, transform, filter;
+}
+
+.fx-blur-text__word--0 { animation-delay: 0ms; }
+.fx-blur-text__word--1 { animation-delay: 70ms; }
+.fx-blur-text__word--2 { animation-delay: 140ms; }
+.fx-blur-text__word--3 { animation-delay: 210ms; }
+.fx-blur-text__word--4 { animation-delay: 280ms; }
+.fx-blur-text__word--5 { animation-delay: 350ms; }
+.fx-blur-text__word--6 { animation-delay: 420ms; }
+.fx-blur-text__word--7 { animation-delay: 490ms; }
+.fx-blur-text__word--8 { animation-delay: 560ms; }
+.fx-blur-text__word--9 { animation-delay: 630ms; }
+.fx-blur-text__word--10 { animation-delay: 700ms; }
+.fx-blur-text__word--11 { animation-delay: 770ms; }
+
+@keyframes fx-blur-word-in {
+  0% {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(12px) scale(0.97);
+  }
+
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+.fx-decrypted {
+  display: inline-block;
+}
+
+.fx-flap-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fx-flap-wrap .split-flap-text {
+  font-family: var(--font-condensed), var(--font-mono), monospace;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.fx-flap-fallback {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(26, 24, 31, 0.9);
+  border: 1px solid var(--hairline-strong);
+  font-family: var(--font-condensed);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+}
+
+/* Staged multi-part beat choreography (Spotify Wrapped musical tempo) */
+.fx-beat {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(18px) scale(0.975);
+  animation: fx-beat-enter 560ms var(--ease-expo) forwards;
+  will-change: opacity, transform, filter;
+}
+
+.fx-beat--0 {
+  animation-delay: 0ms;
+}
+
+.fx-beat--1 {
+  animation-delay: 220ms;
+}
+
+.fx-beat--2 {
+  animation-delay: 480ms;
+}
+
+.fx-beat--3 {
+  animation-delay: 740ms;
+}
+
+.fx-beat--4 {
+  animation-delay: 980ms;
+}
+
+.fx-beat--5 {
+  animation-delay: 1180ms;
+}
+
+@keyframes fx-beat-enter {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(16px) scale(0.98);
+  }
+
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+/* Elevated 3D Depth Surfaces (Official SpotlightCard & BorderGlow wrappers) */
+.depth-card {
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: linear-gradient(165deg,
+      rgba(35, 32, 43, 0.78) 0%,
+      rgba(22, 20, 27, 0.86) 100%);
+  border: 1px solid rgba(246, 242, 235, 0.14);
+  box-shadow: var(--shadow-elevated);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.depth-card.spotlight-card {
+  border-radius: var(--radius-md);
+  background-color: rgba(24, 22, 30, 0.82);
+  background-image: linear-gradient(165deg,
+      rgba(38, 34, 48, 0.64) 0%,
+      rgba(20, 19, 25, 0.82) 100%);
+  box-shadow: var(--shadow-elevated);
+  padding: 20px 22px;
+  text-align: left;
+}
+
+.glow-frame {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  box-shadow:
+    0 32px 72px -18px rgba(0, 0, 0, 0.74),
+    0 0 42px -12px var(--scene-halo);
+}
+
+.glow-frame .border-glow-inner {
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain-gradient__thermal--top,
+  .grain-gradient__thermal--bottom,
+  .grain-gradient__thermal-layer--prev,
+  .story-act.is-active,
+  .star-border__beam,
+  .shiny-text,
+  .text-loop__item,
+  .fx-blur-text__word,
+  .fx-beat {
+    animation: none !important;
+  }
+
+  .grain-gradient__thermal-layer--prev {
+    display: none;
+  }
+
+  .fx-blur-text__word,
+  .fx-beat {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
+  .shiny-text {
+    background: none;
+    color: var(--scene-accent);
+  }
+
+  .foil-card__inner,
+  .tilted-card {
+    transform: none !important;
+  }
+}

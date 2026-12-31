@@ -7,7 +7,9 @@ import {
   type YearAggregates,
 } from "@tgwrapped/contracts";
 import { WordCache } from "../text/cache.ts";
+import { isLaughterWord } from "../text/noise.ts";
 import { forEachWord } from "../text/tokenize.ts";
+import { compareWeightedWords } from "../text/wordWeight.ts";
 import {
   isRecord,
   parseMessageId,
@@ -24,6 +26,8 @@ function forEachTopWord(text: string, visit: (token: string) => void): void {
     const info = wordCache.get(raw);
     if (info.length < thresholds.text.minTopWordLength) return;
     if (thresholds.text.excludeNumericFromTops && info.numeric) return;
+    if (info.stop) return;
+    if (isLaughterWord(info.norm)) return;
     visit(info.norm);
   });
 }
@@ -217,7 +221,7 @@ export class MessageAggregator {
       const words: WordCount[] = [...acc.topWords.entries()]
         .map(([w, c]) => ({ w, c }))
         .filter(({ c }) => c >= thresholds.yoy.minWordCount)
-        .sort((a, b) => compareCountsDesc(a, b, (item) => item.w))
+        .sort(compareWeightedWords)
         .slice(0, thresholds.yoy.topWordsLimit);
       const emoji: EmojiCount[] = [...acc.topEmoji.entries()]
         .map(([e, c]) => ({ e, c }))

@@ -10,6 +10,12 @@
 - `pnpm run test:e2e` → **30/30 passed** в Chromium (6 workers, включая 2 теста `e2e/ocr.spec.ts` с реальным WASM `tesseract.js` под продовой CSP: однострочный и нумерованный двухстрочный списки с перекрытием). `pnpm audit` → **0 известных уязвимостей**.
 - `node scripts/check-csp.mjs` → **3/3 PASS** (demo deck, upload+preview+PNG, share link+viewer) с настоящей CSP из `Caddyfile`; прогон с `pipefail`, exit code 0.
 
+Сверка 31.12.2026 (ветка `feature/wrapped-ui-redesign`, до коммита; локальная машина Windows, Chromium headless Playwright):
+- `npx tsc --noEmit -p web/tsconfig.json` → 0 ошибок; `npx biome check web/src e2e` → 0 ошибок (27 warnings `noNonNullAssertion` в портах React Bits / Knowns); `npx vitest run` → **483/483 passed** (53 файла); `vite build` + `scripts/check-size.mjs` → **118.5 KB gzip** (лимит 150 KB).
+- `npx playwright test --workers=1` → **30/30 passed**. Параллельный прогон (6 воркеров) даёт флаки по таймаутам разбора файла — гонять e2e последовательно.
+- Визуальный прогон (собственный CSP-сервер с заголовками из `Caddyfile`, моки `/api/config`, desktop 1440×900 + mobile 390×844): нарушений CSP **0** (было 3 на старте из-за `<style>` в `TextPressure`), скретч раскрывается указателем, PNG скачивается, финал и панель рекордов проверены на обоих размерах.
+- `cd server && uv run pytest` в эту сессию **не запускался**; `pnpm run check` целиком не запускался (отдельные шаги — да); `node scripts/check-csp.mjs` не запускался.
+
 ## L0 — готовность основы
 
 | Проверка | Как проверяется | Статус |
@@ -141,3 +147,32 @@
 | `LinkPayload` и 7-дневные ссылки не содержат `recordsLibrary`; сеть при просмотре рекордов не используется | `schema.conformance.test.ts` (`expect("recordsLibrary" in plain).toBe(false)` + `validateLinkPayload`), `recordsIntegration.test.ts`, `e2e/records.spec.ts` (0 запросов `/api/*` после загрузки колоды при всём просмотре рекордов) | пройдено локально |
 | Приватность `hideNames`/`hideDates`: в DOM и строках библиотеки нет имён участников и полных дат `YYYY-MM-DD` при включённых тумблерах; тексты сообщений не цитируются | `e2e/records.spec.ts` (второй тест — `hideNames` в реальном DOM панели и карточки; оба режима панели проверены на 360 px без горизонтальной прокрутки), `records.efg.test.ts` (санитайзер `hideNames`+`hideDates` и проверка схемы), `records.cd.test.ts` (canary-тест: текст длинных сообщений не встречается ни в одном поле библиотеки) | пройдено локально |
 | Чистый контекст ревью #60 (приватность, сложность, схемы): найденные 1 Medium и 4 Low закрыты | `web/test/recordsRegression.test.ts` (линейная глубина треда на 20 000 звеньев <1500 мс и точное число `N+1`, `id:0`/`replyToId:0` без коллизий, `scrubStatsCheckpointForHideNames` очищает `recordsLibrary`); e2e 360px обоих режимов панели | пройдено локально |
+
+## QA-сессия 31.12.2026: правки по ревью владельца (13 пунктов)
+
+| Критерий / инвариант | Проверка | Статус |
+|---|---|---|
+| Esc в автопоказе не открывает меню; explore открывается только по завершении колоды и закрывается Esc/кликом | `web/test/navigation.test.ts` (`resolveKey("Escape","autoplay") === null`), ручной probe: `.explore-panel` отсутствует после Esc | пройдено локально |
+| Кнопка скачивания PNG появляется через 5 с от начала слайда (либо сразу на паузе/финале/после reveal загадки) | ручной probe: `.deck-download-dock` без `is-visible` в первые секунды, `is-visible` после 5.2 с | пройдено локально |
+| Контент выше высоты экрана прокручивается от верха, а не обрезается верхней границей (карточки зеркала, скретч-пак, роли пары больше не «уезжают» за верх) | auto-margin центрирование `.deck-slide > .slide-header`/`.slide-content` вместо `justify-content: center`; probes 1017×557 и 390×844 (зеркало, слова, рекорды) | пройдено локально |
+| Часы s15 (24 колонки) и месяцы s12 (12) помещаются без горизонтального скролла; на узких экранах значения столбцов скрыты кроме пиковых | CSS `minmax(0,1fr)` + media ≤760 px; probes 1017 px и 390 px | пройдено локально |
+| Загадки: кружки с буквами убраны, обводка не искажается при нажатии (убран TiltedCard-обёртка), явный focus-ring | e2e `shell.spec.ts` (reveal по кнопке/варианту/таймеру), probe-скриншоты | пройдено локально |
+| Названия глав — одно самое характерное слово с заглавной буквы (`maxTitleStems: 1` в `contracts/config/thresholds.json`), фолбэк «Глава I/II/III» и переименование на verify сохранены | `web/test/story.chapters.test.ts` (единственное слово + исключение имён), `web/test/deck.content.test.ts`, e2e `upload.spec.ts` (rename) | пройдено локально |
+| Дубли контента убраны: баланс пары только на s11 (из пролога убран блок), born/died для DM только на s16, s17 — отдельная сцена награды (имя → суперсила → цифра → пояснение) вместо копии holo-карточки | `web/src/ui/deck/SlideDom.tsx`; ручной probe DM-колоды (21 слайд), unit `dm.scenes.test.ts`, `deck.*.test.ts` | пройдено локально |
+| Ритм актов синхронизирован с автопоказом: акты слайда делят его `pageMs` (`actStepMs`); статистика подаётся по частям — зеркало: карточка → 4 грани → остальное/слова/роли → оси+отпечаток → «тогда/сейчас»+настроение; слова: герой → топ слов → тон года (уклон+настроение) → динамика | `SlideDom.tsx` (`actStepMs`, разбиение актов), ручные probes, e2e 30/30 | пройдено локально |
+| Два новых рекорд-слайда `s22`/`s23` из библиотеки 46 рекордов (featured первыми, без повторов); фолбэк слота загадки берёт рекорд из библиотеки вместо повторного выпуска пула глав | `web/src/deck/buildDeck.ts` (`takeLibraryHero`, `riddleFallbackSlide`), unit `deck.*.test.ts`, `schema.conformance.test.ts` зелёные; probe DM: 21 слайд | пройдено локально |
+| Панель рекордов пересобрана визуально: bottom-sheet с ручкой, pill-кнопки, hero-цифры рекордов, стилизованные угадай-карточки и таблицы | e2e `records.spec.ts` (в составе 30/30), probes showcase/other/narrow/mobile | пройдено локально |
+| Плавный вход слайда: заголовок и контент выезжают из размытия поверх базового fade, reduced-motion отключает всё | `deck.css` (`deck-header-enter`, `deck-content-enter`, media `prefers-reduced-motion`) | пройдено локально |
+
+## QA-сессия 31.12.2026 (вечер): слайд-за-слайдом, PNG-экран и переходы (7 пунктов)
+
+| Критерий / инвариант | Проверка | Статус |
+|---|---|---|
+| PNG скачивается тем, что на экране сейчас (текущий бит/раскрытие/выбор), на тепловом фоне и с подписью «Telegram Wrapped 2026» снизу; не налезает на контент | `exportPng.ts` `captureLiveSlidePng` (DOM→SVG foreignObject, computed-стили, инлайн шрифтов, авто-вписывание в полосу подписи; фолбэк — старый canvas `renderSlide`); ручные пробы: скриншот экрана и скачанный PNG совпадают (`shots_qa3b`, `m_beat_*`); e2e `upload.spec` (PNG-сигнатура, 1080 px, высота по пропорции вьюпорта) | пройдено локально в Chromium |
+| Каждый бит рубрики — отдельный подслайд (`slideActCount` + `actIndex`), скрытых авто-переключаемых актов нет; стрелки/тап/свайп переключают бит за битом | `SlideDom.tsx` (`actContent`), `DeckPlayer.tsx` (`flatBySegment`); unit `web/test/deck.flatten.test.ts` (биты различны, кламп за пределом, `slideActCount` совпадает с телами), `mechanics.new.test.ts` (объединение битов содержит все поля); e2e 30/30 | пройдено локально |
+| Фоновые canvas (Heatwave, LineSpiral, GlyphField) на весь вьюпорт без «прямоугольной панели» за текстом | `.slide-fx-canvas { position: fixed; inset: 0; z-index: -1 }`; probes s05/s08/s16 | пройдено локально |
+| Часы/месяцы: все 24 часа / 12 месяцев на оси (нулевые часы не выкидываются), значения только у пиков — без «1… 4…» | `SlideDom.tsx` слоты 0..23; probe: подписи 00..23 полные, видимые значения = только пики | пройдено локально |
+| s16 «Слова приходили и уходили» — один слайд born/died без повторного скретч-пака главного слова | `WordsBody` ветка `isBornDiedSlide`; unit `deck.flatten.test.ts` (s16 не содержит scratch hero, только born/died) | пройдено локально |
+| Награда s17: имя крупнее остального (главный акцент), суперсила — надзаголовок | `award-kicker` + `.award-name` крупный display; probe-скриншот | пройдено локально |
+| Финал: для личного чата коллекционер с выбранным «я», а не с именем собеседника (названием чата) | `buildDeck` ставит me первым в `participants` при `meId`; `Finale` берёт `participants[0]` для DM; unit `deck.flatten.test.ts`; probe `s10_finale` («АНЯ» на карточке при выборе Ани) | пройдено локально |
+| Переходы между слайдами видны и без дублирования DOM: 150 мс уход старого слайда (`deck-slide--leaving`), затем вход нового; троттлинг быстрых нажатий | `DeckPlayer` (`shown`/`leaveTimerRef`/`latestRef`); e2e 30/30, ручные probes | пройдено локально |

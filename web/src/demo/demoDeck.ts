@@ -503,7 +503,7 @@ function makeSlides(): DeckSlide[] {
         label: "Дружеский",
         share: 0.46,
         signs: ["кофе", "выходные", "созвон"],
-        confidenceNote: "на глаз алгоритма",
+        confidenceNote: "примерно, по поведению в чате",
       },
       pairWords: null,
     } satisfies WordsData,

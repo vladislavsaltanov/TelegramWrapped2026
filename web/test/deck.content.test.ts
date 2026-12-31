@@ -55,9 +55,9 @@ describe("deck content on synthetic fixtures", () => {
       return slide.data;
     });
     expect(chapters.map((chapter) => chapter.name)).toEqual([
-      "дедлайн проект",
-      "лобби рейд",
-      "семинар сессия",
+      "Дедлайн",
+      "Лобби",
+      "Семинар",
     ]);
     expect(chapters[0]?.period.from).toBe("2026-01-01");
     expect(chapters[0]?.period.to).toBe("2026-04-29");

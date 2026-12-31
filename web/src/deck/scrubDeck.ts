@@ -76,7 +76,7 @@ export function scrubMirrorCard(
       : null,
     type: {
       ...card.type,
-      label: scrubber.scrub(card.type.label, "Условный тип"),
+      label: scrubber.scrub(card.type.label, "Тип в чате"),
     },
     ...(card.emotions === undefined
       ? {}

@@ -20,6 +20,7 @@ import {
   createWordSurfaceAccumulator,
   type WordSurfaceAccumulator,
 } from "../../text/surface.ts";
+import { compareWeightedWords } from "../../text/wordWeight.ts";
 import {
   becameWindows,
   clamp01,
@@ -35,12 +36,7 @@ import {
   sortedMessages,
   truncate,
 } from "./helpers.ts";
-import {
-  CONDITIONAL_TYPE_SUFFIX,
-  peopleTexts,
-  psychotypeLabels,
-  superpowerLabels,
-} from "./labels.ts";
+import { peopleTexts, psychotypeLabels, superpowerLabels } from "./labels.ts";
 import { scoreConversation, splitConversations } from "./tilt.ts";
 import type { PeopleAnalysisInput } from "./types.ts";
 
@@ -158,7 +154,7 @@ function favoriteWordsOf(
   for (const entry of counts.values()) {
     words.push({ w: entry.surface, c: entry.count });
   }
-  words.sort((a, b) => b.c - a.c || compareStrings(a.w, b.w));
+  words.sort((a, b) => compareWeightedWords(a, b));
   const top = words.slice(0, 5);
   return top.length > 0 ? top : null;
 }
@@ -231,7 +227,7 @@ function buildType(axes: readonly MirrorAxis[]): MirrorCard["type"] {
   }));
   return {
     code,
-    label: `${psychotypeLabels[code]}${CONDITIONAL_TYPE_SUFFIX}`,
+    label: psychotypeLabels[code],
     evidence,
   };
 }

@@ -42,6 +42,22 @@ describe("manual JSON validators", () => {
     expect(parseSearchResponse({ items: [validItem] })).toEqual({
       items: [validItem],
     });
+    expect(
+      parseSearchResponse({ items: [{ ...validItem, version: "Live" }] }),
+    ).toEqual({ items: [{ ...validItem, version: "Live" }] });
+    expect(
+      parseSearchResponse({ items: [{ ...validItem, version: "" }] }),
+    ).toEqual({ items: [validItem] });
+    expect(
+      parseTrackResponse({
+        ...validItem,
+        preview: null,
+        version: "Instrumental",
+      }),
+    ).toEqual({ ...validItem, preview: null, version: "Instrumental" });
+    expect(parseTrackResponse({ ...validItem, version: null })).toEqual(
+      validItem,
+    );
     expect(parseTrackResponse({ ...validItem, preview: null })).toEqual({
       ...validItem,
       preview: null,
@@ -67,6 +83,11 @@ describe("manual JSON validators", () => {
     ).toBeNull();
     expect(parseSearchItem({ ...validItem, preview: null })).toBeNull();
     expect(parseSearchItem({ ...validItem, extra: 1 })).toBeNull();
+    expect(parseSearchItem({ ...validItem, version: 7 })).toBeNull();
+    expect(
+      parseSearchItem({ ...validItem, version: "x".repeat(129) }),
+    ).toBeNull();
+    expect(parseTrackResponse({ ...validItem, version: 7 })).toBeNull();
     expect(parseSearchResponse({ items: "nope" })).toBeNull();
     expect(parseSearchResponse({ items: [validItem], extra: true })).toBeNull();
     expect(

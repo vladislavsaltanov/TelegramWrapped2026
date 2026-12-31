@@ -161,7 +161,7 @@ function scrubTilt(
       .filter((sign) => sign.length > 0)
       .slice(0, 20),
     confidenceNote: truncate(
-      scrubber.scrub(tilt.confidenceNote, "на глаз алгоритма"),
+      scrubber.scrub(tilt.confidenceNote, "примерно, по поведению в чате"),
       100,
     ),
     ...shares,
@@ -352,7 +352,7 @@ function scrubCard(
       favoriteWords && favoriteWords.length > 0 ? favoriteWords : null,
     type: {
       ...card.type,
-      label: truncate(scrubber.scrub(card.type.label, "Условный тип"), 100),
+      label: truncate(scrubber.scrub(card.type.label, "Тип в чате"), 100),
       evidence: card.type.evidence.map((axis) => ({ ...axis })),
     },
     twinId:

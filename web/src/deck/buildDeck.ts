@@ -25,7 +25,7 @@ import { createNameScrubber } from "../share/scrub.ts";
 import type { DeckAnalysis } from "../shared/analysis.ts";
 import { texts } from "../ui/texts.ts";
 import { type DmSceneAggregates, withDmSceneSlides } from "./dmScenes.ts";
-import { mapParticipants } from "./participants.ts";
+import { mapParticipants, yearParticipants } from "./participants.ts";
 import { scrubDeckSlidesForHideNames } from "./scrubDeck.ts";
 import {
   SEEDED_RIDDLE_EXTRA_IDS,
@@ -207,7 +207,8 @@ function buildRecordPool(
     topEmoji: Array<{ e: string; c: number }>;
   } | null,
 ): Array<{ code: string; label: string; value: number | string }> {
-  const topWord = yearAgg?.topWords[0]?.w ?? texts.slides.emptyValue;
+  // No top-word entry here on purpose: the word of the year is the scratch
+  // reveal of the words slide and must not appear in an earlier record.
   const topEmoji = yearAgg?.topEmoji[0]?.e ?? texts.slides.emptyValue;
   return [
     {
@@ -235,7 +236,6 @@ function buildRecordPool(
       label: texts.slides.recordLongestGap,
       value: Math.round((yearAgg?.longestGapDays ?? 0) * 10) / 10,
     },
-    { code: "topWord", label: texts.slides.recordTopWord, value: topWord },
     { code: "topEmoji", label: texts.slides.recordTopEmoji, value: topEmoji },
   ];
 }
@@ -393,14 +393,21 @@ export function buildDeck(
     to: privacy.hideDates ? rawTo.slice(0, 7) : rawTo,
   };
 
-  const { participants, idMap } = mapParticipants(
-    summary.participants,
+  const { participants: rawParticipants, idMap } = mapParticipants(
+    yearParticipants(summary, year),
     privacy.hideNames,
   );
   const mappedMeId =
     options.meId === undefined || options.meId === null
       ? null
       : (idMap.get(options.meId) ?? null);
+  // "Me" leads the deck: the finale collectible and the mirror default to
+  // the viewer. In a DM the chat title is the other person's name, so a
+  // finale built on participants[0] looked like it was about someone else.
+  const participants =
+    mappedMeId === null
+      ? rawParticipants
+      : orderByParticipant(rawParticipants, (p) => p.id, mappedMeId);
   const chapterNames = new Map(
     (options.chapters ?? []).map((chapter) => [chapter.index, chapter.name]),
   );
@@ -414,12 +421,26 @@ export function buildDeck(
   const scrubChapterName = (name: string, fallback: string): string =>
     scrubber ? scrubber.scrub(name, fallback) : name;
 
-  const firstAuthor = summary.firstMessage?.authorId ?? null;
-  const firstDay = summary.firstMessage?.day ?? null;
+  const yearAgg = summary.aggregates?.years[String(year)] ?? null;
+  // Year-scoped totals: summary.* counts the whole export, which breaks any
+  // result.json spanning more than one calendar year.
+  const yearMsgCount = yearAgg?.msgCount ?? summary.msgCount;
+  const yearActiveDays = yearAgg?.activeDays ?? summary.activeDays;
+  const yearParticipantCount =
+    yearAgg !== null
+      ? Object.values(yearAgg.participants).filter((p) => p.msgCount > 0).length
+      : summary.participantCount;
+
+  const firstInYear =
+    analysis?.yearFirstMessage !== undefined
+      ? analysis.yearFirstMessage
+      : (summary.firstMessage ?? null);
+  const firstAuthor = firstInYear?.authorId ?? null;
+  const firstDay = firstInYear?.day ?? null;
   const prologueData: PrologueData = {
-    msgCount: summary.msgCount,
-    activeDays: summary.activeDays,
-    participantCount: summary.participantCount,
+    msgCount: yearMsgCount,
+    activeDays: yearActiveDays,
+    participantCount: yearParticipantCount,
     firstMessage:
       firstDay === null
         ? null
@@ -464,12 +485,11 @@ export function buildDeck(
       index,
       name,
       period: chapterPeriod,
-      msgCount: Math.floor(summary.msgCount / 3),
+      msgCount: Math.floor(yearMsgCount / 3),
       segmentId: `s0${[2, 4, 7][index] ?? 2}`,
     };
   });
 
-  const yearAgg = summary.aggregates?.years[String(year)] ?? null;
   const rawNameById = new Map(
     summary.participants.map((participant) => [
       participant.id,
@@ -519,10 +539,68 @@ export function buildDeck(
       batch.push({
         code: "messages",
         label: texts.slides.recordMessages,
-        value: summary.msgCount,
+        value: yearMsgCount,
       });
     }
     return batch;
+  };
+
+  // Sanitize once, up front: the same clean items feed both the records panel
+  // and the record-hero slides built below.
+  const recordsLibrary = analysis?.recordsLibrary
+    ? sanitizeRecordsLibrary(analysis.recordsLibrary, {
+        hideNames: privacy.hideNames,
+        hideDates: privacy.hideDates,
+        names: hiddenNames,
+      })
+    : undefined;
+  // Honest big-number slides straight from the 46-record library: featured
+  // items first, then the rest. One record per slide, never reused.
+  const heroOrder: number[] = recordsLibrary
+    ? [
+        ...recordsLibrary.featuredNums,
+        ...recordsLibrary.items.map((item) => item.num),
+      ]
+    : [];
+  const seenHeroNums = new Set<number>();
+  let heroCursor = 0;
+  const takeLibraryHero = (): { data: RecordData; title: string } | null => {
+    if (!recordsLibrary) return null;
+    while (heroCursor < heroOrder.length) {
+      const num = heroOrder[heroCursor];
+      heroCursor += 1;
+      if (num === undefined || seenHeroNums.has(num)) continue;
+      seenHeroNums.add(num);
+      const item = recordsLibrary.items.find((entry) => entry.num === num);
+      if (item?.available !== true) continue;
+      const label = (item.context ?? "").trim() || item.title;
+      return {
+        title: item.title,
+        data: {
+          records: [
+            {
+              code: `library:${item.num}`,
+              label: label.length > 140 ? `${label.slice(0, 139)}…` : label,
+              value: item.value,
+              participantId: item.participantId ?? null,
+            },
+          ],
+        },
+      };
+    }
+    return null;
+  };
+  const libraryHeroSlide = (id: string): DeckSlide | null => {
+    const hero = takeLibraryHero();
+    if (!hero) return null;
+    return { id, kind: "record", title: hero.title, data: hero.data };
+  };
+  // Riddle slots without a riddle stay honest: show a real record instead of
+  // re-releasing the six-item pool the chapter records already rotate through.
+  const riddleFallbackSlide = (id: string): DeckSlide => {
+    const hero = takeLibraryHero();
+    if (hero) return makeRecordSlide(id, hero.title, hero.data.records);
+    return recordFallback(id);
   };
 
   const tracks: DeckTrack[] = (options.tracks ?? [])
@@ -545,7 +623,9 @@ export function buildDeck(
     : { s03: [], s06: [] };
   const recordFallback = (id: string) =>
     makeRecordSlide(id, texts.slides.recordsKicker, takeRecordBatch());
-  const chapterRecordPool = [5, 3, 4].map(
+  // Chapters carry streak/gap records only: the word of the year stays hidden
+  // until the scratch reveal on the words slide.
+  const chapterRecordPool = [3, 4, 5].map(
     (idx) => recordPool[idx % recordPool.length],
   );
   const plan = PLANS[summary.chat.kind] ?? PLANS.group;
@@ -625,7 +705,7 @@ export function buildDeck(
       const real =
         chosen !== undefined ? (analysis?.riddles[chosen] ?? null) : null;
       if (real && chosen) return makeRiddleSlide(id, chosen, real);
-      return recordFallback(id);
+      return riddleFallbackSlide(id);
     }
     if (slot === "spikeDay") {
       const realSpike = analysis?.spikeDay ?? null;
@@ -634,8 +714,7 @@ export function buildDeck(
       const data: SpikeDayData = {
         day: privacy.hideDates ? rawDay.slice(0, 7) : rawDay,
         msgCount:
-          realSpike?.msgCount ??
-          Math.max(0, Math.round(summary.msgCount * 0.1)),
+          realSpike?.msgCount ?? Math.max(0, Math.round(yearMsgCount * 0.1)),
         participantIds: realSpike
           ? realSpike.participantIds
           : participants.slice(0, 3).map((p) => p.id),
@@ -678,9 +757,9 @@ export function buildDeck(
     if (slot === "finale") {
       const data: FinaleData = {
         summary: [
-          { label: texts.slides.messages, value: summary.msgCount },
-          { label: texts.slides.activeDays, value: summary.activeDays },
-          { label: texts.slides.participants, value: summary.participantCount },
+          { label: texts.slides.messages, value: yearMsgCount },
+          { label: texts.slides.activeDays, value: yearActiveDays },
+          { label: texts.slides.participants, value: yearParticipantCount },
         ],
         hasTracks: tracks.length > 0,
       };
@@ -776,6 +855,10 @@ export function buildDeck(
       makeRiddleSlide(SEEDED_RIDDLE_EXTRA_IDS.s06, s06ExtraKind, s06Extra),
     );
   }
+  // Record-hero slides: two more rubrics from the 46-record library, inside
+  // the riddle segments so every chapter of the story carries a payoff.
+  addExtra(2, libraryHeroSlide("s22"));
+  addExtra(5, libraryHeroSlide("s23"));
 
   const mergedSegments: DeckSegment[] = withExtras.segments.map(
     (segment, segmentIndex) => {
@@ -801,14 +884,6 @@ export function buildDeck(
   const finalSlides: DeckSlide[] = segments
     .map((segment) => segment.slides[0])
     .filter((slide): slide is DeckSlide => slide !== undefined);
-
-  const recordsLibrary = analysis?.recordsLibrary
-    ? sanitizeRecordsLibrary(analysis.recordsLibrary, {
-        hideNames: privacy.hideNames,
-        hideDates: privacy.hideDates,
-        names: hiddenNames,
-      })
-    : undefined;
 
   const deck: Deck = {
     ...withExtras,

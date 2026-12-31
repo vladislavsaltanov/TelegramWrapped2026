@@ -44,7 +44,7 @@ LINK_CREATES_PER_HOUR = 10
 LINK_TTL_DAYS = 7
 LINK_MAX_STORAGE_BYTES = 64 * 1024 * 1024
 LINK_MAX_ENTRIES = 1000
-AI_JOB_MAX_BODY_BYTES = 512 * 1024
+AI_JOB_MAX_BODY_BYTES = 8 * 1024 * 1024
 AI_CREATE_RATE_LIMIT = 30
 AI_QUEUE_MAX = 20
 AI_CPU_LOAD_MAX = 85.0
@@ -95,6 +95,7 @@ class SearchItem(BaseModel):
     title: str
     artist: str
     preview: str
+    version: str = ""
 
 
 class SearchResponse(BaseModel):
@@ -110,6 +111,7 @@ class TrackResponse(BaseModel):
     title: str
     artist: str
     preview: str | None
+    version: str | None = None
 
 
 class CreateLinkResponse(BaseModel):
@@ -133,7 +135,7 @@ class AiJobItemModel(BaseModel):
 class AiJobCreateModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    items: list[AiJobItemModel] = Field(min_length=1, max_length=1000)
+    items: list[AiJobItemModel] = Field(min_length=1, max_length=5000)
 
     @model_validator(mode="after")
     def check_unique_indices(self) -> "AiJobCreateModel":

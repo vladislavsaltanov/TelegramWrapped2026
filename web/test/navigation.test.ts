@@ -502,7 +502,8 @@ describe("keyboard", () => {
     expect(action("Home")).toEqual({ type: "first" });
     expect(action("End")).toEqual({ type: "last" });
     expect(action("Enter")).toBeNull();
-    expect(resolveKey("Escape", "autoplay")).toEqual({ kind: "explore" });
+    // A stray Esc in autoplay must not open any menu; it only exits explore.
+    expect(resolveKey("Escape", "autoplay")).toBeNull();
     expect(resolveKey("Escape", "explore")).toEqual({ kind: "exit" });
     expect(resolveKey("Esc", "explore")).toEqual({ kind: "exit" });
   });
@@ -796,5 +797,23 @@ describe("multi-slide segments for DM rubrics", () => {
     expect(state.index).toBe(1);
     expect(state.subIndex).toBe(0);
     expect(canGoNext(state)).toBe(true);
+  });
+
+  it("uses subSlideDurationsMs per beat for content-weighted pacing", () => {
+    let state = createNavState({
+      count: 2,
+      segmentSlideCounts: [2, 1],
+      subSlideDurationsMs: [[6_000, 14_000], [10_000]],
+    });
+    state = tick(state, 5_999);
+    expect(state.subIndex).toBe(0);
+    state = tick(state, 1);
+    expect(state.subIndex).toBe(1);
+    state = tick(state, 13_999);
+    expect(state.index).toBe(0);
+    expect(state.subIndex).toBe(1);
+    state = tick(state, 1);
+    expect(state.index).toBe(1);
+    expect(state.subIndex).toBe(0);
   });
 });

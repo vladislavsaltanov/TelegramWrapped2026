@@ -1,0 +1,102 @@
+/* Soft Christmas / New Year Thermal Design Tokens — Telegram Wrapped 2026 */
+:root {
+  /* Core surfaces: deep cozy charcoal, never stark #000 */
+  --bg-void: #121115;
+  --bg-canvas: #161519;
+  --bg-surface: rgba(27, 25, 32, 0.72);
+  --bg-surface-solid: #1c1a22;
+  --bg-elevated: rgba(36, 33, 44, 0.84);
+  --bg-glass: rgba(22, 21, 26, 0.56);
+
+  /* Typography ink: warm snow-white, tinted opacity ladder */
+  --ink-primary: #f6f2eb;
+  --ink-secondary: rgba(246, 242, 235, 0.76);
+  --ink-muted: rgba(246, 242, 235, 0.54);
+  --ink-faint: rgba(246, 242, 235, 0.34);
+
+  /* Hairlines & 3D specular rims */
+  --hairline: rgba(246, 242, 235, 0.13);
+  --hairline-strong: rgba(246, 242, 235, 0.24);
+  --rim-top: rgba(255, 250, 242, 0.18);
+
+  /* Soft Christmas / New Year Palette: soft red, evergreen green, soft orange, light ice blue */
+  --xmas-red: #e57b76;
+  --xmas-red-soft: rgba(229, 123, 118, 0.18);
+  --xmas-green: #79c98f;
+  --xmas-green-deep: #25573c;
+  --xmas-green-soft: rgba(121, 201, 143, 0.16);
+  --xmas-orange: #f3a664;
+  --xmas-orange-soft: rgba(243, 166, 100, 0.18);
+  --xmas-blue: #93d3f4;
+  --xmas-blue-soft: rgba(147, 211, 244, 0.18);
+
+  /* Legacy alias tokens mapped cleanly to the new soft Christmas system */
+  --accent-lime: var(--xmas-green);
+  --accent-amber: var(--xmas-orange);
+  --accent-coral: var(--xmas-red);
+  --accent-ember: var(--xmas-orange);
+  --accent-periwinkle: var(--xmas-blue);
+  --accent-frost: #cceeff;
+  --accent-pine: var(--xmas-green-deep);
+  --accent-danger: #f07d78;
+
+  /* Active theme accent (overridden per slide/segment) */
+  --scene-accent: var(--xmas-green);
+  --scene-accent-2: var(--xmas-orange);
+  --scene-accent-soft: var(--xmas-green-soft);
+  --scene-halo: rgba(121, 201, 143, 0.34);
+
+  /* Elevated 3D card depth shadow */
+  --shadow-elevated:
+    0 28px 64px -20px rgba(0, 0, 0, 0.68),
+    0 8px 20px -8px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 var(--rim-top);
+
+  /* Font stacks (100% self-hosted OFL Cyrillic variable fonts) */
+  --font-display: "Unbounded", system-ui, sans-serif;
+  --font-condensed: "Sofia Sans Extra Condensed", system-ui, sans-serif;
+  --font-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, monospace;
+
+  /* Motion (Vucko / Spotify Wrapped elastic & expo curves) */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-med: 460ms;
+  --dur-slow: 820ms;
+
+  /* Radii */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --radius-pill: 999px;
+}
+
+/* Soft Christmas thermal scene worlds */
+[data-palette="pine-champagne"] {
+  --scene-accent: var(--xmas-green);
+  --scene-accent-2: var(--xmas-orange);
+  --scene-accent-soft: var(--xmas-green-soft);
+  --scene-halo: rgba(121, 201, 143, 0.36);
+}
+
+[data-palette="hearth-coral"] {
+  --scene-accent: var(--xmas-red);
+  --scene-accent-2: var(--xmas-orange);
+  --scene-accent-soft: var(--xmas-red-soft);
+  --scene-halo: rgba(229, 123, 118, 0.38);
+}
+
+[data-palette="winter-twilight"] {
+  --scene-accent: var(--xmas-blue);
+  --scene-accent-2: var(--xmas-green);
+  --scene-accent-soft: var(--xmas-blue-soft);
+  --scene-halo: rgba(147, 211, 244, 0.38);
+}
+
+[data-palette="holo-foil"] {
+  --scene-accent: var(--xmas-orange);
+  --scene-accent-2: var(--xmas-blue);
+  --scene-accent-soft: var(--xmas-orange-soft);
+  --scene-halo: rgba(243, 166, 100, 0.4);
+}

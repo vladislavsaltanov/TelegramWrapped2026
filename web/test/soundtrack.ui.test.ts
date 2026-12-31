@@ -16,6 +16,7 @@ import {
   TrackPicker,
   TrackPickerView,
   type TrackPickerViewProps,
+  trackVersionLabel,
 } from "../src/ui/soundtrack/index.ts";
 
 function walk(node: ComponentChildren, visit: (vnode: VNode) => void): void {
@@ -192,7 +193,8 @@ describe("TrackPickerView", () => {
     expect(text).toContain("Любимые треки");
     expect(text).toContain("Выбрано 1 из 10");
     expect(text).toContain("Готово");
-    expect(text).toContain("Остальные сегменты заполнит фоновая музыка.");
+    expect(text).toContain("Треки повторятся в случайном порядке");
+    expect(text).toContain("Выберите минимум 5 треков (сейчас 1)");
 
     const inputs = collect(tree, "input");
     expect(inputs).toHaveLength(1);
@@ -239,6 +241,37 @@ describe("TrackPickerView", () => {
     expect(remove["aria-label"]).toBe("Убрать трек: Artist 1 — Track 1");
     remove.onClick();
     expect(onRemove).toHaveBeenCalledWith("1");
+  });
+
+  it("shows track subtype badges and highlights already selected tracks", () => {
+    const tree = TrackPickerView(
+      viewProps({
+        query: "live",
+        results: [
+          { ...track(1), version: "Live" },
+          { ...track(2), version: "Instrumental" },
+        ],
+        selected: [track(1)],
+        versions: { "1": "Live" },
+      }),
+    );
+    const text = textOf(tree);
+    expect(text).toContain("лайв");
+    expect(text).toContain("инструментал");
+    const buttons = collect(tree, "button")
+      .slice(0, 2)
+      .map((button) =>
+        propsOf<{ "aria-pressed": boolean; class: string }>(button),
+      );
+    expect(buttons[0]?.["aria-pressed"]).toBe(true);
+    expect(buttons[0]?.class).toBe("soundtrack-result");
+    expect(buttons[1]?.["aria-pressed"]).toBe(false);
+    expect(trackVersionLabel("Live")).toBe("лайв");
+    expect(trackVersionLabel("Instrumental")).toBe("инструментал");
+    expect(trackVersionLabel("Remix")).toBe("ремикс");
+    expect(trackVersionLabel("Acoustic")).toBe("акустика");
+    expect(trackVersionLabel("")).toBe("");
+    expect(trackVersionLabel("Special Edition")).toBe("Special Edition");
   });
 
   it("shows the limit message and disables unavailable results at ten tracks", () => {

@@ -6,6 +6,7 @@ import {
   RestorePrompt,
   restoreStageLabel,
   restoreStageReturnHint,
+  restoreStyles,
   restoreTexts,
 } from "../src/ui/restore/index.ts";
 
@@ -137,6 +138,25 @@ describe("restore prompt component", () => {
     propsOf<{ onClick: () => void }>(buttons[1] as VNode).onClick();
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledWith(session);
+  });
+
+  it("keeps a visible gap between continue and delete buttons", () => {
+    const session = makeSession();
+    const tree = RestorePrompt({
+      sessions: [session],
+      onContinue: vi.fn(),
+      onDelete: vi.fn(),
+    });
+    const actions = collect(tree, "div").find(
+      (node) => propsOf<{ class?: string }>(node).class === "restore-actions",
+    );
+    expect(actions).toBeDefined();
+    const style = propsOf<{ style?: Record<string, unknown> }>(
+      actions as VNode,
+    ).style;
+    expect(style?.display).toBe("flex");
+    expect(style?.gap).toBe("10px");
+    expect(restoreStyles.primary?.background).toBe("var(--accent-lime)");
   });
 
   it("renders every unfinished session with its own actions", () => {

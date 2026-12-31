@@ -444,7 +444,7 @@ try {
       if (
         png.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
         png.readUInt32BE(16) !== 1080 ||
-        png.readUInt32BE(20) !== 1920
+        png.readUInt32BE(20) !== 1350
       ) {
         throw new Error("invalid PNG export");
       }

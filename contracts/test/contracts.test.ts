@@ -73,7 +73,7 @@ describe("contracts", () => {
 
   it("bounds queued AI job items and allows optional encrypted author token", () => {
     expect(aiJobCreateSchema.properties.items.minItems).toBe(1);
-    expect(aiJobCreateSchema.properties.items.maxItems).toBe(1000);
+    expect(aiJobCreateSchema.properties.items.maxItems).toBe(5000);
     const itemSchema = aiJobCreateSchema.properties.items.items;
     expect(itemSchema.additionalProperties).toBe(false);
     expect(itemSchema.properties.author.pattern).toBe("^[A-Za-z0-9_-]+$");

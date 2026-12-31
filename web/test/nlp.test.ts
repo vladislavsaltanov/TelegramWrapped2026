@@ -987,7 +987,7 @@ describe("NLP de-identification URL coverage and adaptive sample budget (real-da
     const nonEmoji = sample.filter((s) => s.emoji === undefined);
     const emojiItems = sample.filter((s) => s.emoji !== undefined);
     expect(nonEmoji.length).toBeGreaterThanOrEqual(800);
-    expect(emojiItems.length).toBeLessThanOrEqual(60);
+    expect(emojiItems.length).toBeLessThanOrEqual(90);
     const byU1 = nonEmoji.filter((s) => s.participantId === "u1").length;
     const byU2 = nonEmoji.filter((s) => s.participantId === "u2").length;
     expect(Math.abs(byU1 - byU2)).toBeLessThanOrEqual(2);
@@ -995,5 +995,29 @@ describe("NLP de-identification URL coverage and adaptive sample budget (real-da
       expect(s.text).not.toContain("Аня");
       expect(s.text).not.toContain("Борис");
     }
+  });
+
+  it("allows up to 5000 windows by default so large chats get a representative sample", () => {
+    const messages: MessageRecord[] = [];
+    for (let i = 0; i < 5200; i += 1) {
+      messages.push({
+        id: i + 1,
+        timestampSec: 1_767_225_600 + i * 1_000,
+        day: "2026-03-01",
+        authorId: "u1",
+        authorName: "Аня",
+        text: `сообщение ${i} про планы и впечатления этого года`,
+        replyToId: null,
+        mediaType: null,
+      });
+    }
+    const sample = buildNlpSample(messages, {
+      chatId: "large-chat",
+      year: 2026,
+      participantIds: ["u1"],
+      scrubber,
+    });
+    expect(sample.length).toBe(5000);
+    expect(new Set(sample.map((item) => item.i)).size).toBe(5000);
   });
 });

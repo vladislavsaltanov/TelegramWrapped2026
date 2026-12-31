@@ -36,6 +36,7 @@ def test_search_maps_contract_fields_only_and_drops_malformed():
                         "id": 123,
                         "title": "Full title",
                         "title_short": "Short",
+                        "title_version": "Live",
                         "artist": {"id": 9, "name": "Artist"},
                         "preview": "https://cdns-preview.example/1.mp3",
                         "album": {"title": "Secret album"},
@@ -66,8 +67,15 @@ def test_search_maps_contract_fields_only_and_drops_malformed():
             "title": "Short",
             "artist": "Artist",
             "preview": "https://cdns-preview.example/1.mp3",
+            "version": "Live",
         },
-        {"id": "456", "title": "Only full title", "artist": "Second", "preview": ""},
+        {
+            "id": "456",
+            "title": "Only full title",
+            "artist": "Second",
+            "preview": "",
+            "version": "",
+        },
     ]
     assert len(requests) == 1
     request = requests[0]
@@ -116,6 +124,7 @@ def test_track_maps_contract_and_null_preview():
                 "id": 555,
                 "title_short": "Short",
                 "title": "Long",
+                "title_version": "Instrumental",
                 "artist": {"name": "Artist"},
                 "preview": "",
                 "album": {"title": "Hidden"},
@@ -132,6 +141,7 @@ def test_track_maps_contract_and_null_preview():
         "title": "Short",
         "artist": "Artist",
         "preview": None,
+        "version": "Instrumental",
     }
     assert requests[0].url.host == "api.deezer.com"
     assert requests[0].url.path == "/track/555"

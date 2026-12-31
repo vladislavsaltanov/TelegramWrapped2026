@@ -16,6 +16,10 @@ export interface NlpConsentPanelProps {
   /** Store key `${chatId}|${year}`. */
   sessionKey: string;
   onApplyDeck: (deck: Deck) => void;
+  /** Called after the saved analysis data has been wiped. */
+  onWipe?: () => void;
+  /** Increment to request a wipe from the screen footer. */
+  wipeSignal?: number;
   store?: NlpStore;
   transport?: AiTransport;
 }
@@ -52,12 +56,13 @@ export function NlpConsentPanel({
   sample,
   sessionKey,
   onApplyDeck,
+  onWipe,
+  wipeSignal = 0,
   store: storeProp,
   transport: transportProp,
 }: NlpConsentPanelProps) {
   const [state, setState] = useState<PanelState>({ kind: "idle" });
   const [pendingCount, setPendingCount] = useState(0);
-  const [hiddenByUser, setHiddenByUser] = useState(false);
 
   const storeRef = useRef<NlpStore | null>(null);
   if (storeRef.current === null) {
@@ -77,6 +82,8 @@ export function NlpConsentPanel({
   const hasStartedRef = useRef(false);
   const onApplyRef = useRef(onApplyDeck);
   onApplyRef.current = onApplyDeck;
+  const onWipeRef = useRef(onWipe);
+  onWipeRef.current = onWipe;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -182,7 +189,7 @@ export function NlpConsentPanel({
     abortRef.current?.abort();
   };
 
-  const handleWipe = async () => {
+  const handleWipe = useCallback(async () => {
     abortRef.current?.abort();
     await storeRef.current?.delete(sessionKey).catch(() => {});
     writeStoredConsent(null);
@@ -190,61 +197,32 @@ export function NlpConsentPanel({
       setPendingCount(0);
       setState({ kind: "idle" });
     }
-  };
+    onWipeRef.current?.();
+  }, [sessionKey]);
+
+  // Footer "Удалить данные разбора" on the finished screen requests a wipe.
+  useEffect(() => {
+    if (wipeSignal > 0) void handleWipe();
+  }, [wipeSignal, handleWipe]);
 
   const t = texts.nlp;
 
-  if (hiddenByUser) {
-    return (
-      <section
-        class="nlp-banner"
-        data-nav-ignore="true"
-        aria-label={t.summaryTitle}
-      >
-        <span class="hint">{t.dismissingNote}</span>{" "}
-        <button
-          type="button"
-          data-nav-ignore="true"
-          onClick={() => setHiddenByUser(false)}
-        >
-          {t.summaryTitle}
-        </button>
-      </section>
-    );
-  }
-
   return (
-    <section
-      class="nlp-banner"
-      data-nav-ignore="true"
-      aria-label={t.summaryTitle}
-    >
-      <div class="nlp-banner-head">
-        <strong>{t.summaryTitle}</strong>
-      </div>
+    <section class="nlp-panel" aria-label={t.summaryTitle}>
       <div class="nlp-panel-body">
-        <p class="hint">{t.dismissingNote}</p>
-
         {state.kind === "idle" ? (
           <>
-            <p>{t.consentBody}</p>
+            <p class="nlp-consent">{t.consentBody}</p>
             {sample.length > 0 || pendingCount > 0 ? (
               <div class="nlp-actions">
                 <button
                   type="button"
-                  data-nav-ignore="true"
+                  class="nlp-btn nlp-btn--primary"
                   onClick={() => void startRun()}
                 >
                   {pendingCount > 0 && sample.length === 0
                     ? t.resumeButton(pendingCount)
                     : t.startButton}
-                </button>
-                <button
-                  type="button"
-                  data-nav-ignore="true"
-                  onClick={() => setHiddenByUser(true)}
-                >
-                  {t.noButton}
                 </button>
               </div>
             ) : (
@@ -259,19 +237,16 @@ export function NlpConsentPanel({
             <div class="nlp-actions">
               <button
                 type="button"
-                data-nav-ignore="true"
-                onClick={() =>
-                  onApplyDeck(applyNlpToDeck(deckRef.current, state.aggregate))
-                }
+                class="nlp-btn nlp-btn--primary"
+                onClick={() => {
+                  onApplyDeck(applyNlpToDeck(deckRef.current, state.aggregate));
+                  setState({
+                    kind: "done",
+                    sampleSize: state.aggregate.sampleSize,
+                  });
+                }}
               >
                 {t.applyCachedButton}
-              </button>
-              <button
-                type="button"
-                data-nav-ignore="true"
-                onClick={() => void handleWipe()}
-              >
-                {t.wipeButton}
               </button>
             </div>
           </>
@@ -314,11 +289,7 @@ export function NlpConsentPanel({
               value={state.progress.verifiedCount}
             />
             <div class="nlp-actions">
-              <button
-                type="button"
-                data-nav-ignore="true"
-                onClick={handleCancel}
-              >
+              <button type="button" class="nlp-btn" onClick={handleCancel}>
                 {t.cancelButton}
               </button>
             </div>
@@ -334,17 +305,13 @@ export function NlpConsentPanel({
             <p role="status">{t.cancelledLabel}</p>
             <div class="nlp-actions">
               {pendingCount > 0 ? (
-                <button
-                  type="button"
-                  data-nav-ignore="true"
-                  onClick={() => void startRun()}
-                >
+                <button type="button" onClick={() => void startRun()}>
                   {t.resumeButton(pendingCount)}
                 </button>
               ) : null}
               <button
                 type="button"
-                data-nav-ignore="true"
+                class="nlp-btn"
                 onClick={() => void handleWipe()}
               >
                 {t.wipeButton}
@@ -356,17 +323,18 @@ export function NlpConsentPanel({
         {state.kind === "error" ? (
           <div>
             <p role="alert">{t.errorLabel(state.code)}</p>
+            <p class="hint">{t.errorDetailLabel(state.code)}</p>
             <div class="nlp-actions">
               <button
                 type="button"
-                data-nav-ignore="true"
+                class="nlp-btn nlp-btn--primary"
                 onClick={() => void startRun()}
               >
                 {t.retryButton}
               </button>
               <button
                 type="button"
-                data-nav-ignore="true"
+                class="nlp-btn"
                 onClick={() => void handleWipe()}
               >
                 {t.wipeButton}

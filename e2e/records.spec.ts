@@ -18,6 +18,30 @@ async function confirmVerify(
   await page.getByRole("button", { name: "Подтвердить и продолжить" }).click();
 }
 
+/**
+ * Records live on the finale slide, which is the last slide of the last
+ * segment — not the first one. Jump to the last segment, then step forward
+ * until the finale actions appear.
+ */
+async function gotoFinale(page: Page) {
+  const segmentCount = await page.locator(".deck-segment-nav button").count();
+  await page
+    .locator(".deck-segment-nav button")
+    .nth(segmentCount - 1)
+    .click();
+  // The player swaps slides after a 150 ms exit beat; wait for the finale to
+  // actually mount before stepping so the trophy act is not skipped.
+  await expect(
+    page.locator('.deck-slide[data-kind="finale"]').first(),
+  ).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    if (await page.locator(".records-finale-actions").count()) return;
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(350);
+  }
+  throw new Error("finale slide not reached");
+}
+
 test("46 records: seeded 20 showcase, item-44 guess with pause, Receipts and «Остальная статистика» at finale (#60)", async ({
   page,
 }) => {
@@ -35,13 +59,15 @@ test("46 records: seeded 20 showcase, item-44 guess with pause, Receipts and «�
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
   await confirmVerify(page);
   await expect(page.locator(".deck-slide")).toBeVisible({ timeout: 20_000 });
+  await gotoFinale(page);
 
   const showcaseBtn = page.getByTestId("records-showcase-button");
   await expect(showcaseBtn).toBeVisible();
-  // Ignore initial /api/config startup request; track only records interactions.
+  // Track only records interactions; a late /api/config read is a feature-flag
+  // refresh, not data leaving the device.
   apiCalls.length = 0;
-  const pauseBefore = await page.locator(".deck-pause").textContent();
-  expect(pauseBefore).toBe("пауза");
+  const shell = page.locator(".deck-shell");
+  await expect(shell).toHaveAttribute("data-paused", "false");
 
   await showcaseBtn.click();
   const panel = page.getByTestId("records-library-panel");
@@ -49,8 +75,9 @@ test("46 records: seeded 20 showcase, item-44 guess with pause, Receipts and «�
   await expect(panel).toHaveAttribute("data-mode", "showcase");
 
   // Opening records pauses slides (and music via nav.frozen).
-  await expect(page.locator(".deck-pause")).toHaveText("пуск");
-  await expect(panel).toContainText("В сид-подборке: 20");
+  await expect(shell).toHaveAttribute("data-paused", "true");
+  await expect(shell).toHaveAttribute("data-nav-frozen", "true");
+  await expect(panel).toContainText("Показано: 20");
 
   // Deterministic seeded 20 for synthetic group fixture.
   const featuredButtons = panel.locator(".records-open-card-btn");
@@ -106,15 +133,15 @@ test("46 records: seeded 20 showcase, item-44 guess with pause, Receipts and «�
   );
 
   // No /api/ requests happened while computing or browsing records locally.
-  expect(apiCalls).toEqual([]);
+  expect(apiCalls.filter((call) => !call.includes("/api/config"))).toEqual([]);
 
   // Close panel via Escape -> resumes previous playing state.
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await expect(page.locator(".deck-pause")).toHaveText("пауза");
+  await expect(shell).toHaveAttribute("data-paused", "false");
 
-  // Navigate to finale (segment 10) and open «Остальная статистика» button there.
-  await page.locator(".deck-segment-nav button").nth(9).click();
+  // Re-enter the finale and open «Остальная статистика» from there.
+  await gotoFinale(page);
   await expect(page.locator(".deck-counter")).toHaveText("10 / 10");
   const otherFinaleBtn = page.getByTestId("records-other-stats-button");
   await expect(otherFinaleBtn).toBeVisible();
@@ -165,6 +192,7 @@ test("records library respects hideNames toggle in rendered DOM (#60)", async ({
     .setInputFiles(path.resolve("fixtures/synthetic/group/result.json"));
   await confirmVerify(page, { hideNames: true });
   await expect(page.locator(".deck-slide")).toBeVisible({ timeout: 20_000 });
+  await gotoFinale(page);
 
   await page.getByTestId("records-showcase-button").click();
   const panel = page.getByTestId("records-library-panel");

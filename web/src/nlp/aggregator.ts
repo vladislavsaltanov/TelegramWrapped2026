@@ -201,7 +201,7 @@ export function aggregateNlpResults(
     share: Math.max(0, Math.min(1, tiltMeans[bestCode] ?? 0)),
     shares,
     signs: topTopics.length > 0 ? [`Темы: ${topTopics.join(", ")}`] : [],
-    confidenceNote: `Оценка System 1 на сервере по выборке из ${chatWindows.length} окон (с согласия пользователя)`,
+    confidenceNote: `Уточнено по анализу ${chatWindows.length} фрагментов переписки`,
   };
   const mood = buildMood(chatWindows, 5) ?? {
     sampleSize: chatWindows.length,

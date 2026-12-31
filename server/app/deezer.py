@@ -9,6 +9,7 @@ from app.limits import DeezerRateLimiter
 DEEZER_BASE_URL = "https://api.deezer.com"
 DEEZER_SEARCH_LIMIT = 25
 TEXT_MAX_LENGTH = 256
+VERSION_MAX_LENGTH = 128
 PREVIEW_MAX_LENGTH = 2048
 TRACK_ID_MAX_LENGTH = 20
 
@@ -60,6 +61,16 @@ def _title(item: dict[str, Any]) -> str | None:
     return _to_text(item.get("title_short") or item.get("title"))
 
 
+def _version(item: dict[str, Any]) -> str | None:
+    raw = item.get("title_version")
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    return cleaned[:VERSION_MAX_LENGTH]
+
+
 def _has_error(payload: dict[str, Any]) -> tuple[bool, int | None]:
     error = payload.get("error")
     if error is None:
@@ -87,6 +98,7 @@ def _map_search_item(item: Any) -> dict[str, str] | None:
         "title": title,
         "artist": artist,
         "preview": _to_preview(item.get("preview")) or "",
+        "version": _version(item) or "",
     }
 
 
@@ -107,6 +119,7 @@ def _map_track(payload: dict[str, Any], requested_id: str) -> dict[str, str | No
         "title": title,
         "artist": artist,
         "preview": _to_preview(payload.get("preview")),
+        "version": _version(payload),
     }
 
 

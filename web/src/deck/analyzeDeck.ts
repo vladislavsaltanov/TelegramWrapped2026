@@ -23,7 +23,7 @@ import {
   buildMonthlyTopWords,
   computeYearAuthorActivity,
 } from "./monthlyTop.ts";
-import { mapParticipants } from "./participants.ts";
+import { mapParticipants, yearParticipants } from "./participants.ts";
 
 function pickYear(aggregates: ParsedChatSummary["aggregates"]): number {
   let bestYear = 2026;
@@ -69,7 +69,10 @@ export function buildDeckAnalysis(
 ): DeckAnalysis {
   const aggregates = summary.aggregates;
   const year = pickYear(aggregates);
-  const { participants, idMap } = mapParticipants(summary.participants, false);
+  const { participants, idMap } = mapParticipants(
+    yearParticipants(summary, year),
+    false,
+  );
   for (const message of messages) {
     const mapped = idMap.get(message.authorId);
     if (mapped !== undefined) {
@@ -90,7 +93,12 @@ export function buildDeckAnalysis(
     },
     aggregates,
   };
-  const sorted = sortedMessages(mappedMessages);
+  const allSorted = sortedMessages(mappedMessages);
+  // Story and people rubrics describe the wrapped year only. Records keep the
+  // full export because they resolve reply parents that may sit outside it.
+  const sorted = allSorted.filter((message) =>
+    message.day.startsWith(`${year}-`),
+  );
   const cache = new WordCache();
   const storyScan = scanStory(pass1, sorted, { year, cache });
   const chapters = findChapters(pass1, sorted, {
@@ -164,7 +172,7 @@ export function buildDeckAnalysis(
   ].filter(
     (name): name is string => typeof name === "string" && name.trim() !== "",
   );
-  const monthlyTop = buildMonthlyTopWords(sorted, year, {
+  const monthlyTop = buildMonthlyTopWords(allSorted, year, {
     limit: 10,
     excludeWords,
     cache,
@@ -223,7 +231,8 @@ export function buildDeckAnalysis(
 
   const mappedIdSet = new Set(participants.map((p) => p.id));
   const recordsLibrary = buildRecordsLibrary({
-    messages: sorted,
+    // Full export: records resolve reply parents that may sit outside the year.
+    messages: allSorted,
     calls: summary.calls ?? [],
     year,
     mode: summary.chat.kind,
@@ -232,6 +241,11 @@ export function buildDeckAnalysis(
     monthlyTop,
     mapAuthorId: (id) => (mappedIdSet.has(id) ? id : idMap.get(id)),
   });
+
+  const firstInYear = sorted[0];
+  const yearFirstMessage = firstInYear
+    ? { day: firstInYear.day, authorId: firstInYear.authorId }
+    : null;
 
   return {
     year,
@@ -246,6 +260,7 @@ export function buildDeckAnalysis(
     monthlyTop,
     pairWords,
     prologueBalance,
+    yearFirstMessage,
     recordsLibrary,
   };
 }

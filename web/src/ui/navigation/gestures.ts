@@ -165,7 +165,9 @@ export function resolveKey(key: string, mode: NavMode): KeyIntent | null {
       return { kind: "action", action: { type: "last" } };
     case "Escape":
     case "Esc":
-      return mode === "autoplay" ? { kind: "explore" } : { kind: "exit" };
+      // Escape only leaves explore mode; in autoplay it does nothing — a stray
+      // Esc must not pop a menu over the story (owner rule from the 31.12 QA).
+      return mode === "autoplay" ? null : { kind: "exit" };
     default:
       return null;
   }

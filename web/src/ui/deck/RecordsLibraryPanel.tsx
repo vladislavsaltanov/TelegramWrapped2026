@@ -1,5 +1,6 @@
 import type {
   Deck,
+  RecordsGroupCode,
   RecordsGuessOption,
   RecordsLibrary,
   RecordsLibraryItem,
@@ -89,11 +90,7 @@ export function RecordsItemBody({
 
   return (
     <div class="records-item-body">
-      {item.context && (
-        <p class="records-context">
-          {t.contextLabel}: {item.context}
-        </p>
-      )}
+      {item.context && <p class="records-context">{item.context}</p>}
       {item.detail && <p class="records-detail">{item.detail}</p>}
       {facts.length > 0 && (
         <div class="records-facts">
@@ -109,8 +106,8 @@ export function RecordsItemBody({
         </div>
       )}
       {grid.length === 168 && (
-        <div class="records-matrix">
-          <p>{t.matrixTitle}</p>
+        <details class="records-raw-details">
+          <summary>{t.matrixTitle}</summary>
           <ul class="plain-list">
             {texts.recordsLibrary.weekdayNames.map((dayName, w) => (
               <li key={dayName}>
@@ -118,11 +115,11 @@ export function RecordsItemBody({
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
       {grid.length === 48 && (
-        <div class="records-pair-curves">
-          <p>{t.pairCurvesTitle}</p>
+        <details class="records-raw-details">
+          <summary>{t.pairCurvesTitle}</summary>
           <p>
             {item.participantId
               ? participantLabel(deck, item.participantId)
@@ -135,7 +132,7 @@ export function RecordsItemBody({
               : "—"}
             : {grid.slice(24, 48).join(", ")}
           </p>
-        </div>
+        </details>
       )}
       {(rows.length > 0 || monthly.length > 0) && (
         <details class="records-receipts-details">
@@ -168,9 +165,7 @@ export function RecordCard({
       data-record-num={item.num}
       data-revealed={hidden ? "false" : "true"}
     >
-      <h4>
-        №{item.num} · {item.title}
-      </h4>
+      <h4 class="records-card__title">{item.title}</h4>
       {!hidden && item.available && item.participantId && (
         <p class="records-person">
           {participantLabel(deck, item.participantId)}
@@ -286,6 +281,14 @@ export function RecordsLibraryPanel(props: RecordsLibraryPanelProps) {
   );
   const unavailable = library.items.filter((i) => !i.available);
 
+  // Featured cards read as themed sections instead of one flat numbered list.
+  const groupedFeatured: Array<[RecordsGroupCode, RecordsLibraryItem[]]> = [];
+  for (const item of featured) {
+    const last = groupedFeatured[groupedFeatured.length - 1];
+    if (last && last[0] === item.group) last[1].push(item);
+    else groupedFeatured.push([item.group, [item]]);
+  }
+
   const switchMode = (next: "showcase" | "other") => {
     setSelectedNum(null);
     props.onSwitchMode(next);
@@ -346,24 +349,37 @@ export function RecordsLibraryPanel(props: RecordsLibraryPanelProps) {
           <p class="records-pause-note">{t.navPausedNote}</p>
 
           {selectedItem === null ? (
-            <ul class="plain-list records-featured-list">
-              {featured.map((item) => (
-                <li key={item.num}>
-                  <button
-                    type="button"
-                    class="records-open-card-btn"
-                    data-record-btn={item.num}
-                    aria-label={t.openRecordAria(item.title)}
-                    onClick={() => setSelectedNum(item.num)}
-                  >
-                    №{item.num} · {item.title}
-                    {item.available && !item.guess
-                      ? ` — ${formatVal(item.value)}`
-                      : ""}
-                  </button>
-                </li>
+            <div class="records-featured-groups">
+              {groupedFeatured.map(([group, items]) => (
+                <section key={group} class="records-group">
+                  <h4 class="records-group__title">
+                    {texts.recordsLibrary.groups[group]}
+                  </h4>
+                  <ul class="plain-list records-featured-list">
+                    {items.map((item) => (
+                      <li key={item.num}>
+                        <button
+                          type="button"
+                          class="records-open-card-btn"
+                          data-record-btn={item.num}
+                          aria-label={t.openRecordAria(item.title)}
+                          onClick={() => setSelectedNum(item.num)}
+                        >
+                          <span class="records-open-card-btn__title">
+                            {item.title}
+                          </span>
+                          {item.available && !item.guess ? (
+                            <span class="records-open-card-btn__value">
+                              {formatVal(item.value)}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           ) : (
             <div class="records-single-card-view">
               <div class="records-card-nav">

@@ -17,6 +17,7 @@ import {
   LocalTimeBucketer,
   MessageAggregator,
 } from "../src/stats/index.ts";
+import { weightedWordScore } from "../src/text/wordWeight.ts";
 
 interface SyntheticOptions {
   id?: number | string;
@@ -128,8 +129,11 @@ describe("yearly aggregates", () => {
     for (let i = 1; i < year.topWords.length; i += 1) {
       const previous = year.topWords[i - 1];
       const current = year.topWords[i];
-      if (previous && current)
-        expect(previous.c).toBeGreaterThanOrEqual(current.c);
+      if (previous && current) {
+        expect(
+          weightedWordScore(previous.w, previous.c),
+        ).toBeGreaterThanOrEqual(weightedWordScore(current.w, current.c));
+      }
     }
     expect(year.topEmoji.length).toBeGreaterThan(0);
     for (let i = 1; i < year.topEmoji.length; i += 1) {
@@ -356,9 +360,9 @@ describe("yearly aggregates", () => {
       chatKind: "group",
     });
     expect(aggregates.years["2026"]?.topWords).toEqual([
-      { w: "кофе", c: 5 },
       { w: "привет", c: 5 },
       { w: "часто", c: 5 },
+      { w: "кофе", c: 5 },
     ]);
 
     const manyWords: Array<Record<string, unknown>> = [];
@@ -409,8 +413,8 @@ describe("yearly aggregates", () => {
     if (!year) throw new Error("2026 aggregate missing");
     expect(year.msgCount).toBe(5);
     expect(year.topWords).toEqual([
-      { w: "всем", c: 5 },
       { w: "привет", c: 5 },
+      { w: "всем", c: 5 },
     ]);
     expect(year.topEmoji.slice(0, 2)).toEqual([
       { e: "🔥", c: 5 },

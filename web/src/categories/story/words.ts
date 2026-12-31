@@ -1,5 +1,6 @@
 import { thresholds } from "@tgwrapped/contracts";
 import type { WordCache } from "../../text/cache.ts";
+import { isLaughterWord } from "../../text/noise.ts";
 import { forEachWord } from "../../text/tokenize.ts";
 
 export interface SurfaceToken {
@@ -22,6 +23,7 @@ export function forEachEligibleSurfaceToken(
     if (info.numeric && excludeNumeric) return;
     if (info.length < minLength) return;
     if (info.stop) return;
+    if (isLaughterWord(info.norm)) return;
     visit(raw, info.norm, cache.stemOf(info));
   });
 }

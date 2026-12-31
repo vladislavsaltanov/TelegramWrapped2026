@@ -1,6 +1,16 @@
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
+async function stepNextBeat(page: import("@playwright/test").Page) {
+  const readKey = async () => {
+    const loc = page.locator(".deck-slide").first();
+    return `${await loc.getAttribute("data-slide-id")}:${await loc.getAttribute("data-act-index")}`;
+  };
+  const before = await readKey();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(readKey, { timeout: 2500 }).not.toBe(before);
+}
+
 const GROUP_FIXTURE = path.resolve("fixtures/synthetic/group/result.json");
 const FORBIDDEN_NAMES = [
   "Вера",
@@ -17,7 +27,7 @@ interface PostedJob {
   };
 }
 
-async function uploadAndOpenDeck(page: Page) {
+async function uploadAndConfirm(page: Page) {
   await page.goto("/");
   await page.locator('input[type="file"]').setInputFiles(GROUP_FIXTURE);
   await expect(
@@ -25,6 +35,27 @@ async function uploadAndOpenDeck(page: Page) {
   ).toBeVisible({ timeout: 15_000 });
   await page.selectOption("#verify-me", { index: 1 });
   await page.getByRole("button", { name: "Подтвердить и продолжить" }).click();
+}
+
+async function uploadAndOpenDeck(page: Page) {
+  await uploadAndConfirm(page);
+  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
+    timeout: 15_000,
+  });
+}
+
+/** The tone analysis runs as its own step before the first slide. */
+async function uploadAndOpenAnalysis(page: Page) {
+  await uploadAndConfirm(page);
+  await expect(page.locator(".analysis-page")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".nlp-panel")).toBeVisible();
+}
+
+async function continueToDeck(page: Page) {
+  const footer = page.locator(".analysis-actions");
+  const proceed = footer.getByRole("button", { name: "Продолжить" });
+  if ((await proceed.count()) > 0) await proceed.click();
+  else await footer.locator("button").first().click();
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
@@ -50,6 +81,7 @@ function mockScores() {
 test("server NLP requires explicit consent, encrypts author, streams queue results and applies tilt/mood", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   const posts: PostedJob[] = [];
   let aiRequests = 0;
 
@@ -141,30 +173,46 @@ test("server NLP requires explicit consent, encrypts author, streams queue resul
     });
   });
 
-  await uploadAndOpenDeck(page);
+  await uploadAndOpenAnalysis(page);
 
   // A4.1: zero AI requests before explicit consent click.
   await page.waitForTimeout(500);
   expect(aiRequests).toBe(0);
-  const banner = page.locator(".nlp-banner");
-  await expect(banner).toBeVisible();
+  const banner = page.locator(".nlp-panel");
 
   await banner
     .getByRole("button", { name: "Согласен, отправить выборку" })
     .click();
 
-  await expect(banner).toContainText("Готово по выборке", {
+  await expect(banner).toContainText("Готово. Разобрали", {
     timeout: 20_000,
   });
+  await continueToDeck(page);
   expect(posts).toHaveLength(1);
   const sampleSize = posts[0]?.body.items.length ?? 0;
   expect(sampleSize).toBeGreaterThan(0);
 
-  // Navigate to words slide (segment 8) and verify NLP tilt & mood rendered.
+  // Navigate to words chapter (segment 8); tilt & mood have their own beat.
   await page.locator(".deck-segment-nav button").nth(7).click();
+  for (let i = 0; i < 6; i++) {
+    if (
+      (await page.locator(".deck-slide").textContent())?.includes("Уклон чата")
+    )
+      break;
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-slide")).toContainText("Уклон чата");
-  await expect(page.locator(".deck-slide")).toContainText("System 1");
   await expect(page.locator(".deck-slide")).toContainText("Дружеское общение");
+  // Tone and mood are separate beats so tall bar stacks fit one screen.
+  for (let i = 0; i < 3; i++) {
+    if (
+      (await page.locator(".deck-slide").textContent())?.includes(
+        "Настроение чата",
+      )
+    )
+      break;
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-slide")).toContainText("Настроение чата");
 
   // IndexedDB checkpoint holds aggregated results only (pending texts wiped).
@@ -219,7 +267,8 @@ test("serverNlp=false renders no NLP consent banner and never calls /api/ai/jobs
 
   await uploadAndOpenDeck(page);
   await page.waitForTimeout(500);
-  await expect(page.locator(".nlp-banner")).toHaveCount(0);
+  await expect(page.locator(".nlp-panel")).toHaveCount(0);
+  await expect(page.locator(".analysis-page")).toHaveCount(0);
   expect(aiCalls).toBe(0);
 });
 
@@ -284,19 +333,16 @@ test("page reload resumes remaining windows from local checkpoint without re-sel
     });
   });
 
-  await uploadAndOpenDeck(page);
+  await uploadAndOpenAnalysis(page);
   await page
-    .locator(".nlp-banner")
+    .locator(".nlp-panel")
     .getByRole("button", { name: "Согласен, отправить выборку" })
     .click();
 
   // First run aborts at EOF without `done`; panel shows error state with saved pending checkpoint.
-  await expect(page.locator(".nlp-banner")).toContainText(
-    "Серверный анализ прерван",
-    {
-      timeout: 20_000,
-    },
-  );
+  await expect(page.locator(".nlp-panel")).toContainText("Разбор прервался", {
+    timeout: 20_000,
+  });
   expect(batchSizes).toHaveLength(1);
   const firstCount = batchSizes[0] ?? 0;
   const k = Math.max(1, Math.min(25, Math.floor(firstCount * 0.4)));
@@ -309,12 +355,12 @@ test("page reload resumes remaining windows from local checkpoint without re-sel
     }),
   ).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Продолжить" }).click();
-  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
-    timeout: 15_000,
-  });
+  // The restored session still has an unfinished checkpoint, so the analysis
+  // step comes back before the deck.
+  await expect(page.locator(".analysis-page")).toBeVisible({ timeout: 15_000 });
 
   // Consent in sessionStorage triggers auto-resume of ONLY remaining windows from IDB.
-  await expect(page.locator(".nlp-banner")).toContainText("Готово по выборке", {
+  await expect(page.locator(".nlp-panel")).toContainText("Готово. Разобрали", {
     timeout: 25_000,
   });
   expect(batchSizes.length).toBe(2);
@@ -375,34 +421,31 @@ test("explicit Cancel revokes auto-resume consent so reload never resends withou
       .catch(() => {});
   });
 
-  await uploadAndOpenDeck(page);
+  await uploadAndOpenAnalysis(page);
   await page
-    .locator(".nlp-banner")
+    .locator(".nlp-panel")
     .getByRole("button", { name: "Согласен, отправить выборку" })
     .click();
 
-  const banner = page.locator(".nlp-banner");
+  const banner = page.locator(".nlp-panel");
   const cancelBtn = banner.getByRole("button", { name: "Отменить" });
   await expect(cancelBtn).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => streamStarted, { timeout: 15_000 }).toBe(true);
   expect(posts).toBe(1);
   await cancelBtn.click();
-  await expect(banner).toContainText(
-    "Остановлено. Необработанные окна сохранены локально",
-    { timeout: 10_000 },
-  );
+  await expect(banner).toContainText("Остановлено. Остаток сохранён", {
+    timeout: 10_000,
+  });
   releaseStream();
 
   // Reload: consent marker was cleared on Cancel, so no auto-submission occurs.
   await page.reload();
   await page.getByRole("button", { name: "Продолжить" }).click();
-  await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
-    timeout: 15_000,
-  });
+  await expect(page.locator(".analysis-page")).toBeVisible({ timeout: 15_000 });
   await expect(
     page
-      .locator(".nlp-banner")
-      .getByRole("button", { name: /Досчитать оставшиеся окна/ }),
+      .locator(".nlp-panel")
+      .getByRole("button", { name: /Досчитать оставшиеся фрагменты/ }),
   ).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(800);
   expect(posts).toBe(1);

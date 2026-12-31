@@ -11,6 +11,7 @@ export {
   MAX_SEARCH_QUERY_LENGTH,
   MAX_TEXT_LENGTH,
   MAX_TRACK_ID_LENGTH,
+  MAX_VERSION_LENGTH,
   normalizeSearchQuery,
   parseConfigFlags,
   parseSearchItem,
@@ -22,6 +23,7 @@ export {
   searchTracks,
 } from "./api.ts";
 export {
+  CROSSFADE_MS,
   createSoundtrackController,
   DEFAULT_VOLUME,
   type SoundtrackAudio,
@@ -44,8 +46,10 @@ export {
 export { generateSeededDefaultMusicChunkUrl } from "./seededDefaultMusic.ts";
 export {
   buildSegmentQueue,
+  isValidTrackSelection,
   limitSearchQuery,
   MAX_SELECTED_TRACKS,
+  MIN_SELECTED_TRACKS,
   mergeSelectedTracks,
   type QueueEntry,
   SEGMENT_COUNT,

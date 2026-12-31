@@ -26,12 +26,18 @@ export interface VerifyScreenProps {
   initialState: VerifyState;
   onConfirm?: (settings: VerifiedSettings) => void;
   onChange?: (state: VerifyState) => void;
+  /** Blocks submission (e.g. an incomplete soundtrack selection). */
+  confirmDisabled?: boolean;
+  /** Explains why submission is blocked, shown under the button. */
+  confirmHint?: string | null;
 }
 
 export function VerifyScreen({
   initialState,
   onConfirm,
   onChange,
+  confirmDisabled = false,
+  confirmHint = null,
 }: VerifyScreenProps) {
   const [state, setState] = useState<VerifyState>(initialState);
   const [hideTypoOfYear, setHideTypoOfYear] = useState(false);
@@ -47,6 +53,7 @@ export function VerifyScreen({
 
   function submit(event: Event) {
     event.preventDefault();
+    if (confirmDisabled) return;
     const result = confirmVerifyState(state);
     if (result.ok) {
       onConfirm?.(
@@ -151,8 +158,13 @@ export function VerifyScreen({
         )}
       </div>
 
-      <fieldset class="verify-card verify-group">
-        <legend>{verifyTexts.chapters.title}</legend>
+      <fieldset
+        class="verify-card verify-group"
+        aria-labelledby="verify-chapters-title"
+      >
+        <h3 id="verify-chapters-title" class="verify-group__title">
+          {verifyTexts.chapters.title}
+        </h3>
         <p class="verify-hint">{verifyTexts.chapters.hint}</p>
         <ol class="verify-chapters">
           {state.chapters.map((chapter) => {
@@ -192,8 +204,13 @@ export function VerifyScreen({
         </ol>
       </fieldset>
 
-      <fieldset class="verify-card verify-group">
-        <legend>{verifyTexts.privacy.title}</legend>
+      <fieldset
+        class="verify-card verify-group"
+        aria-labelledby="verify-privacy-title"
+      >
+        <h3 id="verify-privacy-title" class="verify-group__title">
+          {verifyTexts.privacy.title}
+        </h3>
         {(
           [
             ["hideNames", verifyTexts.privacy.hideNames],
@@ -230,9 +247,18 @@ export function VerifyScreen({
       </fieldset>
 
       <div class="verify-actions">
-        <button class="verify-confirm" type="submit" disabled={!validation.ok}>
+        <button
+          class="verify-confirm"
+          type="submit"
+          disabled={!validation.ok || confirmDisabled}
+        >
           {verifyTexts.confirm}
         </button>
+        {confirmHint !== null ? (
+          <p class="verify-hint verify-confirm-hint" role="alert">
+            {confirmHint}
+          </p>
+        ) : null}
       </div>
     </form>
   );

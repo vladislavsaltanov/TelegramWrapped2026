@@ -1,6 +1,7 @@
 import { thresholds } from "@tgwrapped/contracts";
 import type { MessageRecord } from "../../shared/pipeline.ts";
 import { WordCache } from "../../text/cache.ts";
+import { isLaughterWord } from "../../text/noise.ts";
 import { forEachWord } from "../../text/tokenize.ts";
 
 export {
@@ -144,6 +145,7 @@ export function forEachTopWordToken(
     if (info.length < minLength) return;
     if (info.numeric) return;
     if (info.stop) return;
+    if (isLaughterWord(info.norm)) return;
     visit(info.norm, raw);
   });
 }

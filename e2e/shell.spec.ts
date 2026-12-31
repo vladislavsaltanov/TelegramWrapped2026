@@ -1,6 +1,16 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
+async function stepNextBeat(page: import("@playwright/test").Page) {
+  const readKey = async () => {
+    const loc = page.locator(".deck-slide").first();
+    return `${await loc.getAttribute("data-slide-id")}:${await loc.getAttribute("data-act-index")}`;
+  };
+  const before = await readKey();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(readKey, { timeout: 2500 }).not.toBe(before);
+}
+
 test("volume native range changes and persists and does not navigate slides", async ({
   page,
 }) => {
@@ -70,7 +80,11 @@ test("scratch reveal on top word supports real pointer scratching and open butto
     timeout: 15_000,
   });
   await page.locator(".deck-segment-nav button").nth(7).click();
-  await page.locator(".deck-pause").click(); // manual pause -> no auto-reveal timer
+  await page.keyboard.press(" "); // manual pause -> no auto-reveal timer
+  await expect(page.locator(".deck-shell")).toHaveAttribute(
+    "data-paused",
+    "true",
+  );
 
   const wrap = page.locator('[data-scratch-key="s08:topWord"]');
   await expect(wrap).toHaveAttribute("data-revealed", "false");
@@ -85,8 +99,8 @@ test("scratch reveal on top word supports real pointer scratching and open butto
   const rows = 6;
   for (let r = 0; r < rows; r += 1) {
     const y = box.y + (box.height * (r + 0.5)) / rows;
-    await page.mouse.move(box.x + box.width - 4, y, { steps: 16 });
-    await page.mouse.move(box.x + 4, y, { steps: 16 });
+    await page.mouse.move(box.x + box.width - 4, y, { steps: 6 });
+    await page.mouse.move(box.x + 4, y, { steps: 6 });
   }
   await page.mouse.up();
 
@@ -109,8 +123,16 @@ test("topAuthor record slide s20 reveals via button on uploaded group chat", asy
   await expect(page.locator(".deck-counter")).toHaveText("1 / 10", {
     timeout: 15_000,
   });
-  // Segment 1 contains primary prologue s01 + topAuthor record s20.
-  await page.keyboard.press("ArrowRight");
+  // Segment 1 has the prologue beats then the topAuthor record s20.
+  for (let i = 0; i < 6; i++) {
+    if (
+      (await page.locator(".deck-slide").getAttribute("data-slide-id")) ===
+      "s20"
+    ) {
+      break;
+    }
+    await stepNextBeat(page);
+  }
   await expect(page.locator(".deck-slide")).toHaveAttribute(
     "data-slide-id",
     "s20",
@@ -127,6 +149,8 @@ test("topAuthor record slide s20 reveals via button on uploaded group chat", asy
 test("mobile 360px and 390px widths have no horizontal overflow on start and deck", async ({
   page,
 }) => {
+  // Two viewports x ~25 flattened beats: this walk legitimately needs >30 s.
+  test.setTimeout(90_000);
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -142,7 +166,7 @@ test("mobile 360px and 390px widths have no horizontal overflow on start and dec
       timeout: 15_000,
     });
     const seen = new Set<string>();
-    for (let step = 0; step < 40; step += 1) {
+    for (let step = 0; step < 70; step += 1) {
       const slide = page.locator(".deck-slide");
       const id = (await slide.getAttribute("data-slide-id")) ?? "";
       seen.add(id);
@@ -152,7 +176,7 @@ test("mobile 360px and 390px widths have no horizontal overflow on start and dec
       }));
       expect(sizes.sw).toBeLessThanOrEqual(sizes.iw + 1);
       if (id === "s10") break;
-      await page.keyboard.press("ArrowRight");
+      await stepNextBeat(page);
     }
     // Neutral DM shell visits all scenes (17 DM slides).
     expect(seen.size).toBeGreaterThanOrEqual(10);

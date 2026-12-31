@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import * as exportPng from "../src/render/exportPng.ts";
 import { ensureFontsLoaded } from "../src/render/fonts.ts";
 import {
+  ACCENT_FILL,
   CANONICAL_HEIGHT,
   CANONICAL_WIDTH,
   type RenderAssets,
@@ -126,7 +127,7 @@ class FakeContext {
   }
 }
 
-const ASSETS: RenderAssets = { width: 1080, height: 1920 };
+const ASSETS: RenderAssets = { width: 1080, height: 1350 };
 
 function render(
   slide: DeckSlide,
@@ -647,7 +648,7 @@ const minimalSlides: DeckSlide[] = [
 describe("renderSlide", () => {
   it("exposes canonical size constants and export helpers", () => {
     expect(CANONICAL_WIDTH).toBe(1080);
-    expect(CANONICAL_HEIGHT).toBe(1920);
+    expect(CANONICAL_HEIGHT).toBe(1350);
     expect(T_END).toBe(1);
     expect(typeof exportPng.slideToPng).toBe("function");
     expect(typeof exportPng.downloadBlob).toBe("function");
@@ -664,7 +665,7 @@ describe("renderSlide", () => {
             call.args[0] === 0 &&
             call.args[1] === 0 &&
             call.args[2] === 1080 &&
-            call.args[3] === 1920,
+            call.args[3] === 1350,
         );
         expect(background, `${slide.kind} background`).toBeDefined();
         expect(ctx.texts.length, `${slide.kind} text`).toBeGreaterThan(0);
@@ -738,7 +739,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("потом слово повторили");
       expect(
         ctx.calls.some(
-          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
+          (call) => call.method === "fill" && call.fillStyle === ACCENT_FILL,
         ),
       ).toBe(false);
     }
@@ -751,7 +752,7 @@ describe("renderSlide", () => {
       expect(drawn).not.toContain("Ответ откроется через");
       expect(
         ctx.calls.some(
-          (call) => call.method === "fill" && call.fillStyle === "#d8d8d8",
+          (call) => call.method === "fill" && call.fillStyle === ACCENT_FILL,
         ),
       ).toBe(true);
     }
@@ -1004,7 +1005,7 @@ describe("slideToText", () => {
     expect(text).toContain("Человек 2 (300 сообщений)");
     expect(text).toContain("Аня.");
     expect(text).toContain("Суперсила: Зажигалка (0.68)");
-    expect(text).toContain("Условный тип: Заводила");
+    expect(text).toContain("Тип в чате: Заводила");
     expect(text).toContain("Инициатива 0.8");
     expect(text).toContain("Быстрее всех отвечает: Человек 2");
     expect(text).toContain("Тогда и сейчас");
@@ -1027,7 +1028,7 @@ describe("slideToText", () => {
     expect(text).toContain("Выбор участника недоступен");
     expect(text).toContain("Человек 1");
     expect(text).toContain("Без яркого перевеса");
-    expect(text).toContain("Условный тип: Собеседник");
+    expect(text).toContain("Тип в чате: Собеседник");
     expect(text).toContain("Пока пусто");
     expect(text).not.toContain("Аня");
     const empty = slideToText(mirrorEmpty);
